@@ -9,7 +9,7 @@ Un fichier **NMK** (*Nwasabi Mapping Key*) décrit comment les entrées de l'ord
 tactile deviennent des touches de la calculatrice : `W`, `A`, `S`, `D` pour les flèches d'un jeu, un
 balayage vers la droite pour la flèche droite, un appui long ou deux doigts pour une autre touche…
 
-C'est du JSON, extension `.nmk`. Il est chargé par l'émulateur web (`?nmk=…`), par le serveur
+C'est du JSON, extension `.nmk`. Il est chargé par l'émulateur web (`?nmk=…`, adresse ou document JSON écrit dans l'URL), par le serveur
 `nwasabi` (`--nmk`) et par l'outil `nwasabi-cli` (`--nmk`), et il est utilisable depuis `@nwasabi/js`.
 
 ## Charger un mapping

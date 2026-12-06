@@ -17,7 +17,7 @@ import SidePanel from "./components/SidePanel.vue";
 import TopBar from "./components/TopBar.vue";
 import { confirmDialog } from "./dialogs.js";
 import { useEmulator } from "./emulator.js";
-import { FetchError, fetchFile, fileNameOf, launchFirmware, launchModel, launchParams } from "./launch.js";
+import { FetchError, fetchFile, fileNameOf, launchFirmware, launchModel, launchParams, launchText, sourceOf } from "./launch.js";
 import { attachPersistence, disableKeeping, enableKeeping, keep, needsAnswer } from "./persist.js";
 import { baseline, fetchPart, reload, server, stop as stopWatching, watch } from "./serverLink.js";
 import type { Part } from "./serverLink.js";
@@ -174,12 +174,12 @@ async function loadFromAddress() {
     if ((model && model !== state.model) || (firmware && firmware !== state.firmware)) {
       await emulator.changeModel(model ?? state.model, firmware ?? state.firmware);
     }
-    if (params.flash) flashDoc = parseJson(await (await fetchFile(params.flash)).text(), params.flash);
+    if (params.flash) flashDoc = parseJson(await launchText(params.flash), sourceOf("flash", params.flash));
     if (params.data) await loadData(new Uint8Array(await (await fetchFile(params.data)).arrayBuffer()), fileNameOf(params.data));
-    if (params.nds) await loadStateText(await (await fetchFile(params.nds)).text(), params.nds);
+    if (params.nds) await loadStateText(await launchText(params.nds), sourceOf("nds", params.nds));
     else if (params.nwa) await loadApp(new Uint8Array(await (await fetchFile(params.nwa)).arrayBuffer()), fileNameOf(params.nwa));
-    if (params.nfs) await loadFilesText(await (await fetchFile(params.nfs)).text(), params.nfs);
-    if (params.nmk) loadKeymapText(await (await fetchFile(params.nmk)).text(), params.nmk);
+    if (params.nfs) await loadFilesText(await launchText(params.nfs), sourceOf("nfs", params.nfs));
+    if (params.nmk) loadKeymapText(await launchText(params.nmk), sourceOf("nmk", params.nmk));
   } catch (error) {
     fail(describe(error));
   }
