@@ -38,6 +38,14 @@ doit autoriser leur lecture (CORS).
 
 Exemple : `…/emulator/?nwa=https://exemple.org/jeu.nwa&nmk=https://exemple.org/jeu.nmk&lang=fr`.
 
+Les formats écrits en JSON (`nmk=`, `nfs=`, `flash=`, `nds=`) acceptent aussi le document lui-même à la place d'une
+adresse : une valeur qui commence par `{` est lue comme du JSON, sans rien télécharger. Le JSON doit être encodé pour
+une URL (`encodeURIComponent` en JavaScript) : sans cela, un `&`, un `#` ou un `+` dans le document serait mal lu.
+Une adresse trop longue peut être refusée par certains serveurs ou navigateurs ; pour un gros document (un état
+`.nds`, par exemple), un fichier reste préférable.
+
+Exemple : `…/emulator/?nwa=jeu.nwa&nmk=%7B%22nmk%22%3A1%2C%22keyboard%22%3A%7B%22Space%22%3A%22ok%22%7D%7D` (le mapping `{"nmk":1,"keyboard":{"Space":"ok"}}`).
+
 Avec le serveur : `nwasabi --nwa jeu.nwa --nmk jeu.nmk --nfs fichiers.nfs --flash morceaux.nfd --nds etat.nds`.
 
 ### Fichiers du serveur qui changent
