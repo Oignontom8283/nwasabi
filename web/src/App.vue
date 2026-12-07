@@ -109,7 +109,7 @@ function parseJson(text: string, source: string): unknown {
   }
 }
 
-/** Un document JSON, ses liens `{"url": …}` suivis (relatifs à `base`, la page par défaut) ; `null` après une erreur affichée. */
+/** Un document JSON, ses liens `"link:…"` suivis (relatifs à `base`, la page par défaut) ; `null` après une erreur affichée. */
 async function readDocument(text: string, source: string, base?: string): Promise<unknown> {
   const document = parseJson(text, source);
   if (!document) return null;
@@ -187,12 +187,12 @@ async function loadFromAddress() {
     if ((model && model !== state.model) || (firmware && firmware !== state.firmware)) {
       await emulator.changeModel(model ?? state.model, firmware ?? state.firmware);
     }
-    if (params.flash) flashDoc = await readDocument(await launchText(params.flash), sourceOf("flash", params.flash), baseOf(params.flash));
+    if (params.flash) flashDoc = await readDocument(await launchText("flash", params.flash), sourceOf("flash", params.flash), baseOf(params.flash));
     if (params.data) await loadData(await launchBytes("data", params.data), bytesName(params.data, "data.bin"));
-    if (params.nds) await loadStateText(await launchText(params.nds), sourceOf("nds", params.nds), baseOf(params.nds));
+    if (params.nds) await loadStateText(await launchText("nds", params.nds), sourceOf("nds", params.nds), baseOf(params.nds));
     else if (params.nwa) await loadApp(await launchBytes("nwa", params.nwa), bytesName(params.nwa, "application.nwa"));
-    if (params.nfs) await loadFilesText(await launchText(params.nfs), sourceOf("nfs", params.nfs), baseOf(params.nfs));
-    if (params.nmk) loadKeymapText(await launchText(params.nmk), sourceOf("nmk", params.nmk));
+    if (params.nfs) await loadFilesText(await launchText("nfs", params.nfs), sourceOf("nfs", params.nfs), baseOf(params.nfs));
+    if (params.nmk) loadKeymapText(await launchText("nmk", params.nmk), sourceOf("nmk", params.nmk));
   } catch (error) {
     fail(describe(error));
   }

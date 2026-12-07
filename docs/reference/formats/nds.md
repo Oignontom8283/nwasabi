@@ -10,7 +10,7 @@ registres du processeur, écran, clavier, temps. En le chargeant, l'émulation r
 elle s'était arrêtée : les deux exécutions suivantes (l'originale et la reprise) donnent les mêmes
 écrans, les mêmes registres, instruction par instruction.
 
-C'est du JSON, extension `.nds`, contenus binaires encodés en base64. Un contenu peut aussi être un lien `{"url": "…"}` vers un fichier (voir [Liens à la place des contenus](./index.md#liens-a-la-place-des-contenus)). Les parties sont **facultatives** : on
+C'est du JSON, extension `.nds`, contenus binaires encodés en base64. Un contenu peut aussi être un lien `"link:…"` vers un fichier (voir [Contenus binaires et liens](./index.md#contenus-binaires-et-liens)). Les parties sont **facultatives** : on
 choisit ce que l'on enregistre.
 
 ## Parties

@@ -17,7 +17,7 @@ describe("paramètres JSON écrits dans l'URL", () => {
     const doc = '{"nmk":1,"keyboard":{"Space":"ok"},"name":"a&b #1 + 2"}';
     const { nmk } = launchParams(`?nwa=jeu.nwa&nmk=${encodeURIComponent(doc)}`);
     expect(nmk).toBe(doc);
-    expect(await launchText(nmk as string)).toBe(doc);
+    expect(await launchText("nmk", nmk as string)).toBe(doc);
     expect(fetch).not.toHaveBeenCalled();
     expect(sourceOf("nmk", doc)).toBe("?nmk=");
   });
@@ -25,7 +25,7 @@ describe("paramètres JSON écrits dans l'URL", () => {
   it("télécharge une adresse", async () => {
     const fetch = vi.fn(async () => new Response('{"nfs":1}'));
     vi.stubGlobal("fetch", fetch);
-    expect(await launchText("fichiers.nfs")).toBe('{"nfs":1}');
+    expect(await launchText("nfs", "fichiers.nfs")).toBe('{"nfs":1}');
     expect(fetch).toHaveBeenCalledWith("fichiers.nfs", { mode: "cors" });
     expect(sourceOf("nfs", "fichiers.nfs")).toBe("fichiers.nfs");
   });
@@ -55,19 +55,40 @@ describe("octets en base64 dans l'URL", () => {
   });
 });
 
+describe("préfixes link: et base64: sur tous les paramètres", () => {
+  it("link: devant une adresse ne change rien", async () => {
+    const fetch = vi.fn(async () => new Response('{"nmk":1}'));
+    vi.stubGlobal("fetch", fetch);
+    expect(await launchText("nmk", "link:jeu.nmk")).toBe('{"nmk":1}');
+    expect(fetch).toHaveBeenCalledWith("jeu.nmk", { mode: "cors" });
+    expect(sourceOf("nmk", "link:jeu.nmk")).toBe("jeu.nmk");
+    expect(bytesName("link:https://x.org/a/jeu.nwa", "application.nwa")).toBe("jeu.nwa");
+    expect(baseOf("link:https://x.org/a/etat.nds")).toBe("https://x.org/a/etat.nds");
+  });
+
+  it("un document JSON peut être donné en base64 (UTF-8)", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const doc = '{"nmk":1,"name":"Défaut"}';
+    const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(doc)));
+    expect(await launchText("nmk", `base64:${b64}`)).toBe(doc);
+    expect(sourceOf("nmk", `base64:${b64}`)).toBe("?nmk=");
+    expect(baseOf(`base64:${b64}`)).toBe(location.href);
+  });
+});
+
 describe("liens dans les documents JSON", () => {
-  it("remplace chaque {url} par les octets en base64, adresses relatives au document", async () => {
+  it("remplace chaque link: par les octets en base64, adresses relatives au document", async () => {
     const fetch = vi.fn(async (url: string) => new Response(new TextEncoder().encode(url.endsWith("a.py") ? "A" : "B")));
     vi.stubGlobal("fetch", fetch);
-    const doc = { nfs: 1, files: [{ name: "a.py", content: { url: "a.py" } }, { name: "b.py", content: { url: "/x/b.py" } }, { name: "c.py", content: "Qw==" }] };
+    const doc = { nfs: 1, files: [{ name: "a.py", content: "link:a.py" }, { name: "b.py", content: "link:/x/b.py" }, { name: "c.py", content: "Qw==" }] };
     const resolved = (await resolveLinks(doc, "https://exemple.org/dossier/fichiers.nfs")) as typeof doc;
     expect(resolved.files.map((f) => f.content)).toEqual([btoa("A"), btoa("B"), "Qw=="]);
     expect(fetch.mock.calls.map((c) => c[0]).sort()).toEqual(["https://exemple.org/dossier/a.py", "https://exemple.org/x/b.py"]);
   });
 
-  it("ne prend pas pour un lien un objet qui a d'autres clés", async () => {
+  it("ne prend pas pour un lien un texte sans le préfixe, ni un objet", async () => {
     vi.stubGlobal("fetch", vi.fn());
-    const doc = { app: { url: "jeu.nwa", name: "Jeu" } };
+    const doc = { app: { nwa: "base64:AQID", data: "AQID", name: "Jeu", other: { url: "jeu.nwa" } } };
     expect(await resolveLinks(doc)).toEqual(doc);
   });
 

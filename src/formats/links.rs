@@ -1,6 +1,8 @@
 //! Liens à la place des contenus binaires. Partout où un format JSON attend des octets en base64 (`content` d'un
 //! `.nfs` ou d'un `.nfd`, `nwa` et `data` de la partie `app` d'un `.nds`…), le document peut donner à la place un
-//! objet `{"url": "…"}` : l'adresse ou le chemin d'un fichier qui contient ces octets tels quels.
+//! texte `"link:…"` : l'adresse ou le chemin d'un fichier qui contient ces octets tels quels. (Le préfixe `base64:`,
+//! facultatif, dit l'inverse : les octets eux-mêmes ; voir [`crate::json::base64_decode`].) Un `:` n'existe pas en
+//! base64 : un lien ne peut pas être pris pour des octets.
 //!
 //! Le cœur ne télécharge rien et ne lit aucun fichier : c'est l'hôte qui suit les liens avant de lui donner le
 //! document (l'émulateur web avec `fetch`, le serveur et la CLI avec [`resolve_from`]). [`resolve`] remplace chaque
@@ -9,13 +11,12 @@
 
 use crate::json::{self, Value};
 
-/// L'adresse d'un lien : un objet qui n'a qu'une clé, `url`, dont la valeur est un texte.
+/// Le préfixe d'un lien.
+pub const LINK: &str = "link:";
+
+/// L'adresse d'un lien : un texte qui commence par `link:`.
 pub fn link(value: &Value) -> Option<&str> {
-    let object = value.as_object()?;
-    if object.len() != 1 {
-        return None;
-    }
-    object.get("url")?.as_str()
+    value.as_str()?.strip_prefix(LINK)
 }
 
 /// Remplace chaque lien du document par le contenu que `fetch` donne pour son adresse, encodé en base64.
@@ -81,17 +82,21 @@ mod tests {
     }
 
     #[test]
-    fn a_link_is_an_object_with_only_url() {
-        assert_eq!(link(&doc(r#"{"url":"a.bin"}"#)), Some("a.bin"));
-        assert_eq!(link(&doc(r#"{"url":"a.bin","name":"x"}"#)), None);
-        assert_eq!(link(&doc(r#"{"url":3}"#)), None);
+    fn a_link_is_a_text_starting_with_link() {
+        assert_eq!(link(&doc(r#""link:a.bin""#)), Some("a.bin"));
+        assert_eq!(
+            link(&doc(r#""link:https://x.org/a.bin""#)),
+            Some("https://x.org/a.bin")
+        );
         assert_eq!(link(&doc(r#""AQID""#)), None);
+        assert_eq!(link(&doc(r#""base64:AQID""#)), None);
+        assert_eq!(link(&doc(r#"{"url":"a.bin"}"#)), None);
     }
 
     #[test]
     fn every_link_is_replaced_by_base64_at_any_depth() {
         let mut d = doc(
-            r#"{"nfs":1,"files":[{"name":"a","content":{"url":"a.bin"}},{"name":"b","content":"AA=="}]}"#,
+            r#"{"nfs":1,"files":[{"name":"a","content":"link:a.bin"},{"name":"b","content":"AA=="}]}"#,
         );
         assert!(has_links(&d));
         let mut asked = Vec::new();
@@ -108,7 +113,7 @@ mod tests {
 
     #[test]
     fn a_failed_link_stops_with_its_message() {
-        let mut d = doc(r#"{"content":{"url":"absent.bin"}}"#);
+        let mut d = doc(r#"{"content":"link:absent.bin"}"#);
         let error =
             resolve(&mut d, &mut |url| Err(format!("lien {url} : introuvable"))).unwrap_err();
         assert_eq!(error, "lien absent.bin : introuvable");
@@ -120,10 +125,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("nwasabi-links-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("corps.bin"), [7, 8]).unwrap();
-        let mut d = doc(r#"{"content":{"url":"corps.bin"}}"#);
+        let mut d = doc(r#"{"content":"link:corps.bin"}"#);
         resolve_from(&mut d, &dir).unwrap();
         assert_eq!(d["content"], json::base64_encode(&[7, 8]));
-        let mut missing = doc(r#"{"content":{"url":"absent.bin"}}"#);
+        let mut missing = doc(r#"{"content":"link:absent.bin"}"#);
         assert!(
             resolve_from(&mut missing, &dir)
                 .unwrap_err()

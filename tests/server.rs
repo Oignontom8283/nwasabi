@@ -213,7 +213,7 @@ fn links_in_served_files_are_followed_on_the_server_disk() {
     let nfs = dir.join("files.nfs");
     std::fs::write(
         &nfs,
-        r#"{"nfs":1,"files":[{"name":"hello.py","content":{"url":"hello.py"}}]}"#,
+        r#"{"nfs":1,"files":[{"name":"hello.py","content":"link:hello.py"}]}"#,
     )
     .unwrap();
     let server = start(&["--nfs", nfs.to_str().unwrap()]);

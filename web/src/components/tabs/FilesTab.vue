@@ -262,7 +262,7 @@ async function importNfs(event: Event) {
     message.value = t("errors.json", { source: file.name });
     return;
   }
-  // Les contenus donnés par un lien `{"url": …}` sont téléchargés (adresses relatives à la page).
+  // Les contenus donnés par un lien `"link:…"` sont téléchargés (adresses relatives à la page).
   try {
     document = await resolveLinks(document);
   } catch (error) {
