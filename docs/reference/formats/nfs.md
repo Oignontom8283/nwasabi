@@ -38,7 +38,7 @@ Chaque fichier :
 | Champ | Rôle |
 |---|---|
 | `name` | Nom de la forme `nom.extension`, sans caractère nul. Un nom ne peut apparaître qu'une fois. |
-| `content` | Le corps du fichier (octets, encodés en base64 dans le JSON). Au plus 65 535 octets. Ou un lien `{"url": "…"}` vers un fichier qui contient ces octets ([liens](./index.md#liens-a-la-place-des-contenus)). |
+| `content` | Le corps du fichier (octets, encodés en base64 dans le JSON). Au plus 65 535 octets. Ou un lien `"link:…"` vers un fichier qui contient ces octets ([préfixes](./index.md#contenus-binaires-et-liens)). |
 
 Pour un script Python (`.py`), le corps commence par un octet « importé automatiquement » (0 ou 1)
 suivi du texte : c'est le corps tel que la calculatrice le stocke, sans transformation.

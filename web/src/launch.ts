@@ -1,8 +1,9 @@
 // Ce que la page charge toute seule au démarrage : `?nwa=`, `?data=`, `?flash=`, `?nmk=`, `?nfs=`, `?nds=` ; `?model=` pour le modèle émulé et `?firmware=` pour la disposition du firmware.
 // Les adresses sont relatives à la page ou absolues ; un autre site doit autoriser la lecture (CORS).
-// Les formats en JSON (`?nmk=`, `?nfs=`, `?flash=`, `?nds=`) acceptent aussi le document lui-même à la place d'une adresse ;
-// les binaires (`?nwa=`, `?data=`) acceptent leurs octets en base64 derrière `base64:`.
-// Dans un document JSON, un contenu binaire peut être un lien `{"url": "…"}` : il est suivi avant de donner le document au cœur.
+// Chaque valeur peut aussi être le contenu lui-même : les octets en base64 derrière `base64:`, ou, pour les formats en
+// JSON (`?nmk=`, `?nfs=`, `?flash=`, `?nds=`), le document écrit tel quel (il commence par `{`). `link:` devant une
+// adresse est accepté et ne change rien.
+// Dans un document JSON, un contenu binaire peut être un lien `"link:…"` : il est suivi avant de donner le document au cœur.
 
 import { fromBase64, toBase64 } from "@nwasabi/js";
 
@@ -32,24 +33,20 @@ export function isInlineJson(value: string): boolean {
   return value.trimStart().startsWith("{");
 }
 
-/** Le texte d'un paramètre JSON : la valeur elle-même si c'est un document, sinon le fichier téléchargé à cette adresse. */
-export async function launchText(value: string): Promise<string> {
-  return isInlineJson(value) ? value : (await fetchFile(value)).text();
-}
-
-/** Le nom à citer dans un message d'erreur : l'adresse, ou le paramètre (`?nmk=`) pour un document écrit dans l'URL. */
-export function sourceOf(name: FileParam, value: string): string {
-  return isInlineJson(value) ? `?${name}=` : value;
-}
-
-/** Le préfixe des octets écrits en base64 dans l'URL (`?nwa=base64:f0VMRg…`). */
+/** Le préfixe des octets écrits en base64 (`base64:f0VMRg…`). */
 const BASE64 = "base64:";
+/** Le préfixe d'un lien (`link:jeu.nwa`). */
+const LINK = "link:";
 
-/** Les octets d'un paramètre binaire : écrits en base64 derrière `base64:`, sinon le fichier téléchargé à cette adresse. */
-export async function launchBytes(name: FileParam, value: string): Promise<Uint8Array> {
-  if (!value.startsWith(BASE64)) return new Uint8Array(await (await fetchFile(value)).arrayBuffer());
-  // L'alphabet « URL » (`-`, `_`) est accepté, le `=` final est facultatif. Un `+` non encodé devient une espace en
-  // passant par l'URL : base64 n'a pas d'espace, donc chacune est un `+` à rendre.
+/** Vrai si la valeur porte son contenu (octets en base64 ou document JSON) plutôt qu'une adresse. */
+const isInline = (value: string): boolean => value.startsWith(BASE64) || isInlineJson(value);
+
+/** L'adresse d'une valeur, sans le préfixe `link:` s'il est là. */
+const addressOf = (value: string): string => (value.startsWith(LINK) ? value.slice(LINK.length) : value);
+
+/** Les octets écrits derrière `base64:`. L'alphabet « URL » (`-`, `_`) est accepté, le `=` final est facultatif. Un `+`
+ * non encodé devient une espace en passant par l'URL : base64 n'a pas d'espace, donc chacune est un `+` à rendre. */
+function inlineBytes(name: FileParam, value: string): Uint8Array {
   const text = value.slice(BASE64.length).replace(/ /g, "+").replace(/-/g, "+").replace(/_/g, "/");
   try {
     return fromBase64(text);
@@ -58,25 +55,40 @@ export async function launchBytes(name: FileParam, value: string): Promise<Uint8
   }
 }
 
-/** Le nom de fichier d'un paramètre binaire : celui de l'adresse, ou `défaut` pour des octets écrits dans l'URL. */
+/** Le texte d'un paramètre JSON : le document écrit tel quel, ses octets en base64 (UTF-8), ou le fichier téléchargé. */
+export async function launchText(name: FileParam, value: string): Promise<string> {
+  if (isInlineJson(value)) return value;
+  if (value.startsWith(BASE64)) return new TextDecoder().decode(inlineBytes(name, value));
+  return (await fetchFile(addressOf(value))).text();
+}
+
+/** Les octets d'un paramètre binaire : écrits en base64 derrière `base64:`, sinon le fichier téléchargé à cette adresse. */
+export async function launchBytes(name: FileParam, value: string): Promise<Uint8Array> {
+  if (value.startsWith(BASE64)) return inlineBytes(name, value);
+  return new Uint8Array(await (await fetchFile(addressOf(value))).arrayBuffer());
+}
+
+/** Le nom à citer dans un message d'erreur : l'adresse, ou le paramètre (`?nmk=`) pour un contenu écrit dans l'URL. */
+export function sourceOf(name: FileParam, value: string): string {
+  return isInline(value) ? `?${name}=` : addressOf(value);
+}
+
+/** Le nom de fichier d'un paramètre binaire : celui de l'adresse, ou `fallback` pour des octets écrits dans l'URL. */
 export function bytesName(value: string, fallback: string): string {
-  return value.startsWith(BASE64) ? fallback : fileNameOf(value);
+  return isInline(value) ? fallback : fileNameOf(addressOf(value));
 }
 
 /** L'adresse contre laquelle les liens d'un document se lisent : celle du fichier, ou la page pour un document écrit dans l'URL. */
 export function baseOf(value: string): string {
-  return isInlineJson(value) ? location.href : new URL(value, location.href).href;
+  return isInline(value) ? location.href : new URL(addressOf(value), location.href).href;
 }
 
-/** L'adresse d'un lien : un objet qui n'a qu'une clé, `url`, dont la valeur est un texte. */
+/** L'adresse d'un lien : un texte qui commence par `link:`. */
 function linkOf(value: unknown): string | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const keys = Object.keys(value);
-  const url = (value as { url?: unknown }).url;
-  return keys.length === 1 && typeof url === "string" ? url : null;
+  return typeof value === "string" && value.startsWith(LINK) ? value.slice(LINK.length) : null;
 }
 
-/** Remplace chaque lien `{"url": …}` du document par les octets téléchargés, en base64 ; les adresses relatives se
+/** Remplace chaque lien `"link:…"` du document par les octets téléchargés, en base64 ; les adresses relatives se
  * lisent contre `base`. Les téléchargements se font en même temps. */
 export async function resolveLinks(document: unknown, base: string = location.href): Promise<unknown> {
   const url = linkOf(document);

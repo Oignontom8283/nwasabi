@@ -420,12 +420,13 @@ fn links_in_json_files_are_followed_relative_to_the_file() {
     let dir = workdir("links");
     let bin = format!("{}/tests/apps/bin", env!("CARGO_MANIFEST_DIR"));
     let app = format!("{bin}/keys.nwa");
-    // Un .nfs dont le contenu est un fichier voisin, et un .nds dont l'application est un lien.
+    // Un .nfs dont un contenu est un fichier voisin (l'autre, ses octets derrière base64:), et un .nds dont
+    // l'application est un lien.
     std::fs::write(dir.path().join("hello.py"), "print(1)").unwrap();
     let nfs = dir.path().join("files.nfs");
     std::fs::write(
         &nfs,
-        r#"{"nfs":1,"files":[{"name":"hello.py","content":{"url":"hello.py"}}]}"#,
+        r#"{"nfs":1,"files":[{"name":"hello.py","content":"link:hello.py"},{"name":"two.py","content":"base64:cHJpbnQoMik="}]}"#,
     )
     .unwrap();
     let saved_nfs = dir.path().join("saved.nfs");
@@ -453,9 +454,13 @@ fn links_in_json_files_are_followed_relative_to_the_file() {
         saved["files"][0]["content"],
         json::base64_encode(b"print(1)")
     );
+    assert_eq!(
+        saved["files"][1]["content"],
+        json::base64_encode(b"print(2)")
+    );
 
     let mut state: Value = json::parse(&std::fs::read_to_string(&nds).unwrap()).unwrap();
-    state["app"]["nwa"] = json::parse(&format!(r#"{{"url":"{app}"}}"#)).unwrap();
+    state["app"]["nwa"] = Value::String(format!("link:{app}"));
     std::fs::write(&nds, state.to_string()).unwrap();
     let resumed = cli(&[
         "run",
@@ -474,7 +479,7 @@ fn links_in_json_files_are_followed_relative_to_the_file() {
     // Un lien vers un fichier absent : erreur qui nomme le fichier JSON et le lien.
     std::fs::write(
         &nfs,
-        r#"{"nfs":1,"files":[{"name":"a.py","content":{"url":"absent.py"}}]}"#,
+        r#"{"nfs":1,"files":[{"name":"a.py","content":"link:absent.py"}]}"#,
     )
     .unwrap();
     let failed = cli(&["run", &app, "--frames", "1", "--nfs", nfs.to_str().unwrap()]);

@@ -74,8 +74,9 @@ pub fn base64_encode(data: &[u8]) -> String {
     general_purpose::STANDARD.encode(data)
 }
 
-/// Décode du base64 (avec ou sans remplissage, espaces ignorés).
+/// Décode du base64 (avec ou sans remplissage, espaces ignorés, précédé ou non du préfixe `base64:`).
 pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
+    let text = text.strip_prefix("base64:").unwrap_or(text);
     let digits: Vec<u8> = text
         .bytes()
         .filter(|b| !b.is_ascii_whitespace() && *b != b'=')

@@ -38,24 +38,31 @@ doit autoriser leur lecture (CORS).
 
 Exemple : `…/emulator/?nwa=https://exemple.org/jeu.nwa&nmk=https://exemple.org/jeu.nmk&lang=fr`.
 
-Les formats écrits en JSON (`nmk=`, `nfs=`, `flash=`, `nds=`) acceptent aussi le document lui-même à la place d'une
-adresse : une valeur qui commence par `{` est lue comme du JSON, sans rien télécharger. Le JSON doit être encodé pour
-une URL (`encodeURIComponent` en JavaScript) : sans cela, un `&`, un `#` ou un `+` dans le document serait mal lu.
-Une adresse trop longue peut être refusée par certains serveurs ou navigateurs ; pour un gros document (un état
-`.nds`, par exemple), un fichier reste préférable.
+Sans préfixe, une valeur est une adresse. Deux préfixes permettent de donner le contenu lui-même, ou de le dire
+explicitement :
 
-Exemple : `…/emulator/?nwa=jeu.nwa&nmk=%7B%22nmk%22%3A1%2C%22keyboard%22%3A%7B%22Space%22%3A%22ok%22%7D%7D` (le mapping `{"nmk":1,"keyboard":{"Space":"ok"}}`).
+| Valeur | Sens | Paramètres |
+|---|---|---|
+| `link:https://exemple.org/jeu.nwa` | une adresse (même effet que sans préfixe) | tous |
+| `base64:f0VMRgEBAQ…` | les octets eux-mêmes, en base64 | tous (pour un format JSON : le document encodé en UTF-8) |
+| `{…}` | le document JSON lui-même | `nmk=`, `nfs=`, `flash=`, `nds=` |
 
-Les fichiers binaires (`nwa=`, `data=`) acceptent leurs octets écrits en base64 derrière le préfixe `base64:`, à la
-place d'une adresse : `…/emulator/?nwa=base64:f0VMRgEBAQ…`. Le préfixe est nécessaire, car un texte comme `jeu` est à
-la fois une adresse relative et du base64 valide. La variante « URL » de base64 (`-` et `_` à la place de `+` et `/`,
-sans `=` à la fin) est acceptée et n'a rien à encoder dans une adresse ; avec la variante habituelle, un `+` laissé
-tel quel arrive en espace, et il est rendu.
+Le préfixe `base64:` est nécessaire, car un texte comme `jeu` est à la fois une adresse relative et du base64 valide.
+La variante « URL » de base64 (`-` et `_` à la place de `+` et `/`, sans `=` à la fin) est acceptée et n'a rien à
+encoder dans une adresse ; avec la variante habituelle, un `+` laissé tel quel arrive en espace, et il est rendu.
+
+Un document JSON écrit tel quel doit être encodé pour une URL (`encodeURIComponent` en JavaScript) : sans cela, un
+`&`, un `#` ou un `+` dans le document serait mal lu. Exemple :
+`…/emulator/?nwa=jeu.nwa&nmk=%7B%22nmk%22%3A1%2C%22keyboard%22%3A%7B%22Space%22%3A%22ok%22%7D%7D` (le mapping
+`{"nmk":1,"keyboard":{"Space":"ok"}}`).
+
+Une adresse trop longue peut être refusée par certains serveurs ou navigateurs ; pour un gros contenu (une
+application, un état `.nds`), un fichier reste préférable.
 
 Dans un document JSON (donné par une adresse, écrit dans l'URL ou ouvert depuis l'ordinateur), un contenu binaire
-peut être un lien vers un fichier plutôt que des octets en base64 (voir [Formats de fichiers](../reference/formats/index.md#liens-a-la-place-des-contenus)).
-Un lien relatif se lit par rapport à l'adresse du document, ou par rapport à la page pour un document écrit dans
-l'URL ou ouvert depuis l'ordinateur.
+peut être un lien `"link:…"` vers un fichier plutôt que des octets en base64 (voir
+[Formats de fichiers](../reference/formats/index.md#contenus-binaires-et-liens)). Un lien relatif se lit par rapport
+à l'adresse du document, ou par rapport à la page pour un document écrit dans l'URL ou ouvert depuis l'ordinateur.
 
 Avec le serveur : `nwasabi --nwa jeu.nwa --nmk jeu.nmk --nfs fichiers.nfs --flash morceaux.nfd --nds etat.nds`.
 

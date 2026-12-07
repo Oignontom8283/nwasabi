@@ -35,7 +35,7 @@ Chaque segment :
 | Champ | Rôle |
 |---|---|
 | `address` | Adresse du premier octet, dans la flash externe (`0x90000000` à `0x907fffff`). Un nombre, ou un texte `"0x90400000"`. |
-| `content` | Les octets, en base64. Au moins un. Ou un lien `{"url": "…"}` vers un fichier qui contient ces octets ([liens](./index.md#liens-a-la-place-des-contenus)). |
+| `content` | Les octets, en base64. Au moins un. Ou un lien `"link:…"` vers un fichier qui contient ces octets ([préfixes](./index.md#contenus-binaires-et-liens)). |
 | `name` | Facultatif : nom indicatif (en général celui du fichier d'origine). |
 
 Un segment doit tenir entièrement dans la flash externe, et deux segments ne peuvent pas se recouvrir.
