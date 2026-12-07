@@ -2,6 +2,7 @@
 //! émulation (`.nds`), les octets à placer en flash (`.nfd`). Les spécifications publiques sont dans `docs/reference/formats/`. (Le mapping des touches,
 //! `.nmk`, est dans `keymap`.)
 
+pub mod links;
 pub mod nds;
 pub mod nfd;
 pub mod nfs;
@@ -23,6 +24,11 @@ pub(crate) fn text<'a>(value: &'a Value, name: &str) -> Result<&'a str, String> 
 }
 
 pub(crate) fn base64(value: &Value, name: &str) -> Result<Vec<u8>, String> {
+    if let Some(url) = links::link(field(value, name)?) {
+        return Err(format!(
+            "« {name} » : le lien {url} n'a pas été chargé (c'est à l'hôte de suivre les liens)"
+        ));
+    }
     crate::json::base64_decode(text(value, name)?)
         .ok_or_else(|| format!("« {name} » : contenu invalide (base64 attendu)"))
 }

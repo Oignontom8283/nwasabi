@@ -170,8 +170,28 @@ fn read_text(path: &std::path::Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|e| format!("{} : {e}", path.display()))
 }
 
+/// Un document JSON lu sur le disque, ses liens `{"url": …}` suivis (chemins relatifs à son dossier) : la page reçoit
+/// les octets, elle ne pourrait pas lire un chemin du disque du serveur.
 fn parse_json(path: &std::path::Path, text: &str) -> Result<nwasabi::json::Value, String> {
-    nwasabi::json::parse(text).map_err(|e| format!("{} : JSON invalide : {e}", path.display()))
+    let mut document = nwasabi::json::parse(text)
+        .map_err(|e| format!("{} : JSON invalide : {e}", path.display()))?;
+    let base = path.parent().unwrap_or(std::path::Path::new("."));
+    nwasabi::formats::links::resolve_from(&mut document, base)
+        .map_err(|e| format!("{} : {e}", path.display()))?;
+    Ok(document)
+}
+
+/// Le texte à donner à la page : le fichier tel quel, ou le document réécrit si des liens y ont été suivis.
+fn served_text(text: String, document: &nwasabi::json::Value) -> String {
+    let original = nwasabi::json::parse(&text).ok();
+    if original
+        .as_ref()
+        .is_some_and(nwasabi::formats::links::has_links)
+    {
+        document.to_string()
+    } else {
+        text
+    }
 }
 
 /// Le fichier `--nmk`, vérifié.
@@ -184,25 +204,26 @@ fn load_nmk(path: &std::path::Path) -> Result<String, String> {
 /// Le fichier `--nfs`, vérifié.
 fn load_nfs(path: &std::path::Path) -> Result<String, String> {
     let text = read_text(path)?;
-    nwasabi::formats::nfs::parse(&parse_json(path, &text)?)
-        .map_err(|e| format!("{} : {e}", path.display()))?;
-    Ok(text)
+    let document = parse_json(path, &text)?;
+    nwasabi::formats::nfs::parse(&document).map_err(|e| format!("{} : {e}", path.display()))?;
+    Ok(served_text(text, &document))
 }
 
 /// Le fichier `--flash`, vérifié.
 fn load_nfd(path: &std::path::Path) -> Result<String, String> {
     let text = read_text(path)?;
-    nwasabi::formats::nfd::parse(&parse_json(path, &text)?)
-        .map_err(|e| format!("{} : {e}", path.display()))?;
-    Ok(text)
+    let document = parse_json(path, &text)?;
+    nwasabi::formats::nfd::parse(&document).map_err(|e| format!("{} : {e}", path.display()))?;
+    Ok(served_text(text, &document))
 }
 
 /// Le fichier `--nds`, vérifié.
 fn load_nds(path: &std::path::Path) -> Result<String, String> {
     let text = read_text(path)?;
-    nwasabi::formats::nds::restore(&parse_json(path, &text)?, None)
+    let document = parse_json(path, &text)?;
+    nwasabi::formats::nds::restore(&document, None)
         .map_err(|e| format!("{} : {e}", path.display()))?;
-    Ok(text)
+    Ok(served_text(text, &document))
 }
 
 /// L'application `--nwa` (et ses données `--data`), telles qu'elles sont sur le disque maintenant.

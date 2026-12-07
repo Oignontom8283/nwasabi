@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isInlineJson, launchParams, launchText, sourceOf } from "../src/launch.js";
+import { Base64Error, baseOf, bytesName, FILE_PARAMS, isInlineJson, launchBytes, launchFirmware, launchModel, launchParams, launchText, resolveLinks, sourceOf } from "../src/launch.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -28,5 +28,77 @@ describe("paramètres JSON écrits dans l'URL", () => {
     expect(await launchText("fichiers.nfs")).toBe('{"nfs":1}');
     expect(fetch).toHaveBeenCalledWith("fichiers.nfs", { mode: "cors" });
     expect(sourceOf("nfs", "fichiers.nfs")).toBe("fichiers.nfs");
+  });
+});
+
+describe("octets en base64 dans l'URL", () => {
+  it("décode base64 et base64url, avec ou sans =, et un + devenu espace", async () => {
+    const bytes = Uint8Array.from([0xfb, 0xff, 0x7f, 0x01]);
+    const standard = btoa(String.fromCharCode(...bytes)); // "+/9/AQ=="
+    for (const text of [standard, standard.replace(/=+$/, ""), standard.replace(/\+/g, "-").replace(/\//g, "_"), standard.replace(/\+/g, " ")]) {
+      expect([...(await launchBytes("nwa", `base64:${text}`))]).toEqual([...bytes]);
+    }
+    const { nwa } = launchParams(`?nwa=base64:${standard}`); // le + non encodé arrive en espace
+    expect([...(await launchBytes("nwa", nwa as string))]).toEqual([...bytes]);
+  });
+
+  it("refuse du base64 illisible en nommant le paramètre", async () => {
+    await expect(launchBytes("data", "base64:a")).rejects.toBeInstanceOf(Base64Error);
+    await expect(launchBytes("data", "base64:a")).rejects.toMatchObject({ param: "data" });
+  });
+
+  it("télécharge une adresse et garde son nom", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array([1, 2]))));
+    expect([...(await launchBytes("nwa", "jeu.nwa"))]).toEqual([1, 2]);
+    expect(bytesName("jeu.nwa", "application.nwa")).toBe("jeu.nwa");
+    expect(bytesName("base64:AQI", "application.nwa")).toBe("application.nwa");
+  });
+});
+
+describe("liens dans les documents JSON", () => {
+  it("remplace chaque {url} par les octets en base64, adresses relatives au document", async () => {
+    const fetch = vi.fn(async (url: string) => new Response(new TextEncoder().encode(url.endsWith("a.py") ? "A" : "B")));
+    vi.stubGlobal("fetch", fetch);
+    const doc = { nfs: 1, files: [{ name: "a.py", content: { url: "a.py" } }, { name: "b.py", content: { url: "/x/b.py" } }, { name: "c.py", content: "Qw==" }] };
+    const resolved = (await resolveLinks(doc, "https://exemple.org/dossier/fichiers.nfs")) as typeof doc;
+    expect(resolved.files.map((f) => f.content)).toEqual([btoa("A"), btoa("B"), "Qw=="]);
+    expect(fetch.mock.calls.map((c) => c[0]).sort()).toEqual(["https://exemple.org/dossier/a.py", "https://exemple.org/x/b.py"]);
+  });
+
+  it("ne prend pas pour un lien un objet qui a d'autres clés", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const doc = { app: { url: "jeu.nwa", name: "Jeu" } };
+    expect(await resolveLinks(doc)).toEqual(doc);
+  });
+
+  it("une adresse de document sert de base, un document écrit dans l'URL prend la page", () => {
+    expect(baseOf("https://exemple.org/a/etat.nds")).toBe("https://exemple.org/a/etat.nds");
+    expect(baseOf('{"nds":1}')).toBe(location.href);
+  });
+});
+
+// Repris de l'ancien script tests/web/launch.mjs.
+describe("paramètres de l'adresse", () => {
+  it("nomme les fichiers à charger", () => {
+    expect([...FILE_PARAMS].sort()).toEqual(["data", "flash", "nds", "nfs", "nmk", "nwa"]);
+    const params = launchParams("?nwa=https://x.org/a.nwa&flash=k.nfd&nds=s.nds&lang=en");
+    expect(params.nwa).toBe("https://x.org/a.nwa");
+    expect(params.flash).toBe("k.nfd");
+    expect(params.nds).toBe("s.nds");
+    expect(params.data).toBeNull();
+  });
+
+  it("lit le modèle, sans tenir compte de la casse, et ignore un modèle inconnu", () => {
+    expect(launchModel("?model=n0120")).toBe("n0120");
+    expect(launchModel("?model=N0115")).toBe("n0115");
+    expect(launchModel("?model=n9999")).toBeNull();
+    expect(launchModel("?nwa=a.nwa")).toBeNull();
+  });
+
+  it("lit la disposition du firmware", () => {
+    expect(launchFirmware("?firmware=24")).toBe("24");
+    expect(launchFirmware("?firmware=26.4.0")).toBe("26.4.0");
+    expect(launchFirmware("?firmware=25")).toBeNull();
+    expect(launchFirmware("")).toBeNull();
   });
 });

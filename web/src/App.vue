@@ -17,7 +17,7 @@ import SidePanel from "./components/SidePanel.vue";
 import TopBar from "./components/TopBar.vue";
 import { confirmDialog } from "./dialogs.js";
 import { useEmulator } from "./emulator.js";
-import { FetchError, fetchFile, fileNameOf, launchFirmware, launchModel, launchParams, launchText, sourceOf } from "./launch.js";
+import { Base64Error, baseOf, bytesName, FetchError, launchBytes, launchFirmware, launchModel, launchParams, launchText, resolveLinks, sourceOf } from "./launch.js";
 import { attachPersistence, disableKeeping, enableKeeping, keep, needsAnswer } from "./persist.js";
 import { baseline, fetchPart, reload, server, stop as stopWatching, watch } from "./serverLink.js";
 import type { Part } from "./serverLink.js";
@@ -77,8 +77,8 @@ async function loadData(bytes: Uint8Array, name: string) {
 }
 
 /** Des octets à placer en flash (fichier `.nfd`) ; l'application chargée est relancée avec eux. */
-async function loadFlashText(text: string, source: string): Promise<boolean> {
-  const document = parseJson(text, source);
+async function loadFlashText(text: string, source: string, base?: string): Promise<boolean> {
+  const document = await readDocument(text, source, base);
   if (!document) return false;
   flashDoc = document;
   state.error = "";
@@ -109,8 +109,20 @@ function parseJson(text: string, source: string): unknown {
   }
 }
 
-async function loadStateText(text: string, source: string): Promise<boolean> {
+/** Un document JSON, ses liens `{"url": …}` suivis (relatifs à `base`, la page par défaut) ; `null` après une erreur affichée. */
+async function readDocument(text: string, source: string, base?: string): Promise<unknown> {
   const document = parseJson(text, source);
+  if (!document) return null;
+  try {
+    return await resolveLinks(document, base);
+  } catch (error) {
+    fail(describe(error));
+    return null;
+  }
+}
+
+async function loadStateText(text: string, source: string, base?: string): Promise<boolean> {
+  const document = await readDocument(text, source, base);
   if (!document) return false;
   const ok = (await emulator.restore(document)) ?? false;
   if (ok) {
@@ -120,8 +132,8 @@ async function loadStateText(text: string, source: string): Promise<boolean> {
   return ok;
 }
 
-async function loadFilesText(text: string, source: string): Promise<boolean> {
-  const document = parseJson(text, source);
+async function loadFilesText(text: string, source: string, base?: string): Promise<boolean> {
+  const document = await readDocument(text, source, base);
   if (!document) return false;
   const reply = await emulator.call({ cmd: "fs_import", nfs: document, replace: true });
   if (reply.ok) {
@@ -161,6 +173,7 @@ function onDrop(event: DragEvent) {
 // ---- adresse de la page et serveur -----------------------------------------------------------------
 
 function describe(error: unknown): string {
+  if (error instanceof Base64Error) return t("errors.base64", { param: error.param });
   if (!(error instanceof FetchError)) return (error as Error).message;
   if (error.reason === "network") return t("errors.fetchNetwork", { url: error.url });
   return t("errors.fetchHttp", { url: error.url, status: error.reason.slice(5) });
@@ -174,11 +187,11 @@ async function loadFromAddress() {
     if ((model && model !== state.model) || (firmware && firmware !== state.firmware)) {
       await emulator.changeModel(model ?? state.model, firmware ?? state.firmware);
     }
-    if (params.flash) flashDoc = parseJson(await launchText(params.flash), sourceOf("flash", params.flash));
-    if (params.data) await loadData(new Uint8Array(await (await fetchFile(params.data)).arrayBuffer()), fileNameOf(params.data));
-    if (params.nds) await loadStateText(await launchText(params.nds), sourceOf("nds", params.nds));
-    else if (params.nwa) await loadApp(new Uint8Array(await (await fetchFile(params.nwa)).arrayBuffer()), fileNameOf(params.nwa));
-    if (params.nfs) await loadFilesText(await launchText(params.nfs), sourceOf("nfs", params.nfs));
+    if (params.flash) flashDoc = await readDocument(await launchText(params.flash), sourceOf("flash", params.flash), baseOf(params.flash));
+    if (params.data) await loadData(await launchBytes("data", params.data), bytesName(params.data, "data.bin"));
+    if (params.nds) await loadStateText(await launchText(params.nds), sourceOf("nds", params.nds), baseOf(params.nds));
+    else if (params.nwa) await loadApp(await launchBytes("nwa", params.nwa), bytesName(params.nwa, "application.nwa"));
+    if (params.nfs) await loadFilesText(await launchText(params.nfs), sourceOf("nfs", params.nfs), baseOf(params.nfs));
     if (params.nmk) loadKeymapText(await launchText(params.nmk), sourceOf("nmk", params.nmk));
   } catch (error) {
     fail(describe(error));

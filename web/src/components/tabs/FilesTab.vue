@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { useI18n } from "vue-i18n";
 import { fromBase64, toBase64 } from "@nwasabi/js";
 import { confirmDialog } from "../../dialogs.js";
+import { resolveLinks } from "../../launch.js";
 import { useRowSelection } from "../../composables/useRowSelection.js";
 import { download, formatBytes, readBytes } from "../../util.js";
 import { poll } from "../../poll.js";
@@ -259,6 +260,13 @@ async function importNfs(event: Event) {
     document = JSON.parse(await file.text());
   } catch {
     message.value = t("errors.json", { source: file.name });
+    return;
+  }
+  // Les contenus donnés par un lien `{"url": …}` sont téléchargés (adresses relatives à la page).
+  try {
+    document = await resolveLinks(document);
+  } catch (error) {
+    message.value = (error as Error).message;
     return;
   }
   const replace = await confirmDialog(t("files.importMode", { name: file.name }), { accept: t("files.replaceAll"), title: t("files.importNfs") });

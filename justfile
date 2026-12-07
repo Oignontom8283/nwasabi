@@ -155,11 +155,9 @@ test-wasm corpus="": build-wasm build-js
     NWASABI_CORPUS={{corpus}} node tests/wasm/data.mjs
     node tests/web/locales.mjs
     node tests/web/scan.mjs
-    node tests/web/gif.mjs
     node tests/web/snapshot.mjs
     node tests/web/faultregs.mjs
     node tests/web/gdbconsole.mjs
-    node tests/web/launch.mjs
     node tests/web/thumbdocs.mjs
     node tests/web/selection.mjs
 

@@ -20,6 +20,32 @@ Chaque format peut être chargé par un paramètre de l'adresse de l'émulateur 
 une option du serveur `nwasabi` et de l'outil `nwasabi-cli`, comme `?nwa=` pour l'application (le `.nrp`, lui, se rejoue avec
 `nwasabi-cli replay`).
 
+## Liens à la place des contenus
+
+Partout où un format attend des octets en base64 (le `content` d'un fichier `.nfs` ou d'un morceau `.nfd`, le `nwa`
+et le `data` de la partie `app` d'un `.nds`…), le document peut donner à la place un **lien** : un objet qui n'a
+qu'une clé, `url`, vers un fichier qui contient ces octets tels quels.
+
+```json
+{ "nfs": 1, "files": [ { "name": "main.py", "content": { "url": "main.py" } } ] }
+```
+
+Le cœur de l'émulateur ne télécharge rien et ne lit aucun fichier : c'est l'**hôte** qui suit les liens et remplace
+chacun par les octets en base64 avant de lui donner le document. Un lien qui lui arriverait quand même est refusé
+avec un message qui le nomme.
+
+| Hôte | Ce qu'est un lien |
+|---|---|
+| Émulateur web | une adresse, absolue ou relative à celle du document (à la page pour un document écrit dans l'URL ou ouvert depuis l'ordinateur) ; un autre site doit autoriser la lecture (CORS) |
+| Serveur `nwasabi`, `nwasabi-cli` | une adresse `http://` ou `https://`, sinon un chemin, relatif au dossier du fichier JSON |
+
+Le serveur suit les liens de ses fichiers (`--nfs`, `--flash`, `--nds`) avant de les donner à la page : un chemin de
+son disque ne voudrait rien dire pour le navigateur. Il surveille les fichiers JSON eux-mêmes, pas ceux vers
+lesquels ils pointent : modifier un fichier lié ne recharge rien tant que le document ne change pas.
+
+Un objet avec d'autres clés que `url` n'est pas un lien. Les fichiers écrits par Nwasabi (export, enregistrement
+d'un état) contiennent toujours les octets eux-mêmes.
+
 ## Dans le code
 
 | Format | Lecture et écriture | Spécification |
@@ -29,6 +55,7 @@ une option du serveur `nwasabi` et de l'outil `nwasabi-cli`, comme `?nwa=` pour 
 | `.nfd` | [`formats/nfd.rs`](code:src/formats/nfd.rs) | [nfd](./nfd.md) |
 | `.nds` | [`formats/nds.rs`](code:src/formats/nds.rs), [`kernel/state.rs`](code:src/kernel/state.rs) | [nds](./nds.md) |
 | `.nrp` | [`formats/nrp.rs`](code:src/formats/nrp.rs) | [nrp](./nrp.md) |
+| Liens `{"url"}` | [`formats/links.rs`](code:src/formats/links.rs) (serveur, CLI), [`launch.ts`](code:web/src/launch.ts) (web) | [ci-dessus](#liens-a-la-place-des-contenus) |
 
 Les tests sont dans [`tests/formats.rs`](code:tests/formats.rs) et [`tests/fixtures.rs`](code:tests/fixtures.rs) (un fichier de chaque format, fabriqué par `nwasabi-cli`).
 

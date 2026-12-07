@@ -416,6 +416,77 @@ fn nfs_and_nds_files_go_through_the_cli() {
 }
 
 #[test]
+fn links_in_json_files_are_followed_relative_to_the_file() {
+    let dir = workdir("links");
+    let bin = format!("{}/tests/apps/bin", env!("CARGO_MANIFEST_DIR"));
+    let app = format!("{bin}/keys.nwa");
+    // Un .nfs dont le contenu est un fichier voisin, et un .nds dont l'application est un lien.
+    std::fs::write(dir.path().join("hello.py"), "print(1)").unwrap();
+    let nfs = dir.path().join("files.nfs");
+    std::fs::write(
+        &nfs,
+        r#"{"nfs":1,"files":[{"name":"hello.py","content":{"url":"hello.py"}}]}"#,
+    )
+    .unwrap();
+    let saved_nfs = dir.path().join("saved.nfs");
+    let nds = dir.path().join("state.nds");
+    let out = cli(&[
+        "run",
+        &app,
+        "--frames",
+        "1",
+        "--nfs",
+        nfs.to_str().unwrap(),
+        "--save-nfs",
+        saved_nfs.to_str().unwrap(),
+        "--save-nds",
+        nds.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let saved: Value = json::parse(&std::fs::read_to_string(&saved_nfs).unwrap()).unwrap();
+    assert_eq!(
+        saved["files"][0]["content"],
+        json::base64_encode(b"print(1)")
+    );
+
+    let mut state: Value = json::parse(&std::fs::read_to_string(&nds).unwrap()).unwrap();
+    state["app"]["nwa"] = json::parse(&format!(r#"{{"url":"{app}"}}"#)).unwrap();
+    std::fs::write(&nds, state.to_string()).unwrap();
+    let resumed = cli(&[
+        "run",
+        "--nds",
+        nds.to_str().unwrap(),
+        "--frames",
+        "1",
+        "--json",
+    ]);
+    assert!(
+        resumed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&resumed.stderr)
+    );
+
+    // Un lien vers un fichier absent : erreur qui nomme le fichier JSON et le lien.
+    std::fs::write(
+        &nfs,
+        r#"{"nfs":1,"files":[{"name":"a.py","content":{"url":"absent.py"}}]}"#,
+    )
+    .unwrap();
+    let failed = cli(&["run", &app, "--frames", "1", "--nfs", nfs.to_str().unwrap()]);
+    assert!(!failed.status.success());
+    let message = String::from_utf8_lossy(&failed.stderr);
+    assert!(
+        message.contains("files.nfs") && message.contains("absent.py"),
+        "{message}"
+    );
+}
+
+#[test]
 fn fs_export_and_import_use_the_nfs_format() {
     let dir = workdir("fs-nfs");
     let image = dir.path().join("image.bin");
