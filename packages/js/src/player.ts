@@ -178,6 +178,8 @@ export class Player {
   private image: RgbaTarget | null = null;
   private last = 0;
   private frame: unknown = null;
+  /** Images du navigateur passées à exécuter : rythme la relecture de la sortie standard (une fois sur dix). */
+  private ticks = 0;
   private nwa: Uint8Array | null = null;
   private data: Uint8Array | null = null;
   /** Document `.nfd` : des octets à placer en flash à côté de l'application (voir `docs/reference/formats/nfd.md`). */
@@ -602,7 +604,9 @@ export class Player {
     state.timeMs = this.time();
     this.draw();
     this.emitFrame();
-    if (state.frames % 10 === 0 || !state.running) {
+    // Compter les images du lecteur, pas celles de l'application : une application qui écrit sans jamais finir d'image doit
+    // voir sa sortie rafraîchie elle aussi.
+    if (++this.ticks % 10 === 0 || !state.running) {
       const out = this.call({ cmd: "stdout" });
       state.stdout = (out.text as string | undefined) ?? state.stdout;
     }
