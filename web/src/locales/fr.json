@@ -8,6 +8,7 @@
   },
   "errors": {
     "recent": "L'application « {name} » n'est plus conservée dans le navigateur.",
+    "base64": "?{param}= : les octets écrits en base64 dans l'adresse sont illisibles.",
     "fetchNetwork": "{url} : téléchargement impossible (réseau, ou le site n'autorise pas la lecture : CORS).",
     "fetchHttp": "{url} : réponse HTTP {status}.",
     "fromServer": "du serveur",

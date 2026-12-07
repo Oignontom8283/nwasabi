@@ -30,9 +30,15 @@ fn read_file(path: impl AsRef<Path>) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| format!("{} : {e}", path.display()))
 }
 
+/// Un document JSON lu sur le disque, ses liens `{"url": …}` suivis (chemins relatifs à son dossier).
 fn read_json(path: &Path) -> Result<Value, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{} : {e}", path.display()))?;
-    json::parse(&text).map_err(|e| format!("{} : JSON invalide : {e}", path.display()))
+    let mut document =
+        json::parse(&text).map_err(|e| format!("{} : JSON invalide : {e}", path.display()))?;
+    let base = path.parent().unwrap_or(Path::new("."));
+    formats::links::resolve_from(&mut document, base)
+        .map_err(|e| format!("{} : {e}", path.display()))?;
+    Ok(document)
 }
 
 fn write_file(path: impl AsRef<Path>, data: &[u8]) -> Result<(), String> {

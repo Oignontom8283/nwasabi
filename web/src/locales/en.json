@@ -8,6 +8,7 @@
   },
   "errors": {
     "recent": "The application “{name}” is no longer stored in the browser.",
+    "base64": "?{param}=: the base64 bytes written in the address cannot be read.",
     "fetchNetwork": "{url}: download failed (network error, or the site does not allow reading it: CORS).",
     "fetchHttp": "{url}: HTTP status {status}.",
     "fromServer": "from the server",

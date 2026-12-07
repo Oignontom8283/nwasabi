@@ -46,6 +46,17 @@ Une adresse trop longue peut être refusée par certains serveurs ou navigateurs
 
 Exemple : `…/emulator/?nwa=jeu.nwa&nmk=%7B%22nmk%22%3A1%2C%22keyboard%22%3A%7B%22Space%22%3A%22ok%22%7D%7D` (le mapping `{"nmk":1,"keyboard":{"Space":"ok"}}`).
 
+Les fichiers binaires (`nwa=`, `data=`) acceptent leurs octets écrits en base64 derrière le préfixe `base64:`, à la
+place d'une adresse : `…/emulator/?nwa=base64:f0VMRgEBAQ…`. Le préfixe est nécessaire, car un texte comme `jeu` est à
+la fois une adresse relative et du base64 valide. La variante « URL » de base64 (`-` et `_` à la place de `+` et `/`,
+sans `=` à la fin) est acceptée et n'a rien à encoder dans une adresse ; avec la variante habituelle, un `+` laissé
+tel quel arrive en espace, et il est rendu.
+
+Dans un document JSON (donné par une adresse, écrit dans l'URL ou ouvert depuis l'ordinateur), un contenu binaire
+peut être un lien vers un fichier plutôt que des octets en base64 (voir [Formats de fichiers](../reference/formats/index.md#liens-a-la-place-des-contenus)).
+Un lien relatif se lit par rapport à l'adresse du document, ou par rapport à la page pour un document écrit dans
+l'URL ou ouvert depuis l'ordinateur.
+
 Avec le serveur : `nwasabi --nwa jeu.nwa --nmk jeu.nmk --nfs fichiers.nfs --flash morceaux.nfd --nds etat.nds`.
 
 ### Fichiers du serveur qui changent

@@ -206,6 +206,29 @@ fn nfs_and_nds_are_served_after_checking() {
 }
 
 #[test]
+fn links_in_served_files_are_followed_on_the_server_disk() {
+    let dir = std::env::temp_dir().join(format!("nwasabi-server-links-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("hello.py"), "print(1)").unwrap();
+    let nfs = dir.join("files.nfs");
+    std::fs::write(
+        &nfs,
+        r#"{"nfs":1,"files":[{"name":"hello.py","content":{"url":"hello.py"}}]}"#,
+    )
+    .unwrap();
+    let server = start(&["--nfs", nfs.to_str().unwrap()]);
+    // La page reçoit les octets : elle ne pourrait pas lire un chemin du disque du serveur.
+    let served: Value =
+        json::parse(std::str::from_utf8(&get(&server, "/__nwasabi/nfs").1).unwrap()).unwrap();
+    assert_eq!(
+        served["files"][0]["content"],
+        json::base64_encode(b"print(1)")
+    );
+    drop(server);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn given_files_are_read_again_and_their_stamp_changes_with_them() {
     let dir = std::env::temp_dir().join(format!("nwasabi-watch-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
