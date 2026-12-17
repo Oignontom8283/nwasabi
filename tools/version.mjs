@@ -21,7 +21,7 @@ const write = (path, text) => writeFileSync(join(root, path), text);
 /** Les paquets npm de l'espace de travail : leur `package.json` et leur entrée dans `package-lock.json`. */
 const WORKSPACES = ["packages/js", "packages/wasm", "web", "docs"];
 /** Les pages de la documentation dont l'exemple cite la version (`"created_by": "nwasabi 1.0.0"`). */
-const DOC_EXAMPLES = ["docs/reference/formats/nds.md", "docs/reference/formats/nrp.md"];
+const DOC_EXAMPLES = ["docs/fr/reference/formats/nds.md", "docs/fr/reference/formats/nrp.md"];
 
 const SEMVER = /^\d+\.\d+\.\d+$/;
 

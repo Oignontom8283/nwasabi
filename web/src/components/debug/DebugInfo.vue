@@ -10,10 +10,10 @@ const emit = defineEmits<{ close: [] }>();
 const VIEWS = computed(() => (server.active ? ["code", "source", "points", "watch", "console", "profile", "calls", "gdb"] : ["code", "source", "points", "watch", "console", "profile", "calls"]));
 const { t } = useI18n();
 
-// Sur le site de la documentation, l'émulateur est à `/emulator/` et la page est à côté ; sinon, la page du dépôt.
+// Sur le site de la documentation, l'émulateur est à `/emulator/` et la page à `/fr/guide/` (seule langue écrite pour l'instant) ; sinon, la page du dépôt.
 const docs = location.pathname.includes("/emulator/")
-  ? new URL("../guide/deboguer-emulateur", location.href).href
-  : "https://github.com/Oignontom8283/nwasabi/blob/main/docs/guide/deboguer-emulateur.md";
+  ? new URL("../fr/guide/deboguer-emulateur", location.href).href
+  : "https://github.com/Oignontom8283/nwasabi/blob/main/docs/fr/guide/deboguer-emulateur.md";
 </script>
 
 <template>
