@@ -34,7 +34,14 @@ Une application peut aussi s'ouvrir par l'adresse : `…/emulator/?nwa=https://e
 Certaines applications lisent, à une adresse de la flash, un programme ou des données flashés à part : ce sont des
 [données auxiliaires en flash](../reference/donnees-flash.md). Exemple : [KhiCAS](./khicas.md).
 
-## Installer le serveur
+## Installer le serveur et la ligne de commande
+
+Le plus simple : les **binaires précompilés** joints à chaque [release](https://github.com/Oignontom8283/nwasabi/releases)
+(Linux x86_64 et ARM64, Windows x86_64, macOS Intel et Apple Silicon). Chaque archive contient un seul programme, `nwasabi`
+(le serveur, avec l'émulateur) ou `nwasabi-cli`, à placer où l'on veut. Sur macOS, les binaires ne sont pas signés : le
+système demande une confirmation au premier lancement.
+
+Avec Cargo, depuis les sources publiées :
 
 ```sh
 cargo install nwasabi      # installe la commande `nwasabi` (le serveur, avec l'émulateur)
@@ -42,8 +49,9 @@ nwasabi --nwa jeu.nwa
 cargo install nwasabi --features cli   # ajoute `nwasabi-cli`
 ```
 
-La compilation construit l'interface web : Node.js (avec npm) et la cible `wasm32-unknown-unknown` de Rust sont nécessaires
-(`NWASABI_NO_WEB=1` les évite, au prix d'une page vide à la place de l'émulateur).
+Cette compilation construit l'interface web : Node.js (avec npm), un accès au réseau (pour ses paquets) et la cible
+`wasm32-unknown-unknown` de Rust sont nécessaires. `NWASABI_NO_WEB=1` les évite, au prix d'une page vide à la place de
+l'émulateur.
 
 ## Compiler le projet
 

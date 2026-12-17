@@ -83,9 +83,23 @@ La **vitesse réelle** du processeur se mesure avec [`benches/cpu.rs`](code:benc
 
 | Recette | Contenu |
 |---|---|
-| `just ci` | formatage, clippy, tests natifs, WebAssembly, types de l'interface : **la séquence rapide** avant un changement |
+| `just ci` | accord des versions, formatage, clippy, tests natifs, WebAssembly, types de l'interface : **la séquence rapide** avant un changement |
 | `just check-all [corpus]` | tout : en plus, compilation de tout, tests WebAssembly, émulateur, site de documentation, contenu des paquets npm |
 | `just test`, `just test-wasm`, `just test-corpus` | les tests à part |
+
+## L'intégration continue
+
+Les mêmes recettes tournent sur GitHub (`.github/workflows/`) :
+
+| Quand | Ce qui tourne |
+|---|---|
+| un push sur n'importe quelle branche | clippy |
+| une pull request | clippy, formatage, accord des versions (`just version-check`), tous les tests natifs, WebAssembly et web : ce qu'il faut pour fusionner |
+| un push sur `main` | la même chose, plus les fichiers d'une release (`just release-files`) et le paquet crates.io, construits sans rien publier |
+| une release publiée | la même chose, puis les binaires de chaque système, la publication (crates.io, npm) et la mise en ligne du site |
+
+Un nouveau push arrête les vérifications encore en cours pour la même branche. La CI n'a pas le corpus de tiers : ces tests y
+sont ignorés, comme sur une machine sans `local/nwa`. Le test avec un vrai GDB y tourne (`gdb-multiarch` est installé).
 
 ## Ce qui n'est pas vérifié
 

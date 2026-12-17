@@ -11,6 +11,9 @@ description: "Le serveur nwasabi : site embarqué dans le binaire, routes /__nwa
 
 `build.rs` construit le site web en trois étapes dans `OUT_DIR` (jamais dans l'arbre source) : (1) s'assurer que la cible `wasm32-unknown-unknown` est installée (`rustup target add`), (2) compiler le module WebAssembly avec un `cargo` imbriqué, (3) construire avec Node
 (`npm ci`, `@nwasabi/js`, puis l'interface Vue). `rust-embed` (dossier `NWASABI_WEB_DIST`) embarque le résultat dans le binaire. `NWASABI_NO_WEB=1` saute tout cela : le serveur n'a alors qu'une page qui explique comment construire l'interface.
+`NWASABI_WEB_DIR=dossier` saute aussi ces étapes, mais embarque un site **déjà construit** (par exemple `web/dist` après
+`just build-emulator`) : les binaires des releases sont compilés ainsi pour cinq systèmes, avec le même site, sans Node.js
+sur chacun.
 
 ## Routes
 

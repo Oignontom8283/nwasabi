@@ -69,17 +69,28 @@ emulator: build-wasm build-js
 alias emu := emulator
 alias web := emulator
 
+# Copie les logos de `assets/logo/` dans le site de documentation (VitePress ne sert que `docs/public/`).
+[private]
+docs-logos:
+    @mkdir -p docs/public && for f in logo logo-bordered; do cmp -s assets/logo/$f.svg docs/public/$f.svg || cp assets/logo/$f.svg docs/public/$f.svg; done
+
 # Place l'émulateur (compilé en release) dans le site de documentation, à l'adresse /emulator/.
 [private]
-docs-emulator: build-emulator
-    @mkdir -p docs/public && for f in logo logo-bordered; do cmp -s assets/logo/$f.svg docs/public/$f.svg || cp assets/logo/$f.svg docs/public/$f.svg; done
+docs-emulator: build-emulator docs-logos
     @if [ ! -f docs/public/emulator/index.html ] || [ web/dist/index.html -nt docs/public/emulator/index.html ]; then rm -rf docs/public/emulator && mkdir -p docs/public && cp -r web/dist docs/public/emulator; else echo "émulateur déjà dans la documentation"; fi
 
-# `SITE_BASE=/nwasabi/ just build-docs` pour un site publié dans un sous-dossier. Construit le site statique complet (VitePress + émulateur à /emulator/) dans docs/.vitepress/dist.
+# `SITE_BASE=/sous-dossier/ just build-docs` pour un site publié ailleurs qu'à la racine d'un domaine (nwasabi.org l'est).
+# Construit le site statique complet (VitePress + émulateur à /emulator/) dans docs/.vitepress/dist.
 build-docs: docs-emulator (npm-install ".")
     @cd docs && if [ ! -f .vitepress/dist/index.html ] || [ -n "$(find . \( -path ./node_modules -o -path ./.vitepress/dist -o -path ./.vitepress/cache \) -prune -o -type f -newer .vitepress/dist/index.html -print 2>/dev/null | head -n 1)" ]; then npm run build; else echo "documentation à jour (docs/.vitepress/dist)"; fi
 
 alias build-doc := build-docs
+
+# Construit le site de documentation avec un émulateur déjà construit, sans compiler le cœur : `emulator` est un dossier
+# comme `web/dist`, par exemple l'émulateur joint à une release (c'est ce que fait la publication du site).
+build-docs-with emulator: docs-logos (npm-install ".")
+    rm -rf docs/public/emulator && mkdir -p docs/public && cp -r "{{emulator}}" docs/public/emulator
+    cd docs && npm run build
 
 # Lance le site de documentation (VitePress en développement) ; son émulateur à /emulator/ est la version release.
 docs: docs-emulator (npm-install ".")
@@ -202,6 +213,25 @@ clean:
     rm -rf tests/apps/build
 
     rm -rf ./example/nwasabi.wasm ./example/js
+
+# --- Release ----------------------------------------------------------------
+
+# Prépare dans target/release-files/ les fichiers d'une release qui ne dépendent pas du système : le module WebAssembly,
+# l'émulateur web et le site de documentation (archives .zip), les paquets npm (.tgz). Les binaires sont compilés à part,
+# un par système (voir .github/workflows/release.yml). Ne publie rien.
+release-files: build-emulator build-npm
+    #!/usr/bin/env bash
+    set -euo pipefail
+    version=$(node tools/version.mjs current)
+    out=target/release-files
+    rm -rf "$out" && mkdir -p "$out"
+    zip() { python3 -c 'import sys, zipfile, pathlib; root = pathlib.Path(sys.argv[2]); z = zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED); [z.write(f, f.relative_to(root)) for f in sorted(root.rglob("*")) if f.is_file()]' "$1" "$2"; }
+    cp {{wasm_file}} "$out/nwasabi-$version.wasm"
+    zip "$out/nwasabi-emulator-$version.zip" web/dist
+    just build-docs-with web/dist
+    zip "$out/nwasabi-docs-$version.zip" docs/.vitepress/dist
+    npm pack -w @nwasabi/js -w @nwasabi/wasm --pack-destination "$out" >/dev/null
+    ls -l "$out"
 
 # --- Version ----------------------------------------------------------------
 

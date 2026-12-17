@@ -1,0 +1,125 @@
+# Les vérifications du projet, appelées par ci.yml (à chaque push et pull request) et par release.yml.
+#
+#   full       formatage, cohérence des versions, tous les tests (Rust, WebAssembly sous Node.js, interface web)
+#   packaging  en plus : les fichiers d'une release et le paquet crates.io, construits sans rien publier
+#
+# clippy tourne toujours.
+
+name: Vérifications
+
+on:
+  workflow_call:
+    inputs:
+      full:
+        description: Formatage, versions et tous les tests.
+        type: boolean
+        default: true
+      packaging:
+        description: Fichiers de release et paquet crates.io, sans rien publier.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  clippy:
+    name: clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      # Le serveur n'a pas besoin de son interface pour être analysé : NWASABI_NO_WEB évite de la construire.
+      - run: just clippy
+        env:
+          NWASABI_NO_WEB: "1"
+
+  format:
+    name: formatage et versions
+    if: inputs.full
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo fmt --check
+      - run: node tools/version.mjs check
+
+  rust:
+    name: tests Rust
+    if: inputs.full
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      # Le test avec un vrai GDB (tests/gdb_real.rs) est ignoré sans lui.
+      - run: sudo apt-get update && sudo apt-get install -y gdb-multiarch
+      # Les tests qui demandent des applications .nwa de tiers (dossier local/nwa, absent du dépôt) sont ignorés.
+      - run: just test
+
+  web:
+    name: tests WebAssembly et interface web
+    if: inputs.full
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - run: just typecheck-web
+      - run: just test-web
+      - run: just test-wasm
+
+  packaging:
+    name: fichiers de release et paquet crates.io
+    if: inputs.packaging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - run: just release-files
+      # Le paquet crates.io est compilé à part de l'arbre source : il reprend l'émulateur déjà construit.
+      - run: cargo publish --dry-run --locked
+        env:
+          NWASABI_WEB_DIR: ${{ github.workspace }}/web/dist
