@@ -12,6 +12,10 @@
 //!
 //! `NWASABI_NO_WEB=1` saute tout cela : le serveur ne contient alors qu'une page qui explique
 //! comment construire l'interface (utile pour compiler sans Node).
+//!
+//! `NWASABI_WEB_DIR=dossier` saute aussi tout cela, mais embarque un site **déjà construit** (par exemple
+//! `web/dist` après `just build-emulator`) : c'est ainsi que les binaires des releases sont compilés pour plusieurs
+//! systèmes sans Node sur chacun, avec le même site partout.
 
 use std::env;
 use std::fs;
@@ -223,6 +227,20 @@ fn main() {
         return;
     }
     let manifest = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    println!("cargo:rerun-if-env-changed=NWASABI_WEB_DIR");
+    if let Some(dir) = env::var_os("NWASABI_WEB_DIR").filter(|v| !v.is_empty()) {
+        let dir = manifest.join(dir); // un chemin relatif se lit depuis la racine du dépôt
+        if !dir.join("index.html").is_file() {
+            eprintln!(
+                "\nerreur : NWASABI_WEB_DIR={} ne contient pas de site construit (index.html absent)\n",
+                dir.display()
+            );
+            std::process::exit(1);
+        }
+        println!("cargo:rerun-if-changed={}", dir.display());
+        println!("cargo:rustc-env=NWASABI_WEB_DIST={}", dir.display());
+        return;
+    }
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
     let dist = out.join("web-dist");
     println!("cargo:rustc-env=NWASABI_WEB_DIST={}", dist.display());
