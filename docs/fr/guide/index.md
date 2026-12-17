@@ -72,7 +72,8 @@ just build-wasm       # le module WebAssembly
 just serve --nwa jeu.nwa --port 8080
 ```
 
-`just --list` donne toutes les recettes (tests, documentation, paquets npm…).
+Ce sont les plus utiles : toutes les commandes du projet (tests, documentation, paquets npm…), avec leur explication, sont
+dans le [`justfile`](code:justfile) (`just --list` les affiche).
 
 ## Comprendre comment ça marche
 
