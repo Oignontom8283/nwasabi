@@ -214,6 +214,25 @@ clean:
 
     rm -rf ./example/nwasabi.wasm ./example/js
 
+# --- Release ----------------------------------------------------------------
+
+# Prépare dans target/release-files/ les fichiers d'une release qui ne dépendent pas du système : le module WebAssembly,
+# l'émulateur web et le site de documentation (archives .zip), les paquets npm (.tgz). Les binaires sont compilés à part,
+# un par système (voir .github/workflows/release.yml). Ne publie rien.
+release-files: build-emulator build-npm
+    #!/usr/bin/env bash
+    set -euo pipefail
+    version=$(node tools/version.mjs current)
+    out=target/release-files
+    rm -rf "$out" && mkdir -p "$out"
+    zip() { python3 -c 'import sys, zipfile, pathlib; root = pathlib.Path(sys.argv[2]); z = zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED); [z.write(f, f.relative_to(root)) for f in sorted(root.rglob("*")) if f.is_file()]' "$1" "$2"; }
+    cp {{wasm_file}} "$out/nwasabi-$version.wasm"
+    zip "$out/nwasabi-emulator-$version.zip" web/dist
+    just build-docs-with web/dist
+    zip "$out/nwasabi-docs-$version.zip" docs/.vitepress/dist
+    npm pack -w @nwasabi/js -w @nwasabi/wasm --pack-destination "$out" >/dev/null
+    ls -l "$out"
+
 # --- Version ----------------------------------------------------------------
 
 # Vérifie que la crate, les paquets npm et les exemples de la documentation ont tous la même version.
