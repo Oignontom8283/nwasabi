@@ -93,7 +93,7 @@ alias doc := docs
 build-npm: build-wasm (npm-install ".")
     npm run build -w @nwasabi/js
     npm run build -w @nwasabi/wasm
-    npm run copy-wasm -w @nwasabi/wasm
+    npm run copy-files -w @nwasabi/wasm
 
 # Montre ce que contiendraient les paquets npm, sans rien écrire ni publier.
 pack-npm: build-npm
