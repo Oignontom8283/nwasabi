@@ -73,7 +73,7 @@ système de la calculatrice ([Écrire une application](../guide/ecrire-une-appli
 
 | | État |
 |---|---|
-| Serveur et ligne de commande : Linux, macOS, Windows | `cargo install nwasabi` (Rust 2024 ; Node.js et la cible `wasm32-unknown-unknown` pour compiler l'interface) |
+| Serveur et ligne de commande : Linux, macOS, Windows | binaires des releases (Linux x86_64 et ARM64, Windows x86_64, macOS Intel et Apple Silicon), ou `cargo install nwasabi` (Rust 2024 ; Node.js et la cible `wasm32-unknown-unknown` pour compiler l'interface) |
 | Navigateur | WebAssembly avec SIMD et opérations mémoire en bloc : Chrome ou Edge 91+, Firefox 89+, Safari 16.4+ |
 | Calculatrices | N0110, N0115, N0120 |
 | Micrologiciels | dispositions `24` (appareils relevés) et `26.4.0` |
