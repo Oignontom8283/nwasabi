@@ -38,8 +38,16 @@ Certaines applications lisent, à une adresse de la flash, un programme ou des d
 
 Le plus simple : les **binaires précompilés** joints à chaque [release](https://github.com/Oignontom8283/nwasabi/releases)
 (Linux x86_64 et ARM64, Windows x86_64 et ARM64, macOS Intel et Apple Silicon). Chaque archive contient un seul programme, `nwasabi`
-(le serveur, avec l'émulateur) ou `nwasabi-cli`, à placer où l'on veut. Sur macOS, les binaires ne sont pas signés : le
-système demande une confirmation au premier lancement.
+(le serveur, avec l'émulateur) ou `nwasabi-cli`, à placer où l'on veut. Ils ne sont pas signés par un certificat de Windows
+ou d'Apple : le système peut demander une confirmation au premier lancement.
+
+Chaque fichier d'une release a une **attestation de provenance** : une signature, enregistrée publiquement, qui prouve qu'il
+a été construit par l'intégration continue de ce dépôt, à partir de ce tag, et qu'il n'a pas été modifié depuis. Pour la
+vérifier, avec l'outil `gh` de GitHub :
+
+```sh
+gh attestation verify nwasabi-1.0.0-linux-x86_64.tar.gz --repo Oignontom8283/nwasabi
+```
 
 Avec Cargo, depuis les sources publiées :
 

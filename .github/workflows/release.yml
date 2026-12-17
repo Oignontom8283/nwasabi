@@ -3,7 +3,8 @@
 #   1. vérifie que le tag est la version du code (`just version` l'a écrite partout avant) ; sinon, rien n'est publié ;
 #   2. repasse toutes les vérifications ;
 #   3. joint à la release, sans toucher à son texte : le serveur `nwasabi` et l'outil `nwasabi-cli` pour chaque système,
-#      le module WebAssembly, l'émulateur web et le site de documentation (.zip), les paquets npm (.tgz) ;
+#      le module WebAssembly, l'émulateur web et le site de documentation (.zip), les paquets npm (.tgz), chacun avec une
+#      attestation de provenance signée (vérifiable avec `gh attestation verify`) ;
 #   4. publie la crate sur crates.io et les paquets @nwasabi/js et @nwasabi/wasm sur npm ;
 #   5. met en ligne le site de documentation (nwasabi.org) avec l'émulateur de cette version.
 #
@@ -149,12 +150,19 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           pattern: "{release-files,binaries-*}"
           path: assets
           merge-multiple: true
+      # Attestation de provenance (Sigstore) de chaque fichier : prouve qu'il sort de ce workflow, de ce dépôt et de ce tag,
+      # et n'a pas été modifié depuis. Se vérifie avec `gh attestation verify FICHIER --repo Oignontom8283/nwasabi`.
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: assets/*
       - run: gh release upload "$TAG" assets/* --clobber --repo "${{ github.repository }}"
         env:
           GH_TOKEN: ${{ github.token }}
