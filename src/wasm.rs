@@ -3,7 +3,7 @@
 //! Le module n'a pas besoin de `wasm-bindgen` : l'échange se fait par la mémoire du module.
 //! JavaScript réserve un tampon (`nwasabi_alloc`), y écrit une requête JSON en UTF-8, appelle
 //! `nwasabi_request`, puis lit la réponse à `nwasabi_response_ptr` sur la longueur rendue. Les
-//! requêtes et réponses sont celles de [`Session`](crate::session::Session). L'écran se lit sans
+//! requêtes et réponses sont celles de [`Session`]. L'écran se lit sans
 //! JSON, directement en mémoire, avec `nwasabi_framebuffer_ptr`.
 //!
 //! Un module WebAssembly ne tourne que dans un seul fil : l'état est un `thread_local`.
