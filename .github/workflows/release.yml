@@ -85,6 +85,9 @@ jobs:
           - { name: linux-x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, zig: true }
           - { name: linux-arm64, os: ubuntu-latest, target: aarch64-unknown-linux-musl, zig: true }
           - { name: windows-x86_64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          # Compilé sur une machine ARM64 plutôt qu'en croisé : les dépendances de chiffrement (aws-lc-sys, ring) contiennent
+          # du C et de l'assembleur, plus simples à compiler pour le processeur de la machine.
+          - { name: windows-arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
           - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
           - { name: macos-x86_64, os: macos-latest, target: x86_64-apple-darwin }
     runs-on: ${{ matrix.os }}
@@ -129,7 +132,8 @@ jobs:
             mkdir "$dir"
             cp "target/${{ matrix.target }}/release/$bin$ext" LICENSE LINKING-EXCEPTION README.md "$dir/"
             if [ "${{ runner.os }}" = "Windows" ]; then
-              7z a -bso0 "out/$dir.zip" "$dir"
+              # Compress-Archive (PowerShell) existe sur toutes les machines Windows, 7-Zip pas forcément sur ARM64.
+              pwsh -NoProfile -Command "Compress-Archive -Path '$dir' -DestinationPath 'out/$dir.zip'"
             else
               tar czf "out/$dir.tar.gz" "$dir"
             fi

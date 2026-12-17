@@ -37,7 +37,7 @@ Certaines applications lisent, à une adresse de la flash, un programme ou des d
 ## Installer le serveur et la ligne de commande
 
 Le plus simple : les **binaires précompilés** joints à chaque [release](https://github.com/Oignontom8283/nwasabi/releases)
-(Linux x86_64 et ARM64, Windows x86_64, macOS Intel et Apple Silicon). Chaque archive contient un seul programme, `nwasabi`
+(Linux x86_64 et ARM64, Windows x86_64 et ARM64, macOS Intel et Apple Silicon). Chaque archive contient un seul programme, `nwasabi`
 (le serveur, avec l'émulateur) ou `nwasabi-cli`, à placer où l'on veut. Sur macOS, les binaires ne sont pas signés : le
 système demande une confirmation au premier lancement.
 
