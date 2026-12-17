@@ -55,7 +55,7 @@ customMhz: 96 })`). `player.state.limitMhz` donne la fréquence appliquée en ce
 Ce que l'application exécute vraiment par seconde ne peut pas dépasser ce que l'ordinateur sait faire :
 une fréquence très élevée n'est atteinte que si la machine est assez puissante.
 
-Documentation, code source et suivi des problèmes : <https://github.com/Oignontom8283/nwasabi>.
+Documentation : <https://nwasabi.org>. Code source et suivi des problèmes : <https://github.com/Oignontom8283/nwasabi>.
 
 ## Touches : clavier et gestes tactiles (`.nmk`)
 

@@ -14,7 +14,7 @@ const player = await Player.create(await fetch(wasmUrl));
 `wasmUrl` est l'adresse du fichier `nwasabi.wasm`, que les bundlers (Vite, webpack…) copient dans le
 site construit. Les deux paquets sont publiés ensemble, à la même version.
 
-Documentation, code source et suivi des problèmes : <https://github.com/Oignontom8283/nwasabi>.
+Documentation : <https://nwasabi.org>. Code source et suivi des problèmes : <https://github.com/Oignontom8283/nwasabi>.
 
 ## Licence
 
