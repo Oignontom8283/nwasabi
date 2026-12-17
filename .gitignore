@@ -42,6 +42,8 @@ docs/public/logo-bordered.svg
 
 # Paquets npm : le module .wasm n'est copié que pour publier.
 packages/wasm/nwasabi.wasm
+packages/wasm/LICENSE
+packages/wasm/LINKING-EXCEPTION
 
 # Fichiers de référence en attente de relecture (insta)
 *.snap.new

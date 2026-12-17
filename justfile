@@ -93,7 +93,7 @@ alias doc := docs
 build-npm: build-wasm (npm-install ".")
     npm run build -w @nwasabi/js
     npm run build -w @nwasabi/wasm
-    npm run copy-wasm -w @nwasabi/wasm
+    npm run copy-files -w @nwasabi/wasm
 
 # Montre ce que contiendraient les paquets npm, sans rien écrire ni publier.
 pack-npm: build-npm
@@ -175,7 +175,7 @@ update-golden corpus:
     NWASABI_UPDATE_GOLDEN=1 NWASABI_CORPUS={{corpus}} cargo test --test link_corpus --test emulator_corpus
 
 # Séquence RAPIDE avant de proposer un changement : formatage, clippy, tests natifs, WebAssembly. Pour tout vérifier, voir `check-all`.
-ci: fmt-check clippy test build-wasm build-js typecheck-web
+ci: version-check fmt-check clippy test build-wasm build-js typecheck-web
 
 # Contenu : formatage, clippy, compilation de tout (serveur, CLI, WebAssembly), tous les tests Rust (dont les applications
 # de test en C, les vecteurs QEMU et les fichiers de référence), tests WebAssembly sous Node.js, émulateur web, site de
@@ -183,7 +183,7 @@ ci: fmt-check clippy test build-wasm build-js typecheck-web
 # existe, ou le dossier donné (`just check-all chemin/du/corpus`), et sont sinon ignorés avec un message (`NWASABI_REQUIRE_CORPUS=1` les rend obligatoires). Ne recompile pas les applications de test en C
 # (voir `build-test-apps`) et ne publie rien.
 # VÉRIFICATION INTÉGRALE, LONGUE : tout contrôler (qualité, tests, compilations, web, docs, npm). Voir `ci` pour la version rapide.
-check-all corpus="": fmt-check clippy typecheck-web build-all (test-all corpus) (test-wasm corpus) build-emulator build-docs pack-npm
+check-all corpus="": version-check fmt-check clippy typecheck-web build-all (test-all corpus) (test-wasm corpus) build-emulator build-docs pack-npm
     @echo "check-all : tout est vérifié"
 
 # Tests natifs, avec le corpus s'il est donné (sinon local/nwa s'il existe, sinon ces tests sont ignorés avec un message).
@@ -202,3 +202,29 @@ clean:
     rm -rf tests/apps/build
 
     rm -rf ./example/nwasabi.wasm ./example/js
+
+# --- Version ----------------------------------------------------------------
+
+# Vérifie que la crate, les paquets npm et les exemples de la documentation ont tous la même version.
+version-check:
+    node tools/version.mjs check
+
+# Niveau : patch (ou fix) 1.2.3 → 1.2.4, minor → 1.3.0, major → 2.0.0. Message par défaut : `chore(version): X.Y.Z`.
+# Refuse de tourner s'il y a des modifications non commitées (le commit ne doit contenir que le changement de version).
+# Ne crée pas de tag et ne pousse rien : le tag naît avec la release, écrite à la main sur GitHub.
+# Passe à la version suivante partout et la commite : `just version minor`, `just version patch "message du commit"`.
+version level message="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -n "$(git status --porcelain)" ]; then
+        echo "version : des modifications ne sont pas commitées ; les commiter ou les mettre de côté d'abord." >&2
+        exit 1
+    fi
+    new=$(node tools/version.mjs bump {{quote(level)}})
+    # La transcription de référence du protocole contient l'état exporté, qui cite la version (« created_by »).
+    INSTA_UPDATE=always cargo test --quiet --test protocol_golden >/dev/null
+    node tools/version.mjs check
+    message={{quote(message)}}
+    git add -A
+    git commit --quiet -m "${message:-chore(version): $new}"
+    echo "version $new commitée ; rien n'est poussé"

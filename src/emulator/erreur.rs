@@ -18,7 +18,7 @@ pub enum EmulatorError {
     /// Le mode examen cache les applications externes.
     #[error("mode examen : les applications externes sont cachées")]
     ExamMode,
-    /// Des octets à placer en flash ne peuvent pas l'être (voir [`Emulator::install_flash`]).
+    /// Des octets à placer en flash ne peuvent pas l'être (voir [`Emulator::install_flash`](super::Emulator::install_flash)).
     #[error("flash : {0}")]
     Flash(String),
 }

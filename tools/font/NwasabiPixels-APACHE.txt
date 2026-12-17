@@ -1,3 +1,8 @@
+This license covers the font "Nwasabi Pixels" as a whole: the generator script
+(`generate.py`), the documentation in this folder (`README.md`), and the files the script
+produces (`src/kernel/font/data.rs`). The font is available under this license or under the
+MIT license (`NwasabiPixels-MIT.txt`), at your option.
+
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/

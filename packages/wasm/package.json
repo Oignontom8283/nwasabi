@@ -1,8 +1,8 @@
 {
   "name": "@nwasabi/wasm",
-  "version": "0.1.0",
+  "version": "0.86.1",
   "description": "Le module WebAssembly de nwasabi, émulateur d'applications externes NumWorks (.nwa), à utiliser avec @nwasabi/js.",
-  "license": "MIT OR Apache-2.0",
+  "license": "AGPL-3.0-only WITH AdditionRef-nwasabi-linking-exception",
   "author": "Oignontom8283",
   "type": "module",
   "main": "./dist/index.js",
@@ -18,8 +18,8 @@
     "dist",
     "nwasabi.wasm",
     "README.md",
-    "./LICENSE/MIT",
-    "./LICENSE/APACHE"
+    "LICENSE",
+    "LINKING-EXCEPTION"
   ],
   "sideEffects": false,
   "keywords": ["numworks", "emulator", "webassembly", "wasm", "nwa", "epsilon"],
@@ -28,12 +28,12 @@
     "url": "git+https://github.com/Oignontom8283/nwasabi.git",
     "directory": "packages/wasm"
   },
-  "homepage": "https://github.com/Oignontom8283/nwasabi#readme",
+  "homepage": "https://nwasabi.org",
   "bugs": "https://github.com/Oignontom8283/nwasabi/issues",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "copy-wasm": "node scripts/copy-wasm.mjs",
-    "prepack": "npm run build && npm run copy-wasm"
+    "copy-files": "node scripts/copy-files.mjs",
+    "prepack": "npm run build && npm run copy-files"
   }
 }

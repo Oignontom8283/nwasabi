@@ -5,8 +5,9 @@ it is reminiscent of Epsilon's font without being a copy of it.
 
 ## License
 
-MIT, see [NwasabiPixels-MIT.txt](./NwasabiPixels-MIT.txt). It covers the script in this folder and
-the files it produces (`src/kernel/font/data.rs`): together they make up the font.
+MIT or Apache-2.0, at your option: see [NwasabiPixels-MIT.txt](./NwasabiPixels-MIT.txt) and
+[NwasabiPixels-APACHE.txt](./NwasabiPixels-APACHE.txt). It covers the script in this folder and the files it
+produces (`src/kernel/font/data.rs`): together they make up the font.
 
 ## Usage
 

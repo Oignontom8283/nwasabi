@@ -910,7 +910,7 @@ dependencies = [
 
 [[package]]
 name = "nwasabi"
-version = "0.1.0"
+version = "0.86.1"
 dependencies = [
  "assert_cmd",
  "axum",

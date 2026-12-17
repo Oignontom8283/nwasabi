@@ -5,7 +5,7 @@
 //! base64 : un lien ne peut pas être pris pour des octets.
 //!
 //! Le cœur ne télécharge rien et ne lit aucun fichier : c'est l'hôte qui suit les liens avant de lui donner le
-//! document (l'émulateur web avec `fetch`, le serveur et la CLI avec [`resolve_from`]). [`resolve`] remplace chaque
+//! document (l'émulateur web avec `fetch`, le serveur et la CLI avec `resolve_from`, présente avec les features `serve` et `cli`). [`resolve`] remplace chaque
 //! lien par les octets en base64 ; un lien qui arrive quand même jusqu'au cœur donne un message clair (voir
 //! [`link`]).
 

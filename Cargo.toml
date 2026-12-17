@@ -1,14 +1,16 @@
 [package]
 name = "nwasabi"
-version = "0.1.0"
+version = "0.86.1"
 edition = "2024"
 default-run = "nwasabi"
-description = "Cœur d'émulation des applications externes (.nwa) des calculatrices NumWorks"
-license = "AGPL-3.0-only"
+description = "Emulator for the external apps (.nwa) of NumWorks calculators: Cortex-M7 core, WebAssembly, local server, CLI and GDB debugging"
+# AGPL-3.0 avec une permission supplémentaire, l'exception de liaison du fichier `LINKING-EXCEPTION`. Une exception qui
+# n'est pas dans la liste SPDX s'écrit `AdditionRef-…` (expression SPDX 3, acceptée par crates.io et npm).
+license = "AGPL-3.0-only WITH AdditionRef-nwasabi-linking-exception"
 authors = ["Oignontom8283"]
 repository = "https://github.com/Oignontom8283/nwasabi"
-homepage = "https://github.com/Oignontom8283/nwasabi"
-documentation = "https://github.com/Oignontom8283/nwasabi/tree/main/docs"
+homepage = "https://nwasabi.org"
+documentation = "https://nwasabi.org"
 readme = "README.md"
 rust-version = "1.88"
 keywords = ["numworks", "emulator", "wasm", "cortex-m", "gdb"]
@@ -17,6 +19,11 @@ categories = ["emulators", "wasm", "development-tools::debugging"]
 # construction et les sources de l'interface web. Ni les tests (et leurs références), ni l'exemple,
 # ni les recettes `just`.
 exclude = ["/tests", "/example", "/docs", "/packages/wasm", "/justfile", "/web/node_modules", "/web/dist", "/local"]
+
+# docs.rs compile sans réseau : sans la feature `serve`, `build.rs` ne construit pas l'interface web (qui demande npm).
+[package.metadata.docs.rs]
+no-default-features = true
+targets = ["x86_64-unknown-linux-gnu"]
 
 [lib]
 path = "src/lib.rs"

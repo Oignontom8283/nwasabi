@@ -94,7 +94,7 @@ pub struct Breakpoint {
     pub condition: Option<Condition>,
 }
 
-/// Pourquoi [`Emulator::run`] a rendu la main.
+/// Pourquoi [`Emulator::run`](super::Emulator::run) a rendu la main.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunStop {
     /// L'image est prête : l'écran peut être affiché.

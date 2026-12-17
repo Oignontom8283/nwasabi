@@ -1,4 +1,5 @@
-// "Nwasabi Pixels" font (c) 2026 Oignontom8283, MIT license: see tools/font/NwasabiPixels-MIT.txt.
+// "Nwasabi Pixels" font (c) 2026 Oignontom8283, MIT or Apache-2.0 license, at your option: see
+// tools/font/NwasabiPixels-MIT.txt and tools/font/NwasabiPixels-APACHE.txt.
 // This file is produced by tools/font/generate.py; it is part of the font, just like the script.
 // To change a glyph, edit the script and run it again.
 //

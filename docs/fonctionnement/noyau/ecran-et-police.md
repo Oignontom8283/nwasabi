@@ -21,7 +21,7 @@ l'enregistrement. L'écran de la page n'est jamais copié en JSON : `nwasabi_fra
 
 ## La police `Nwasabi Pixels`
 
-`kernel/font/` dessine le texte de `drawString` et de `_write`. La police est **originale** (licence MIT) : ses cellules ont les dimensions de celles de l'appareil, pour que la mise en page des applications soit la même, mais ses
+`kernel/font/` dessine le texte de `drawString` et de `_write`. La police est **originale** (licence MIT ou Apache-2.0, au choix) : ses cellules ont les dimensions de celles de l'appareil, pour que la mise en page des applications soit la même, mais ses
 glyphes ne copient pas ceux d'Epsilon.
 
 - cellules fixes : **7×14** pixels en petite police, **10×18** en grande ;
