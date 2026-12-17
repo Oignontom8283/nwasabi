@@ -1,0 +1,65 @@
+name: Bug
+description: Une application se comporte autrement que sur la calculatrice, l'émulateur plante, un outil donne un résultat faux…
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de prendre le temps de signaler un problème. Avant d'écrire, un coup d'œil à la page
+        [Compatibilité et limites](https://nwasabi.org/reference/compatibilite) : ce qui n'est pas encore émulé y est listé.
+  - type: textarea
+    id: what
+    attributes:
+      label: Ce qui se passe
+      description: Ce que vous avez fait, ce que vous attendiez, ce qui s'est passé à la place.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Pour le reproduire
+      description: |
+        Les étapes, l'application (`.nwa`, avec un lien si elle est publique) et les fichiers utiles (`.nmk`, `.nfs`, `.nds`…).
+        Un enregistrement `.nrp` (`nwasabi-cli run … --record fichier.nrp`) ou un état `.nds` aide beaucoup.
+      placeholder: "1. Ouvrir …\n2. Appuyer sur …\n3. …"
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: Où
+      multiple: true
+      options:
+        - Émulateur web (nwasabi.org ou autre site)
+        - Serveur local nwasabi
+        - nwasabi-cli
+        - Bibliothèque @nwasabi/js ou @nwasabi/wasm
+        - Crate Rust nwasabi
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Version de nwasabi (`nwasabi --version`, `nwasabi-cli --version`, version du paquet), ou date si c'est le site en ligne.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Système et navigateur
+      placeholder: "Linux x86_64, Firefox 140 / Windows 11 / macOS 15, Safari…"
+  - type: dropdown
+    id: device
+    attributes:
+      label: Et sur une vraie calculatrice ?
+      options:
+        - L'application fonctionne correctement sur la calculatrice
+        - Le même problème existe sur la calculatrice
+        - Je n'ai pas pu essayer
+  - type: textarea
+    id: more
+    attributes:
+      label: Autres informations
+      description: Messages d'erreur, captures d'écran, sortie de la console, registres de faute…

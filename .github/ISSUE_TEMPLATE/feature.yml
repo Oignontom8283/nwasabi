@@ -1,0 +1,22 @@
+name: Idée ou demande
+description: Une fonctionnalité qui manque, une amélioration, un appel système ou un modèle à émuler…
+labels: ["amélioration"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Le besoin
+      description: Ce que vous cherchez à faire, et ce qui vous en empêche aujourd'hui. Le besoin compte plus que la solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Une idée de solution
+      description: Facultatif. Comment vous l'imaginez, et les autres façons d'y arriver auxquelles vous avez pensé.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Contribution
+      options:
+        - label: Je peux essayer de le faire moi-même (voir le guide de contribution).
