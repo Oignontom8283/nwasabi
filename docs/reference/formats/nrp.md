@@ -18,7 +18,7 @@ mêmes états, d'où la valeur d'un enregistrement.
 ```json
 {
   "nrp": 1,
-  "created_by": "nwasabi 0.1.0",
+  "created_by": "nwasabi 0.86.1",
   "device": { "model": "n0110", "firmware": "24" },
   "app": { "name": "jeu.nwa", "crc32": "7400335b" },
   "entries": [

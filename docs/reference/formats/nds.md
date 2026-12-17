@@ -31,7 +31,7 @@ touché que quelques pages de RAM donne quelques ko, pas les 256 Kio de la SRAM.
 ```json
 {
   "nds": 1,
-  "created_by": "nwasabi 0.1.0",
+  "created_by": "nwasabi 0.86.1",
   "device": {
     "model": "n0110", "firmware": "24",
     "software_version": "24.11.0", "expected_userland_version": "24.11.0",
