@@ -1,0 +1,220 @@
+# Une release s'écrit à la main sur GitHub (tag vX.Y.Z, titre, notes). Quand elle est publiée, ce workflow :
+#
+#   1. vérifie que le tag est la version du code (`just version` l'a écrite partout avant) ; sinon, rien n'est publié ;
+#   2. repasse toutes les vérifications ;
+#   3. joint à la release, sans toucher à son texte : le serveur `nwasabi` et l'outil `nwasabi-cli` pour chaque système,
+#      le module WebAssembly, l'émulateur web et le site de documentation (.zip), les paquets npm (.tgz) ;
+#   4. publie la crate sur crates.io et les paquets @nwasabi/js et @nwasabi/wasm sur npm ;
+#   5. met en ligne le site de documentation (nwasabi.org) avec l'émulateur de cette version.
+#
+# Secrets attendus : CARGO_REGISTRY_TOKEN (crates.io) et NPM_TOKEN (npm). Une release marquée « pre-release » est publiée
+# sur npm sous l'étiquette `next` (pas `latest`) et ne remplace pas le site en ligne.
+
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ github.event.release.tag_name }}
+
+jobs:
+  version:
+    name: tag et version du code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/version.mjs check --tag "$TAG"
+
+  checks:
+    needs: version
+    uses: ./.github/workflows/checks.yml
+    with:
+      full: true
+      packaging: false
+
+  files:
+    name: fichiers indépendants du système
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      # Les liens de la documentation vers le code visent le tag de la release.
+      - run: just release-files
+        env:
+          NWASABI_REF: ${{ github.event.release.tag_name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: target/release-files/
+      # L'émulateur construit, que les binaires embarquent tous ; le site construit, que la mise en ligne reprend.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator
+          path: web/dist/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/.vitepress/dist/
+
+  binaries:
+    name: binaires ${{ matrix.name }}
+    needs: files
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, zig: true }
+          - { name: linux-arm64, os: ubuntu-latest, target: aarch64-unknown-linux-musl, zig: true }
+          - { name: windows-x86_64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: macos-x86_64, os: macos-latest, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      # Linux : binaires liés statiquement (musl), qui marchent sur toutes les distributions ; zig sert de compilateur C
+      # croisé pour les dépendances qui en contiennent.
+      - if: matrix.zig
+        uses: mlugg/setup-zig@v2
+      - if: matrix.zig
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-zigbuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator
+          path: emulator
+      - name: Compilation
+        shell: bash
+        env:
+          NWASABI_WEB_DIR: ${{ github.workspace }}/emulator
+        run: |
+          build=build
+          if [ "${{ matrix.zig }}" = "true" ]; then build=zigbuild; fi
+          cargo $build --release --locked --target ${{ matrix.target }} --bin nwasabi
+          cargo $build --release --locked --target ${{ matrix.target }} --no-default-features --features cli --bin nwasabi-cli
+      - name: Archives
+        shell: bash
+        run: |
+          version="${TAG#v}"
+          ext=""
+          if [ "${{ runner.os }}" = "Windows" ]; then ext=".exe"; fi
+          mkdir -p out
+          for bin in nwasabi nwasabi-cli; do
+            dir="$bin-$version-${{ matrix.name }}"
+            mkdir "$dir"
+            cp "target/${{ matrix.target }}/release/$bin$ext" LICENSE LINKING-EXCEPTION README.md "$dir/"
+            if [ "${{ runner.os }}" = "Windows" ]; then
+              7z a -bso0 "out/$dir.zip" "$dir"
+            else
+              tar czf "out/$dir.tar.gz" "$dir"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binaries-${{ matrix.name }}
+          path: out/
+
+  attach:
+    name: fichiers joints à la release
+    needs: [checks, files, binaries]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{release-files,binaries-*}"
+          path: assets
+          merge-multiple: true
+      - run: gh release upload "$TAG" assets/* --clobber --repo "${{ github.repository }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  crates-io:
+    name: publication crates.io
+    needs: attach
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator
+          path: emulator
+      # La vérification du paquet le compile : elle reprend l'émulateur déjà construit.
+      - run: cargo publish --locked
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          NWASABI_WEB_DIR: ${{ github.workspace }}/emulator
+
+  npm:
+    name: publication npm
+    needs: attach
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # provenance des paquets
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: files
+      # Les paquets publiés sont exactement ceux joints à la release.
+      - name: Publication
+        run: |
+          channel=latest
+          if [ "${{ github.event.release.prerelease }}" = "true" ]; then channel=next; fi
+          version="${TAG#v}"
+          for pkg in js wasm; do
+            npm publish "files/nwasabi-$pkg-$version.tgz" --access public --provenance --tag "$channel"
+          done
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  site:
+    name: mise en ligne du site
+    if: ${{ !github.event.release.prerelease }}
+    needs: attach
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

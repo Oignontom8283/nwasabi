@@ -1,0 +1,29 @@
+# Ce qui tourne à chaque envoi de code :
+#
+#   push sur une branche quelconque  clippy
+#   pull request                     clippy, formatage, versions, compilation et tous les tests (à exiger pour fusionner)
+#   push sur main                    la même chose, plus les fichiers de release construits sans rien publier
+#
+# Un nouveau push arrête les vérifications encore en cours pour la même branche (ou la même pull request) : seul le
+# dernier état compte. Les tags ne déclenchent rien ici ; les releases passent par release.yml.
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+    with:
+      full: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
+      packaging: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

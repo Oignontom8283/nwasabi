@@ -1,0 +1,69 @@
+# Met en ligne le site de documentation (nwasabi.org) quand la documentation change sur main, sans attendre une release.
+#
+# Le site reprend l'émulateur joint à la dernière release, sans compiler le cœur : l'émulateur en ligne est toujours la
+# version publiée. Tant qu'aucune release n'existe, il est construit depuis main. Une release met aussi le site en ligne
+# (release.yml), avec son propre émulateur.
+
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: construction du site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - name: Émulateur de la dernière release
+        id: release
+        run: |
+          if gh release download --pattern 'nwasabi-emulator-*.zip' --dir release; then
+            unzip -q release/nwasabi-emulator-*.zip -d release/emulator
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Aucune release : l'émulateur est construit depuis main."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.release.outputs.found != 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - if: steps.release.outputs.found != 'true'
+        run: just build-emulator && mkdir -p release && cp -r web/dist release/emulator
+      - run: just build-docs-with release/emulator
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/.vitepress/dist/
+
+  deploy:
+    name: mise en ligne
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
