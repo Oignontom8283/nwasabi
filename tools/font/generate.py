@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Nwasabi Pixels: generates `src/kernel/font/data.rs`.
 #
-# Copyright (c) 2026 Oignontom8283 — MIT license (see `NwasabiPixels-MIT.txt`).
+# Copyright (c) 2026 Oignontom8283 — MIT or Apache-2.0 license, at your option (see `NwasabiPixels-MIT.txt`
+# and `NwasabiPixels-APACHE.txt`).
 """Generates the glyphs of `draw_string`: the "Nwasabi Pixels" font.
 
 Usage, from any folder (Python 3, nothing to install):
@@ -1819,7 +1820,8 @@ def write_data(rendered, path):
         raise SystemExit("missing glyphs: " + " ".join(f"U+{cp:04X}" for cp in missing))
     codes = [cp for cp in sorted(rendered) if cp in WANTED]
     lines = [
-        "// \"Nwasabi Pixels\" font (c) 2026 Oignontom8283, MIT license: see tools/font/NwasabiPixels-MIT.txt.",
+        "// \"Nwasabi Pixels\" font (c) 2026 Oignontom8283, MIT or Apache-2.0 license, at your option: see",
+        "// tools/font/NwasabiPixels-MIT.txt and tools/font/NwasabiPixels-APACHE.txt.",
         "// This file is produced by tools/font/generate.py; it is part of the font, just like the script.",
         "// To change a glyph, edit the script and run it again.",
         "//",
