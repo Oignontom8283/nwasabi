@@ -11,6 +11,8 @@ import vue from "@vitejs/plugin-vue";
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const wasm = process.env.NWASABI_WASM ?? here("../target/wasm32-unknown-unknown/wasm/nwasabi.wasm");
 const outDir = process.env.NWASABI_WEB_OUT ?? here("./dist");
+// La version de Nwasabi, affichée dans « À propos » : celle de `package.json`, que `just version` accorde avec la crate.
+const version: string = JSON.parse(readFileSync(here("./package.json"), "utf8")).version;
 
 // Texte propre à celui qui compile le site, affiché dans la fenêtre « i » de la barre du haut (Markdown simple) :
 //   NWASABI_INFO       le texte lui-même ;
@@ -25,6 +27,7 @@ export default defineConfig({
   base: "./",
   plugins: [vue()],
   define: {
+    __NWASABI_VERSION__: JSON.stringify(version),
     __NWASABI_INFO__: JSON.stringify(info.trim()),
     __NWASABI_INFO_TITLE__: JSON.stringify(process.env.NWASABI_INFO_TITLE ?? ""),
   },

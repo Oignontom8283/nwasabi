@@ -21,6 +21,8 @@ const emulator = useEmu();
 const { state } = emulator;
 
 const REPO = "https://github.com/Oignontom8283/nwasabi";
+// La version de Nwasabi (`web/package.json`, fixée à la compilation), en petit à côté du nom.
+const VERSION = __NWASABI_VERSION__;
 const THEMES: Theme[] = ["auto", "light", "dark"];
 const THEME_ICON: Record<Theme, string> = { auto: "monitor", light: "sun", dark: "moon" };
 const themeLabel = computed(() => t("top.theme", { theme: t(`top.themes.${ui.theme}`) }));
@@ -97,7 +99,7 @@ useEventListener(window, "keydown", escape, true);
       </ul>
     </div>
 
-    <a class="brand" :href="home" :title="t('top.about')"><Logo :size="34" /> <span class="brand-text">Nwasabi</span></a>
+    <a class="brand" :href="home" :title="t('top.about')"><Logo :size="34" /> <span class="brand-text">Nwasabi<small class="version">v{{ VERSION }}</small></span></a>
 
     <template v-if="!compact">
       <select :value="state.model" :title="t('top.modelHint')" :aria-label="t('top.model')" @change="(e: Event) => emulator.changeModel(valueOf(e) as Model)">
@@ -185,6 +187,7 @@ useEventListener(window, "keydown", escape, true);
 .menu { position: absolute; top: calc(100% + 6px); left: 0; list-style: none; margin: 0; padding: 6px; min-width: 260px; display: grid; gap: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
 .menu .sub { margin: 6px 10px 0; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .menu button { width: 100%; justify-content: flex-start; padding: 6px 10px; }
+.version { margin-left: 4px; font-size: 10px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 20px; letter-spacing: 0.01em; color: var(--text); text-decoration: none; margin-right: 18px; }
 /* Le nom reste exactement au centre de la barre ; le bouton de chargement se pose à sa droite sans le décaler. */
 .center { position: absolute; left: 50%; transform: translateX(-50%); max-width: 28%; }
