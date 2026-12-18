@@ -14,7 +14,7 @@ import { codeLinks } from "./codeLinks.mjs";
 // (le site officiel, nwasabi.org, l'est : la CI pousse le site construit sur la branche `gh-pages`, que Cloudflare Pages publie).
 const base = process.env.SITE_BASE ?? "/";
 
-// Les paramètres d'adresse qui désignent un fichier à ouvrir dans l'émulateur (voir docs/fr/guide/emulateur-web.md). `lang` n'en fait pas partie : sur une page de la documentation, il appartiendra à la langue de la documentation.
+// Les paramètres d'adresse qui désignent un fichier à ouvrir dans l'émulateur (voir docs/fr/guide/web-emulator.md). `lang` n'en fait pas partie : sur une page de la documentation, il appartiendra à la langue de la documentation.
 const EMULATOR_PARAMS = ["nwa", "data", "nmk", "nfs", "nds", "flash", "model", "firmware"];
 
 // En développement, le serveur de VitePress répond à `/emulator/` avec sa propre application (donc sa
@@ -84,8 +84,8 @@ export default withMermaid(defineConfig({
         nav: [
           { text: "Émulateur", link: "/emulator/", target: "_self" },
           { text: "Guide", link: "/fr/guide/" },
-          { text: "Référence", link: "/fr/reference/compatibilite" },
-          { text: "Fonctionnement", link: "/fr/fonctionnement/" },
+          { text: "Référence", link: "/fr/reference/compatibility" },
+          { text: "Fonctionnement", link: "/fr/internals/" },
         ],
         sidebar: {
           "/fr/guide/": [
@@ -93,17 +93,17 @@ export default withMermaid(defineConfig({
               text: "Guide",
               items: [
                 { text: "Premiers pas", link: "/fr/guide/" },
-                { text: "Écrire une application", link: "/fr/guide/ecrire-une-application" },
-                { text: "L'émulateur web", link: "/fr/guide/emulateur-web" },
-                { text: "Le serveur", link: "/fr/guide/serveur" },
+                { text: "Écrire une application", link: "/fr/guide/write-an-app" },
+                { text: "L'émulateur web", link: "/fr/guide/web-emulator" },
+                { text: "Le serveur", link: "/fr/guide/server" },
                 { text: "La ligne de commande", link: "/fr/guide/cli" },
               ],
             },
             {
               text: "Déboguer",
               items: [
-                { text: "Dans l'émulateur", link: "/fr/guide/deboguer-emulateur" },
-                { text: "En C, C++ et Rust", link: "/fr/guide/deboguer-c-cpp-rust" },
+                { text: "Dans l'émulateur", link: "/fr/guide/debug-in-emulator" },
+                { text: "En C, C++ et Rust", link: "/fr/guide/debug-c-cpp-rust" },
               ],
             },
             {
@@ -115,13 +115,13 @@ export default withMermaid(defineConfig({
             {
               text: "Référence",
               items: [
-                { text: "Compatibilité et limites", link: "/fr/reference/compatibilite" },
+                { text: "Compatibilité et limites", link: "/fr/reference/compatibility" },
                 { text: "Technologies prises en charge", link: "/fr/reference/technologies" },
-                { text: "Modèles et mémoire", link: "/fr/reference/modeles-memoire" },
-                { text: "Appels système", link: "/fr/reference/appels-systeme" },
-                { text: "Données auxiliaires en flash", link: "/fr/reference/donnees-flash" },
-                { text: "Protocole de session", link: "/fr/reference/protocole-session" },
-                { text: "Bibliothèque JavaScript", link: "/fr/reference/bibliotheque-js" },
+                { text: "Modèles et mémoire", link: "/fr/reference/models-and-memory" },
+                { text: "Appels système", link: "/fr/reference/system-calls" },
+                { text: "Données auxiliaires en flash", link: "/fr/reference/flash-data" },
+                { text: "Protocole de session", link: "/fr/reference/session-protocol" },
+                { text: "Bibliothèque JavaScript", link: "/fr/reference/js-library" },
               ],
             },
             {
@@ -137,99 +137,99 @@ export default withMermaid(defineConfig({
               ],
             },
           ],
-          "/fr/fonctionnement/": [
+          "/fr/internals/": [
             {
               text: "Fonctionnement",
-              items: [{ text: "Vue d'ensemble", link: "/fr/fonctionnement/" }],
+              items: [{ text: "Vue d'ensemble", link: "/fr/internals/" }],
             },
             {
               text: "Introduction à l'émulation",
               collapsed: false,
               items: [
-                { text: "Présentation", link: "/fr/fonctionnement/introduction/" },
-                { text: "Un processeur", link: "/fr/fonctionnement/introduction/processeur" },
-                { text: "La mémoire", link: "/fr/fonctionnement/introduction/memoire" },
-                { text: "Du source au programme", link: "/fr/fonctionnement/introduction/du-source-au-programme" },
-                { text: "Émuler", link: "/fr/fonctionnement/introduction/emuler" },
+                { text: "Présentation", link: "/fr/internals/introduction/" },
+                { text: "Un processeur", link: "/fr/internals/introduction/processor" },
+                { text: "La mémoire", link: "/fr/internals/introduction/memory" },
+                { text: "Du source au programme", link: "/fr/internals/introduction/from-source-to-program" },
+                { text: "Émuler", link: "/fr/internals/introduction/emulating" },
               ],
             },
             {
               text: "Processeur",
               collapsed: false,
               items: [
-                { text: "Le processeur", link: "/fr/fonctionnement/processeur/" },
-                { text: "Décodage et cache", link: "/fr/fonctionnement/processeur/decodage" },
-                { text: "Exécution", link: "/fr/fonctionnement/processeur/execution" },
-                { text: "Virgule flottante", link: "/fr/fonctionnement/processeur/virgule-flottante" },
-                { text: "Exceptions et fautes", link: "/fr/fonctionnement/processeur/exceptions" },
-                { text: "Désassembleur", link: "/fr/fonctionnement/processeur/desassembleur" },
+                { text: "Le processeur", link: "/fr/internals/processor/" },
+                { text: "Décodage et cache", link: "/fr/internals/processor/decoding" },
+                { text: "Exécution", link: "/fr/internals/processor/execution" },
+                { text: "Virgule flottante", link: "/fr/internals/processor/floating-point" },
+                { text: "Exceptions et fautes", link: "/fr/internals/processor/exceptions" },
+                { text: "Désassembleur", link: "/fr/internals/processor/disassembler" },
               ],
             },
             {
               text: "Mémoire et appareil",
               collapsed: false,
               items: [
-                { text: "La mémoire", link: "/fr/fonctionnement/memoire/" },
-                { text: "L'appareil", link: "/fr/fonctionnement/memoire/appareil" },
+                { text: "La mémoire", link: "/fr/internals/memory/" },
+                { text: "L'appareil", link: "/fr/internals/memory/device" },
               ],
             },
             {
               text: "Noyau simulé",
               collapsed: false,
               items: [
-                { text: "Le noyau", link: "/fr/fonctionnement/noyau/" },
-                { text: "Appels système", link: "/fr/fonctionnement/noyau/appels-systeme" },
-                { text: "Écran et police", link: "/fr/fonctionnement/noyau/ecran-et-police" },
-                { text: "Clavier et événements", link: "/fr/fonctionnement/noyau/clavier" },
-                { text: "Fichiers", link: "/fr/fonctionnement/noyau/fichiers" },
+                { text: "Le noyau", link: "/fr/internals/kernel/" },
+                { text: "Appels système", link: "/fr/internals/kernel/system-calls" },
+                { text: "Écran et police", link: "/fr/internals/kernel/screen-and-font" },
+                { text: "Clavier et événements", link: "/fr/internals/kernel/keyboard" },
+                { text: "Fichiers", link: "/fr/internals/kernel/files" },
               ],
             },
             {
               text: "Édition de liens",
               collapsed: false,
               items: [
-                { text: "Vue d'ensemble", link: "/fr/fonctionnement/edition-de-liens/" },
-                { text: "Lecture ELF", link: "/fr/fonctionnement/edition-de-liens/elf" },
-                { text: "Symboles et sections", link: "/fr/fonctionnement/edition-de-liens/symboles" },
-                { text: "Placement", link: "/fr/fonctionnement/edition-de-liens/placement" },
-                { text: "Relocations", link: "/fr/fonctionnement/edition-de-liens/relocations" },
-                { text: "Le runtime EADK", link: "/fr/fonctionnement/edition-de-liens/runtime" },
-                { text: "Application et ELF", link: "/fr/fonctionnement/edition-de-liens/application" },
+                { text: "Vue d'ensemble", link: "/fr/internals/linking/" },
+                { text: "Lecture ELF", link: "/fr/internals/linking/elf" },
+                { text: "Symboles et sections", link: "/fr/internals/linking/symbols" },
+                { text: "Placement", link: "/fr/internals/linking/placement" },
+                { text: "Relocations", link: "/fr/internals/linking/relocations" },
+                { text: "Le runtime EADK", link: "/fr/internals/linking/runtime" },
+                { text: "Application et ELF", link: "/fr/internals/linking/application" },
               ],
             },
             {
               text: "Exécution",
               collapsed: false,
-              items: [{ text: "L'exécution coopérative", link: "/fr/fonctionnement/execution/" }],
+              items: [{ text: "L'exécution coopérative", link: "/fr/internals/execution/" }],
             },
             {
               text: "Débogage",
               collapsed: false,
               items: [
-                { text: "Vue d'ensemble", link: "/fr/fonctionnement/debogage/" },
-                { text: "DWARF", link: "/fr/fonctionnement/debogage/dwarf" },
-                { text: "Pile d'appels", link: "/fr/fonctionnement/debogage/pile" },
-                { text: "Expressions", link: "/fr/fonctionnement/debogage/expressions" },
-                { text: "C++ et Rust", link: "/fr/fonctionnement/debogage/langages" },
-                { text: "Historique", link: "/fr/fonctionnement/debogage/historique" },
-                { text: "La session", link: "/fr/fonctionnement/debogage/session" },
-                { text: "Serveur GDB", link: "/fr/fonctionnement/debogage/gdb" },
+                { text: "Vue d'ensemble", link: "/fr/internals/debugging/" },
+                { text: "DWARF", link: "/fr/internals/debugging/dwarf" },
+                { text: "Pile d'appels", link: "/fr/internals/debugging/stack" },
+                { text: "Expressions", link: "/fr/internals/debugging/expressions" },
+                { text: "C++ et Rust", link: "/fr/internals/debugging/languages" },
+                { text: "Historique", link: "/fr/internals/debugging/history" },
+                { text: "La session", link: "/fr/internals/debugging/session" },
+                { text: "Serveur GDB", link: "/fr/internals/debugging/gdb" },
               ],
             },
             {
               text: "Hôtes",
               collapsed: false,
               items: [
-                { text: "Vue d'ensemble", link: "/fr/fonctionnement/hotes/" },
-                { text: "WebAssembly", link: "/fr/fonctionnement/hotes/wasm" },
-                { text: "La page web", link: "/fr/fonctionnement/hotes/web" },
-                { text: "Le serveur", link: "/fr/fonctionnement/hotes/serveur" },
-                { text: "Bibliothèque JavaScript", link: "/fr/fonctionnement/hotes/bibliotheque-js" },
+                { text: "Vue d'ensemble", link: "/fr/internals/hosts/" },
+                { text: "WebAssembly", link: "/fr/internals/hosts/wasm" },
+                { text: "La page web", link: "/fr/internals/hosts/web" },
+                { text: "Le serveur", link: "/fr/internals/hosts/server" },
+                { text: "Bibliothèque JavaScript", link: "/fr/internals/hosts/js-library" },
               ],
             },
             {
               text: "Vérification",
-              items: [{ text: "Vérification", link: "/fr/fonctionnement/verification/" }],
+              items: [{ text: "Vérification", link: "/fr/internals/verification/" }],
             },
           ],
         },

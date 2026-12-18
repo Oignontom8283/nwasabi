@@ -27,10 +27,10 @@ features:
     link: /fr/guide/
   - title: A real debugger
     details: Breakpoints, exact call stack, variables, C expressions, going back in time and GDB, for C, C++ and Rust.
-    link: /fr/guide/deboguer-c-cpp-rust
+    link: /fr/guide/debug-c-cpp-rust
   - title: Understood end to end
     details: A Cortex-M7 processor (Thumb-2, DSP, FPv5), a linker rebuilt like the official tool and a simulated kernel, explained for whoever wants to read about them.
-    link: /fr/fonctionnement/
+    link: /fr/internals/
 ---
 
 ::: info The documentation is being translated

@@ -37,7 +37,7 @@ Partout où un format attend des octets (le `content` d'un fichier `.nfs` ou d'u
 
 Un `:` n'existe pas en base64 : un lien ne peut pas être pris pour des octets, et les fichiers sans préfixe restent
 valides. Les mêmes préfixes servent dans l'adresse de l'émulateur web, où l'habitude est inverse : sans préfixe, la
-valeur est une adresse (voir [Émulateur web](../../guide/emulateur-web.md#parametres-de-l-adresse)).
+valeur est une adresse (voir [Émulateur web](../../guide/web-emulator.md#parametres-de-l-adresse)).
 
 Le cœur de l'émulateur ne télécharge rien et ne lit aucun fichier : c'est l'**hôte** qui suit les liens et remplace
 chacun par les octets en base64 avant de lui donner le document. Un lien qui lui arriverait quand même est refusé

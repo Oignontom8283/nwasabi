@@ -27,8 +27,8 @@ features:
     link: /fr/guide/
   - title: Un vrai débogueur
     details: Points d'arrêt, pile exacte, variables, expressions en C, remontée dans le temps et GDB, pour le C, le C++ et le Rust.
-    link: /fr/guide/deboguer-c-cpp-rust
+    link: /fr/guide/debug-c-cpp-rust
   - title: Compris de bout en bout
     details: Un processeur Cortex-M7 (Thumb-2, DSP, FPv5), un éditeur de liens refait comme l'outil officiel et un noyau simulé, décrits pour qui veut les lire.
-    link: /fr/fonctionnement/
+    link: /fr/internals/
 ---

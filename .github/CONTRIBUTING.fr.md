@@ -19,7 +19,7 @@ voir la [politique de sécurité](SECURITY.md).
 - **Une petite correction** (faute, lien, test manquant) : une pull request directe suffit.
 
 Ce qui est émulé, et ce qui ne l'est volontairement pas, est décrit dans
-[Compatibilité et limites](https://nwasabi.org/fr/reference/compatibilite) : lisez-la avant de signaler qu'une fonction
+[Compatibilité et limites](https://nwasabi.org/fr/reference/compatibility) : lisez-la avant de signaler qu'une fonction
 manque.
 
 ## Le projet en bref
@@ -50,8 +50,8 @@ flowchart TB
 | `tools/` | les outils du dépôt : police, gestion des versions… |
 
 Le fonctionnement interne (processeur, mémoire, système, éditeur de liens, vérification) est expliqué dans la partie
-[Fonctionnement](https://nwasabi.org/fr/fonctionnement/) de la documentation, dont les pages sont aussi dans
-[`docs/fr/fonctionnement/`](../docs/fr/fonctionnement/index.md). C'est le meilleur point de départ avant de modifier le cœur.
+[Fonctionnement](https://nwasabi.org/fr/internals/) de la documentation, dont les pages sont aussi dans
+[`docs/fr/internals/`](../docs/fr/internals/index.md). C'est le meilleur point de départ avant de modifier le cœur.
 
 ## Préparer sa machine
 
@@ -112,7 +112,7 @@ l'interface), puis **relisez le diff** de la référence : c'est lui qui montre 
 
 - **Fidélité.** Le processeur doit se comporter exactement comme un Cortex-M7 : une instruction ajoutée ou corrigée
   s'accompagne d'un test, et si possible d'une comparaison avec QEMU (voir
-  [la vérification](https://nwasabi.org/fr/fonctionnement/verification/)).
+  [la vérification](https://nwasabi.org/fr/internals/verification/)).
 - **Déterminisme.** Une même exécution doit donner les mêmes octets, à chaque fois, en natif comme en WebAssembly. Pas
   d'horloge réelle, de hasard ni d'ordre de parcours non déterministe dans le cœur.
 - **Pas de panique sur une entrée.** Un fichier `.nwa` ou JSON mal formé, une application qui fait n'importe quoi : le cœur
@@ -202,7 +202,7 @@ Si vous utilisez une IA, donnez-lui cette section comme **obligations**, avec le
 
 À l'agent :
 
-1. Lis ce guide en entier, et les pages de `docs/fr/fonctionnement/` qui concernent la partie que tu modifies, **avant** d'écrire
+1. Lis ce guide en entier, et les pages de `docs/fr/internals/` qui concernent la partie que tu modifies, **avant** d'écrire
    du code.
 2. Ne commite rien et ne pousse rien sans que la personne te l'ait demandé. **N'ajoute jamais de ligne `Co-Authored-By`**,
    ni aucune mention d'IA dans les commits.

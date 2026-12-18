@@ -43,22 +43,22 @@ Just give the `.nwa` to the web page, along with its extra files if it needs any
 ## Under the hood
 
 - Emulates an **ARM Cortex-M7** processor in Thumb-2, with the DSP extension and the **FPv5** floating-point unit,
-  checked instruction by instruction against QEMU ([the processor](https://nwasabi.org/en/fonctionnement/processeur/),
-  [floating point](https://nwasabi.org/en/fonctionnement/processeur/virgule-flottante),
-  [verification](https://nwasabi.org/en/fonctionnement/verification/)).
+  checked instruction by instruction against QEMU ([the processor](https://nwasabi.org/en/internals/processor/),
+  [floating point](https://nwasabi.org/en/internals/processor/floating-point),
+  [verification](https://nwasabi.org/en/internals/verification/)).
 - Follows the **official NumWorks ABI**: an app calls the same system functions (screen, keyboard, time, files…) as on
-  the real calculator ([system calls](https://nwasabi.org/en/reference/appels-systeme),
-  [the simulated kernel](https://nwasabi.org/en/fonctionnement/noyau/)).
+  the real calculator ([system calls](https://nwasabi.org/en/reference/system-calls),
+  [the simulated kernel](https://nwasabi.org/en/internals/kernel/)).
 - Emulates the **memory architecture** of each model, not just the system functions: apps that rely on "hacks" work
-  normally ([models and memory](https://nwasabi.org/en/reference/modeles-memoire)).
+  normally ([models and memory](https://nwasabi.org/en/reference/models-and-memory)).
 - Links and places the `.nwa` (an **ELF** file) in memory like the official tool: the result is byte-for-byte identical
-  to `arm-none-eabi-ld`'s, string merging aside ([linking](https://nwasabi.org/en/fonctionnement/edition-de-liens/)).
+  to `arm-none-eabi-ld`'s, string merging aside ([linking](https://nwasabi.org/en/internals/linking/)).
 - Reads **DWARF** debug information, speaks the **GDB** Remote Serial Protocol and keeps an execution history to go back
-  in time ([debugging](https://nwasabi.org/en/fonctionnement/debogage/)).
+  in time ([debugging](https://nwasabi.org/en/internals/debugging/)).
 - Runs on a single **Rust** core, compiled natively and to **WebAssembly**: the same run gives exactly the same result
-  everywhere ([hosts](https://nwasabi.org/en/fonctionnement/hotes/)).
+  everywhere ([hosts](https://nwasabi.org/en/internals/hosts/)).
 
-What is not emulated is listed in [Compatibility and limits](https://nwasabi.org/en/reference/compatibilite).
+What is not emulated is listed in [Compatibility and limits](https://nwasabi.org/en/reference/compatibility).
 
 ```mermaid
 flowchart LR
@@ -199,14 +199,14 @@ The full documentation is on **[nwasabi.org](https://nwasabi.org/en/)**:
 | To… | Page |
 | --- | --- |
 | choose how to use it and install it | [Getting started](https://nwasabi.org/en/guide/) |
-| open an app in the browser | [The web emulator](https://nwasabi.org/en/guide/emulateur-web) |
-| develop with automatic reload | [The server](https://nwasabi.org/en/guide/serveur) |
+| open an app in the browser | [The web emulator](https://nwasabi.org/en/guide/web-emulator) |
+| develop with automatic reload | [The server](https://nwasabi.org/en/guide/server) |
 | write scripts and tests | [The command line](https://nwasabi.org/en/guide/cli) |
-| debug C, C++ or Rust | [Source-level debugging](https://nwasabi.org/en/guide/deboguer-c-cpp-rust), [Debugging in the emulator](https://nwasabi.org/en/guide/deboguer-emulateur) |
-| embed the emulator in a program | [The JavaScript library](https://nwasabi.org/en/reference/bibliotheque-js), [the session protocol](https://nwasabi.org/en/reference/protocole-session) |
+| debug C, C++ or Rust | [Source-level debugging](https://nwasabi.org/en/guide/debug-c-cpp-rust), [Debugging in the emulator](https://nwasabi.org/en/guide/debug-in-emulator) |
+| embed the emulator in a program | [The JavaScript library](https://nwasabi.org/en/reference/js-library), [the session protocol](https://nwasabi.org/en/reference/session-protocol) |
 | know Nwasabi's files | [File formats](https://nwasabi.org/en/reference/formats/) |
-| know what is emulated, or not | [Compatibility and limits](https://nwasabi.org/en/reference/compatibilite) |
-| understand the internals (processor, memory, system, linker) | [How it works](https://nwasabi.org/en/fonctionnement/) |
+| know what is emulated, or not | [Compatibility and limits](https://nwasabi.org/en/reference/compatibility) |
+| understand the internals (processor, memory, system, linker) | [How it works](https://nwasabi.org/en/internals/) |
 
 ## Building from source
 
