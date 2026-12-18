@@ -1,0 +1,131 @@
+# Compile tous les fichiers d'une release, sans rien publier : le serveur `nwasabi` et l'outil `nwasabi-cli` pour chaque
+# système, le module WebAssembly, l'émulateur web et le site de documentation (.zip), les paquets npm (.tgz). Ils restent
+# téléchargeables dans les artefacts du lancement.
+#
+# Se lance à la main (onglet Actions, « Run workflow », sur la branche voulue) ; release.yml l'appelle aussi pour
+# construire les fichiers qu'elle joint à la release.
+
+name: Artefacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      docs-ref:
+        description: "Version visée par les liens de la documentation vers le code (par défaut : la branche lancée)"
+        required: false
+        default: ""
+  workflow_call:
+    inputs:
+      docs-ref:
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  files:
+    name: fichiers indépendants du système
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      # Les liens de la documentation vers le code visent le tag de la release, ou la branche lancée à la main.
+      - run: just release-files
+        env:
+          NWASABI_REF: ${{ inputs.docs-ref || github.ref_name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: target/release-files/
+      # L'émulateur construit, que les binaires embarquent tous ; le site construit, que la mise en ligne reprend.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator
+          path: web/dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: docs/.vitepress/dist/
+
+  binaries:
+    name: binaires ${{ matrix.name }}
+    needs: files
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, zig: true }
+          - { name: linux-arm64, os: ubuntu-latest, target: aarch64-unknown-linux-musl, zig: true }
+          - { name: windows-x86_64, os: windows-latest, target: x86_64-pc-windows-msvc }
+          # Compilé sur une machine ARM64 plutôt qu'en croisé : les dépendances de chiffrement (aws-lc-sys, ring) contiennent
+          # du C et de l'assembleur, plus simples à compiler pour le processeur de la machine.
+          - { name: windows-arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: macos-x86_64, os: macos-latest, target: x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      # Linux : binaires liés statiquement (musl), qui marchent sur toutes les distributions ; zig sert de compilateur C
+      # croisé pour les dépendances qui en contiennent.
+      - if: matrix.zig
+        uses: mlugg/setup-zig@v2
+      - if: matrix.zig
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-zigbuild
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator
+          path: emulator
+      - name: Compilation
+        shell: bash
+        env:
+          NWASABI_WEB_DIR: ${{ github.workspace }}/emulator
+        run: |
+          build=build
+          if [ "${{ matrix.zig }}" = "true" ]; then build=zigbuild; fi
+          cargo $build --release --locked --target ${{ matrix.target }} --bin nwasabi
+          cargo $build --release --locked --target ${{ matrix.target }} --no-default-features --features cli --bin nwasabi-cli
+      - name: Archives
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          ext=""
+          if [ "${{ runner.os }}" = "Windows" ]; then ext=".exe"; fi
+          mkdir -p out
+          for bin in nwasabi nwasabi-cli; do
+            dir="$bin-$version-${{ matrix.name }}"
+            mkdir "$dir"
+            cp "target/${{ matrix.target }}/release/$bin$ext" LICENSE LINKING-EXCEPTION README.md "$dir/"
+            if [ "${{ runner.os }}" = "Windows" ]; then
+              # Compress-Archive (PowerShell) existe sur toutes les machines Windows, 7-Zip pas forcément sur ARM64.
+              pwsh -NoProfile -Command "Compress-Archive -Path '$dir' -DestinationPath 'out/$dir.zip'"
+            else
+              tar czf "out/$dir.tar.gz" "$dir"
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binaries-${{ matrix.name }}
+          path: out/
