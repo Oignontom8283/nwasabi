@@ -1,4 +1,5 @@
-# Met en ligne le site de documentation (nwasabi.org) quand la documentation change sur main, sans attendre une release.
+# Met en ligne le site de documentation (nwasabi.org) quand la documentation change sur main, sans attendre une release :
+# le site construit est poussé sur la branche `gh-pages`, que Cloudflare Pages publie.
 #
 # Le site reprend l'émulateur joint à la dernière release, sans compiler le cœur : l'émulateur en ligne est toujours la
 # version publiée. Tant qu'aucune release n'existe, il est construit depuis main. Une release met aussi le site en ligne
@@ -13,15 +14,15 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: construction du site
+  site:
+    name: construction et publication du site
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,20 +51,8 @@ jobs:
       - if: steps.release.outputs.found != 'true'
         run: just build-emulator && mkdir -p release && cp -r web/dist release/emulator
       - run: just build-docs-with release/emulator
-      - uses: actions/upload-pages-artifact@v3
+      - uses: peaceiris/actions-gh-pages@v4
         with:
-          path: docs/.vitepress/dist/
-
-  deploy:
-    name: mise en ligne
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: docs/.vitepress/dist
+          force_orphan: true

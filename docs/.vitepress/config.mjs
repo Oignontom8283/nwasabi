@@ -11,7 +11,7 @@ import { codeLinks } from "./codeLinks.mjs";
 // au lieu de les traiter comme une page de son routeur.
 //
 // `SITE_BASE` règle le chemin de publication quand le site n'est pas à la racine du domaine
-// (le site officiel, nwasabi.org, l'est : `CNAME` dans `public/` donne ce domaine à GitHub Pages).
+// (le site officiel, nwasabi.org, l'est : la CI pousse le site construit sur la branche `gh-pages`, que Cloudflare Pages publie).
 const base = process.env.SITE_BASE ?? "/";
 
 // Les paramètres d'adresse qui désignent un fichier à ouvrir dans l'émulateur (voir docs/fr/guide/emulateur-web.md). `lang` n'en fait pas partie : sur une page de la documentation, il appartiendra à la langue de la documentation.
