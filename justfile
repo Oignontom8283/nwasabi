@@ -239,7 +239,8 @@ release-files: build-emulator build-npm
 version-check:
     node tools/version.mjs check
 
-# Niveau : patch (ou fix) 1.2.3 → 1.2.4, minor → 1.3.0, major → 2.0.0. Message par défaut : `chore(version): X.Y.Z`.
+# Niveau : patch (ou fix) 1.2.3 → 1.2.4, minor → 1.3.0, major → 2.0.0, ou une version précise (`just version 0.101.0`).
+# Message par défaut : `chore(version): X.Y.Z`.
 # Refuse de tourner s'il y a des modifications non commitées (le commit ne doit contenir que le changement de version).
 # Ne crée pas de tag et ne pousse rien : le tag naît avec la release, écrite à la main sur GitHub.
 # Passe à la version suivante partout et la commite : `just version minor`, `just version patch "message du commit"`.

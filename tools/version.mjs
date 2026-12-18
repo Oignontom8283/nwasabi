@@ -6,7 +6,7 @@
 //   node tools/version.mjs check --tag v1.2.0 vérifie aussi qu'elle est celle du tag (avec ou sans `v`)
 //   node tools/version.mjs current            affiche la version
 //   node tools/version.mjs bump <niveau>      passe à la version suivante partout et l'affiche ;
-//                                             niveau : patch (ou fix), minor, major
+//                                             niveau : patch (ou fix), minor, major, ou une version X.Y.Z
 //
 // `just version` s'en sert pour changer de version (voir le justfile). Rien ici ne lance git ni cargo.
 
@@ -92,7 +92,9 @@ function next(version, level) {
     case "major":
       return `${major + 1}.0.0`;
     default:
-      fail(`niveau « ${level ?? ""} » : patch (ou fix), minor ou major attendu`);
+      // Une version explicite (X.Y.Z), pour sauter à un numéro précis.
+      if (/^\d+\.\d+\.\d+$/.test(level ?? "")) return level;
+      fail(`niveau « ${level ?? ""} » : patch (ou fix), minor, major ou une version X.Y.Z attendu`);
   }
 }
 
@@ -118,5 +120,5 @@ if (command === "current") {
   if (common() !== target) fail("la nouvelle version n'a pas été écrite partout");
   console.log(target);
 } else {
-  fail("commande attendue : check [--tag TAG], current ou bump <patch|fix|minor|major>");
+  fail("commande attendue : check [--tag TAG], current ou bump <patch|fix|minor|major|X.Y.Z>");
 }
