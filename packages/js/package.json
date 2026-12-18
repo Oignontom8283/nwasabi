@@ -1,6 +1,6 @@
 {
   "name": "@nwasabi/js",
-  "version": "0.86.1",
+  "version": "0.87.0",
   "description": "Pilote le module WebAssembly de nwasabi, émulateur d'applications externes NumWorks (.nwa) : protocole, écran, touches et boucle d'exécution.",
   "license": "MIT OR Apache-2.0",
   "author": "Oignontom8283",

@@ -168,7 +168,7 @@ source: tests/support/mod.rs
 > {"cmd":"restore"}
 < {"error":"champ « nds » (document) manquant","ok":false}
 > {"cmd":"dump"}
-< <28896 octets, crc32 b6e5e442>
+< <28896 octets, crc32 10c23223>
 > {"cmd":"launch"}
 < {"ok":true}
 > {"cmd":"run","instructions":1000}
