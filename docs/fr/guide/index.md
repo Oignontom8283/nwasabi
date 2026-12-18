@@ -46,7 +46,7 @@ a été construit par l'intégration continue de ce dépôt, à partir de ce tag
 vérifier, avec l'outil `gh` de GitHub :
 
 ```sh
-gh attestation verify nwasabi-1.0.0-linux-x86_64.tar.gz --repo Oignontom8283/nwasabi
+gh attestation verify nwasabi-<version>-linux-x86_64.tar.gz --repo Oignontom8283/nwasabi
 ```
 
 Avec Cargo, depuis les sources publiées :
