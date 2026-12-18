@@ -242,9 +242,26 @@ export default withMermaid(defineConfig({
         editLink: { pattern: "https://github.com/Oignontom8283/nwasabi/edit/main/docs/:path", text: "Modifier cette page" },
       },
     },
+    // L'anglais n'a encore que sa page d'accueil, qui renvoie vers la documentation française.
+    en: {
+      label: "English",
+      lang: "en",
+      link: "/en/",
+      title: "Nwasabi",
+      description: "NumWorks emulator for .nwa apps, in Rust and WebAssembly",
+      themeConfig: {
+        nav: [
+          { text: "Emulator", link: "/emulator/?lang=en", target: "_self" },
+          { text: "Documentation (French)", link: "/fr/guide/" },
+        ],
+      },
+    },
   },
   themeConfig: {
     logo: "/logo.svg",
+    // Le sélecteur de langue mène à l'accueil de l'autre langue, pas à la même page : tant que les pages anglaises ne sont pas
+    // écrites, la même page n'existe pas. À passer à `true` quand les deux langues ont les mêmes pages.
+    i18nRouting: false,
     search: { provider: "local" },
     socialLinks: [{ icon: "github", link: "https://github.com/Oignontom8283/nwasabi" }],
   },
