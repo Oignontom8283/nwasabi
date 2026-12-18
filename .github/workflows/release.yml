@@ -59,7 +59,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: "{release-files,binaries-*}"
+          pattern: "nwasabi-*"
           path: assets
           merge-multiple: true
       # Attestation de provenance (Sigstore) de chaque fichier : prouve qu'il sort de ce workflow, de ce dépôt et de ce tag,
@@ -103,8 +103,9 @@ jobs:
           registry-url: https://registry.npmjs.org
       - uses: actions/download-artifact@v4
         with:
-          name: release-files
+          pattern: "nwasabi-{js,wasm}-*.tgz"
           path: files
+          merge-multiple: true
       # Les paquets publiés sont exactement ceux joints à la release.
       - name: Publication
         run: |

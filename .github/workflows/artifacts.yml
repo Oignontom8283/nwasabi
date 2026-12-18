@@ -1,6 +1,6 @@
 # Compile tous les fichiers d'une release, sans rien publier : le serveur `nwasabi` et l'outil `nwasabi-cli` pour chaque
 # système, le module WebAssembly, l'émulateur web et le site de documentation (.zip), les paquets npm (.tgz). Ils restent
-# téléchargeables dans les artefacts du lancement.
+# téléchargeables dans les artefacts du lancement, un artefact par fichier.
 #
 # Se lance à la main (onglet Actions, « Run workflow », sur la branche voulue) ; release.yml l'appelle aussi pour
 # construire les fichiers qu'elle joint à la release.
@@ -48,10 +48,29 @@ jobs:
       - run: just release-files
         env:
           NWASABI_REF: ${{ inputs.docs-ref || github.ref_name }}
+      - id: version
+        run: echo "v=$(node tools/version.mjs current)" >> "$GITHUB_OUTPUT"
+      # Un artefact par fichier, nommé comme lui : la liste des artefacts est celle des fichiers d'une release.
       - uses: actions/upload-artifact@v4
         with:
-          name: release-files
-          path: target/release-files/
+          name: nwasabi-${{ steps.version.outputs.v }}.wasm
+          path: target/release-files/nwasabi-${{ steps.version.outputs.v }}.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nwasabi-emulator-${{ steps.version.outputs.v }}.zip
+          path: target/release-files/nwasabi-emulator-${{ steps.version.outputs.v }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nwasabi-docs-${{ steps.version.outputs.v }}.zip
+          path: target/release-files/nwasabi-docs-${{ steps.version.outputs.v }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nwasabi-js-${{ steps.version.outputs.v }}.tgz
+          path: target/release-files/nwasabi-js-${{ steps.version.outputs.v }}.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nwasabi-wasm-${{ steps.version.outputs.v }}.tgz
+          path: target/release-files/nwasabi-wasm-${{ steps.version.outputs.v }}.tgz
       # L'émulateur construit, que les binaires embarquent tous ; le site construit, que la mise en ligne reprend.
       - uses: actions/upload-artifact@v4
         with:
@@ -108,11 +127,15 @@ jobs:
           cargo $build --release --locked --target ${{ matrix.target }} --bin nwasabi
           cargo $build --release --locked --target ${{ matrix.target }} --no-default-features --features cli --bin nwasabi-cli
       - name: Archives
+        id: archives
         shell: bash
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
           ext=""
-          if [ "${{ runner.os }}" = "Windows" ]; then ext=".exe"; fi
+          archive="tar.gz"
+          if [ "${{ runner.os }}" = "Windows" ]; then ext=".exe"; archive="zip"; fi
+          echo "server=nwasabi-$version-${{ matrix.name }}.$archive" >> "$GITHUB_OUTPUT"
+          echo "cli=nwasabi-cli-$version-${{ matrix.name }}.$archive" >> "$GITHUB_OUTPUT"
           mkdir -p out
           for bin in nwasabi nwasabi-cli; do
             dir="$bin-$version-${{ matrix.name }}"
@@ -127,5 +150,10 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: binaries-${{ matrix.name }}
-          path: out/
+          name: ${{ steps.archives.outputs.server }}
+          path: out/${{ steps.archives.outputs.server }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.archives.outputs.cli }}
+          path: out/${{ steps.archives.outputs.cli }}
+
