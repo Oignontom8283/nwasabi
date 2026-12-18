@@ -47,8 +47,8 @@ impl Registers for CoreRegisters {
         if bytes.len() < REGISTER_COUNT * 4 {
             return Err(());
         }
-        for (register, chunk) in self.0.iter_mut().zip(bytes.chunks_exact(4)) {
-            *register = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+        for (register, chunk) in self.0.iter_mut().zip(bytes.as_chunks::<4>().0) {
+            *register = u32::from_le_bytes(*chunk);
         }
         Ok(())
     }

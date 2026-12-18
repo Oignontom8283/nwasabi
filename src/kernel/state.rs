@@ -66,12 +66,14 @@ fn decode_display(v: &Value) -> Result<Vec<u16>, String> {
     let expected = (WIDTH * HEIGHT) as usize;
     let pixels: Vec<u16> = match field(v, "encoding")?.as_str() {
         Some("raw16") => bytes
-            .chunks_exact(2)
-            .map(|p| u16::from_le_bytes([p[0], p[1]]))
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|p| u16::from_le_bytes(*p))
             .collect(),
         Some("rle16") => {
             let mut out = Vec::with_capacity(expected);
-            for run in bytes.chunks_exact(4) {
+            for run in bytes.as_chunks::<4>().0 {
                 let count = usize::from(u16::from_le_bytes([run[0], run[1]]));
                 if out.len() + count > expected {
                     return Err("« display » : trop de pixels".into());

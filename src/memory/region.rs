@@ -235,9 +235,7 @@ impl Region {
 
     /// Remet les pages dans l'état d'une copie : celles qui n'y sont pas redeviennent vierges.
     pub fn restore_pages(&mut self, saved: &[(usize, Page)]) {
-        for page in &mut self.pages {
-            *page = None;
-        }
+        self.pages.fill(None);
         for (i, data) in saved {
             self.pages[*i] = Some(data.clone());
         }

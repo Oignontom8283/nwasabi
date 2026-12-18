@@ -116,9 +116,9 @@ impl Display {
             let start = y * WIDTH as usize + rect.x as usize;
             for (pixel, bytes) in self.pixels[start..start + visible]
                 .iter_mut()
-                .zip(line.chunks_exact(2))
+                .zip(line.as_chunks::<2>().0)
             {
-                *pixel = u16::from_le_bytes([bytes[0], bytes[1]]);
+                *pixel = u16::from_le_bytes(*bytes);
             }
         }
     }
@@ -139,7 +139,9 @@ impl Display {
             let start = y * WIDTH as usize + rect.x as usize;
             let line = &mut out[row * rect.width as usize * 2..][..visible * 2];
             for (bytes, pixel) in line
-                .chunks_exact_mut(2)
+                .as_chunks_mut::<2>()
+                .0
+                .iter_mut()
                 .zip(&self.pixels[start..start + visible])
             {
                 bytes.copy_from_slice(&pixel.to_le_bytes());

@@ -114,8 +114,8 @@ pub fn backtrace(emu: &mut Emulator, max: usize) -> Value {
     let start = regs.sp & !3;
     let words = (stack_end.saturating_sub(start) / 4).min(MAX_WORDS);
     if let Ok(bytes) = emu.device.memory.read_bytes(start, words * 4) {
-        for (i, chunk) in bytes.chunks_exact(4).enumerate() {
-            let v = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+        for (i, chunk) in bytes.as_chunks::<4>().0.iter().enumerate() {
+            let v = u32::from_le_bytes(*chunk);
             if plausible(v) {
                 candidates.push((start + 4 * i as u32, v & !1, "stack"));
             }
