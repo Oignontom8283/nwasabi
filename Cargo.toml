@@ -9,7 +9,6 @@ description = "Emulator for the external apps (.nwa) of NumWorks calculators: Co
 license = "AGPL-3.0-only WITH AdditionRef-nwasabi-linking-exception"
 authors = ["Oignontom8283"]
 repository = "https://github.com/Oignontom8283/nwasabi"
-homepage = "https://nwasabi.org"
 documentation = "https://nwasabi.org"
 readme = "README.md"
 rust-version = "1.88"
