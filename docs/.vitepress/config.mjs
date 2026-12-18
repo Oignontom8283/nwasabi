@@ -50,7 +50,8 @@ export default withMermaid(defineConfig({
   mermaid: { fontFamily: "sans-serif", htmlLabels: false, flowchart: { htmlLabels: false, padding: 16, nodeSpacing: 40, rankSpacing: 60 } },
   // Mermaid et ses dépendances (CommonJS) doivent être préparées par Vite en développement, sinon la page reste blanche.
   // Les schémas de Mermaid sont chargés à la demande, page par page : leurs gros fichiers ne pèsent pas sur les autres pages.
-  vite: { plugins: [emulatorIndex], optimizeDeps: { include: ["mermaid"] }, build: { chunkSizeWarningLimit: 1000 } },
+  // `allowedHosts: true` : le serveur de dev répond quel que soit le nom de domaine utilisé (tunnel, nom local…).
+  vite: { plugins: [emulatorIndex], server: { allowedHosts: true }, optimizeDeps: { include: ["mermaid"] }, build: { chunkSizeWarningLimit: 1000 } },
   // Les logos sont ceux de `assets/logo/` : `just docs-emulator` les copie dans `public/` (VitePress ne sert que ce dossier).
   // L'icône de l'onglet est la version à fond arrondi ; le logo de la barre et de l'accueil, la version sans fond.
   // Une page de documentation ouverte avec un paramètre de l'émulateur (`?nwa=…`, `?flash=…`) est envoyée vers l'émulateur, paramètres

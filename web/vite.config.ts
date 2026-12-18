@@ -33,7 +33,8 @@ export default defineConfig({
   },
   // `import "nwasabi.wasm?url"` désigne le module construit (la requête `?url` est conservée).
   resolve: { alias: [{ find: /^nwasabi\.wasm(\?.*)?$/, replacement: `${wasm}$1` }] },
-  server: { fs: { allow: [here(".."), here("../target")] } },
+  // `allowedHosts: true` : le serveur de dev répond quel que soit le nom de domaine utilisé (tunnel, nom local…).
+  server: { allowedHosts: true, fs: { allow: [here(".."), here("../target")] } },
   // L'émulateur est une seule page : son code (Vue, les traductions, l'interface) tient dans un fichier d'environ 600 Kio.
   build: { outDir, emptyOutDir: true, assetsInlineLimit: 0, chunkSizeWarningLimit: 700 },
 });
