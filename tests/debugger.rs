@@ -188,12 +188,12 @@ fn bad_expressions_are_explained() {
     let mut s = debugme();
     run_to_function(&mut s, "fill");
     for (expr, expected) in [
-        ("nonexistent", "symbole inconnu"),
-        ("shape->nothing", "pas de champ"),
-        ("base.x", "pas une structure"),
-        ("1 +", "incomplète"),
-        ("base / 0", "division par zéro"),
-        ("$nothing", "registre inconnu"),
+        ("nonexistent", "unknown symbol"),
+        ("shape->nothing", "no field"),
+        ("base.x", "not a structure"),
+        ("1 +", "incomplete"),
+        ("base / 0", "division by zero"),
+        ("$nothing", "unknown register"),
     ] {
         let reply = s.handle(&cmd("eval").with("expr", expr));
         assert_eq!(reply["ok"], false, "{expr}");
@@ -371,7 +371,7 @@ fn casts_convert_between_numbers_pointers_and_enumerations() {
     );
     assert!(
         text(&s.handle(&cmd("eval").with("expr", "(Nothing)1")), "error")
-            .contains("symbole inconnu")
+            .contains("unknown symbol")
     );
 }
 
@@ -473,10 +473,10 @@ fn assignments_and_increments_change_the_program() {
 fn writing_the_flash_or_a_constant_is_refused_with_an_explanation() {
     let mut s = at_fill();
     for (expr, expected) in [
-        ("*(int *)0x90570000 = 1", "non inscriptible"),
-        ("5 = 6", "ne peut pas modifier"),
-        ("shape->corner = 1", "nombre, un pointeur"),
-        ("&base = 3", "ne peut pas modifier"),
+        ("*(int *)0x90570000 = 1", "Cannot access memory"),
+        ("5 = 6", "cannot be modified"),
+        ("shape->corner = 1", "a number, a pointer"),
+        ("&base = 3", "cannot be modified"),
     ] {
         let reply = s.handle(&cmd("eval").with("expr", expr));
         assert_eq!(reply["ok"], false, "{expr}");
@@ -532,14 +532,14 @@ fn functions_of_the_application_can_be_called() {
 fn a_call_with_a_bad_callee_or_arguments_is_explained() {
     let mut s = at_fill();
     for (expr, expected) in [
-        ("base(1)", "pas une fonction"),
-        ("nothing(1)", "symbole inconnu"),
+        ("base(1)", "not a function"),
+        ("nothing(1)", "unknown symbol"),
     ] {
         let reply = s.handle(&cmd("eval").with("expr", expr));
         assert_eq!(reply["ok"], false, "{expr}");
         assert!(
             text(&reply, "error").contains(expected)
-                || text(&reply, "error").contains("pas une fonction"),
+                || text(&reply, "error").contains("not a function"),
             "{expr} -> {reply}"
         );
     }

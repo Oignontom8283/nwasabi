@@ -1,9 +1,9 @@
-//! Lecture des fichiers ELF 32 bits ARM relogeables (`.o`).
+//! Reading of relocatable 32-bit ARM ELF files (`.o`).
 //!
-//! Un fichier `.nwa` est un tel fichier : ce n'est pas un programme prêt à être exécuté, il doit
-//! encore être « lié » (voir le module `link`). Ce module se limite à lire le fichier de façon
-//! sûre : toutes les positions et tailles sont vérifiées, jamais de `panic` sur une entrée
-//! malformée.
+//! A `.nwa` file is such a file: it is not a program ready to run, it still has to
+//! be linked (see the `link` module). This module is limited to reading the file
+//! safely: all positions and sizes are checked, never a `panic` on malformed
+//! input.
 
 mod error;
 mod header;
@@ -22,8 +22,8 @@ pub use writer::{ObjectWriter, SectionId, SymbolId};
 
 use reader::Reader;
 
-/// Bornes protégeant contre les fichiers démesurés (utile quand le fichier vient d'un inconnu,
-/// par exemple déposé dans une page web).
+/// Limits protecting against oversized files (useful when the file comes from an unknown source,
+/// for example dropped into a web page).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     pub max_file_size: usize,
@@ -50,24 +50,24 @@ const SHN_ABS: u16 = 0xfff1;
 const SHN_COMMON: u16 = 0xfff2;
 const SHN_LORESERVE: u16 = 0xff00;
 
-/// Un fichier ELF relogeable lu en mémoire. Emprunte les octets du fichier.
+/// A relocatable ELF file read into memory. Borrows the file's bytes.
 #[derive(Debug)]
 pub struct ElfObject<'a> {
     data: &'a [u8],
     pub header: Header,
     pub sections: Vec<Section>,
-    /// Table des symboles (l'entrée 0 est le symbole nul).
+    /// Symbol table (entry 0 is the null symbol).
     pub symbols: Vec<Symbol>,
-    /// Relocations, rangées par indice de la section à patcher.
+    /// Relocations, grouped by index of the section to patch.
     relocations: Vec<Vec<Relocation>>,
 }
 
 impl<'a> ElfObject<'a> {
-    /// Lit un fichier ELF relogeable ARM.
+    /// Reads a relocatable ARM ELF file.
     pub fn parse(data: &'a [u8], limits: &Limits) -> Result<Self, ElfError> {
         if data.len() > limits.max_file_size {
             return Err(ElfError::TooMany {
-                what: "octets",
+                what: "bytes",
                 count: data.len(),
                 limit: limits.max_file_size,
             });
@@ -86,22 +86,22 @@ impl<'a> ElfObject<'a> {
         })
     }
 
-    /// Contenu d'une section (vide pour une section sans contenu comme `.bss`).
+    /// Content of a section (empty for a section without content like `.bss`).
     pub fn section_data(&self, index: usize) -> &'a [u8] {
         let section = &self.sections[index];
         if section.is_nobits() {
             return &[];
         }
-        // Les bornes ont été vérifiées pendant `parse`.
+        // The bounds were checked during `parse`.
         &self.data[section.offset..section.offset + section.size as usize]
     }
 
-    /// Relocations à appliquer à la section d'indice donné.
+    /// Relocations to apply to the section with the given index.
     pub fn relocations(&self, section_index: usize) -> &[Relocation] {
         &self.relocations[section_index]
     }
 
-    /// Cherche une section par son nom exact.
+    /// Looks for a section by its exact name.
     pub fn section_by_name(&self, name: &str) -> Option<usize> {
         self.sections.iter().position(|s| s.name == name)
     }
@@ -129,19 +129,15 @@ fn parse_sections(
         });
     }
     if header.section_entry_size < SECTION_HEADER_SIZE {
-        return Err(ElfError::Truncated("en-tête de section"));
+        return Err(ElfError::Truncated("section header"));
     }
     let table_bytes = header
         .section_count
         .checked_mul(header.section_entry_size)
-        .ok_or(ElfError::Truncated("table des sections"))?;
-    reader.slice(
-        header.section_table_offset,
-        table_bytes,
-        "table des sections",
-    )?;
+        .ok_or(ElfError::Truncated("section table"))?;
+    reader.slice(header.section_table_offset, table_bytes, "section table")?;
 
-    // Premier passage : champs numériques (le nom dépend de la table des noms).
+    // First pass: numeric fields (the name depends on the names table).
     struct Raw {
         name: usize,
         kind: u32,
@@ -158,16 +154,16 @@ fn parse_sections(
     for i in 0..header.section_count {
         let at = header.section_table_offset + i * header.section_entry_size;
         let raw = Raw {
-            name: reader.u32_at(at, "nom de section")? as usize,
-            kind: reader.u32_at(at + 4, "type de section")?,
-            flags: reader.u32_at(at + 8, "drapeaux de section")?,
-            addr: reader.u32_at(at + 12, "adresse de section")?,
-            offset: reader.u32_at(at + 16, "position de section")? as usize,
-            size: reader.u32_at(at + 20, "taille de section")?,
-            link: reader.u32_at(at + 24, "lien de section")?,
-            info: reader.u32_at(at + 28, "info de section")?,
-            align: reader.u32_at(at + 32, "alignement de section")?,
-            entsize: reader.u32_at(at + 36, "taille d'entrée de section")?,
+            name: reader.u32_at(at, "section name")? as usize,
+            kind: reader.u32_at(at + 4, "section type")?,
+            flags: reader.u32_at(at + 8, "section flags")?,
+            addr: reader.u32_at(at + 12, "section address")?,
+            offset: reader.u32_at(at + 16, "section position")? as usize,
+            size: reader.u32_at(at + 20, "section size")?,
+            link: reader.u32_at(at + 24, "section link")?,
+            info: reader.u32_at(at + 28, "section info")?,
+            align: reader.u32_at(at + 32, "section alignment")?,
+            entsize: reader.u32_at(at + 36, "section entry size")?,
         };
         if raw.kind != SHT_NOBITS && raw.kind != 0 {
             let end = raw.offset.checked_add(raw.size as usize);
@@ -180,19 +176,13 @@ fn parse_sections(
 
     let names = raws
         .get(header.section_names_index)
-        .ok_or(ElfError::InvalidString(
-            "table des noms de sections absente",
-        ))?;
-    let names_table = reader.slice(
-        names.offset,
-        names.size as usize,
-        "table des noms de sections",
-    )?;
+        .ok_or(ElfError::InvalidString("section names table missing"))?;
+    let names_table = reader.slice(names.offset, names.size as usize, "section names table")?;
 
     raws.iter()
         .map(|r| {
             Ok(Section {
-                name: cstr_lossy(names_table, r.name, "nom de section")?,
+                name: cstr_lossy(names_table, r.name, "section name")?,
                 kind: r.kind,
                 flags: r.flags,
                 addr: r.addr,
@@ -221,18 +211,18 @@ fn parse_symbols(
         .filter(|s| s.kind == SHT_STRTAB)
         .ok_or(ElfError::Malformed {
             section: symtab_index,
-            what: "table de chaînes absente",
+            what: "string table missing",
         })?;
     let strtab = reader.slice(
         strtab_section.offset,
         strtab_section.size as usize,
-        "chaînes de symboles",
+        "symbol strings",
     )?;
 
     let count = symtab.size as usize / SYMBOL_SIZE;
     if count > limits.max_symbols {
         return Err(ElfError::TooMany {
-            what: "symboles",
+            what: "symbols",
             count,
             limit: limits.max_symbols,
         });
@@ -240,11 +230,11 @@ fn parse_symbols(
     let mut symbols = Vec::with_capacity(count);
     for i in 0..count {
         let at = symtab.offset + i * SYMBOL_SIZE;
-        let name_offset = reader.u32_at(at, "nom de symbole")? as usize;
-        let value = reader.u32_at(at + 4, "valeur de symbole")?;
-        let size = reader.u32_at(at + 8, "taille de symbole")?;
-        let info = reader.u8_at(at + 12, "info de symbole")?;
-        let shndx = reader.u16_at(at + 14, "section de symbole")?;
+        let name_offset = reader.u32_at(at, "symbol name")? as usize;
+        let value = reader.u32_at(at + 4, "symbol value")?;
+        let size = reader.u32_at(at + 8, "symbol size")?;
+        let info = reader.u8_at(at + 12, "symbol info")?;
+        let shndx = reader.u16_at(at + 14, "symbol section")?;
         let section = match shndx {
             0 => SymbolSection::Undefined,
             SHN_ABS => SymbolSection::Absolute,
@@ -263,7 +253,7 @@ fn parse_symbols(
             }
         };
         symbols.push(Symbol {
-            name: cstr_lossy(strtab, name_offset, "nom de symbole")?,
+            name: cstr_lossy(strtab, name_offset, "symbol name")?,
             value,
             size,
             bind: SymbolBind::from_info(info),
@@ -293,7 +283,7 @@ fn parse_relocations(
         if target >= sections.len() {
             return Err(ElfError::Malformed {
                 section: index,
-                what: "section cible inconnue",
+                what: "unknown target section",
             });
         }
         let count = section.size as usize / REL_SIZE;
@@ -309,13 +299,13 @@ fn parse_relocations(
         list.reserve(count);
         for i in 0..count {
             let at = section.offset + i * REL_SIZE;
-            let offset = reader.u32_at(at, "offset de relocation")?;
-            let info = reader.u32_at(at + 4, "info de relocation")?;
+            let offset = reader.u32_at(at, "relocation offset")?;
+            let info = reader.u32_at(at + 4, "relocation info")?;
             let symbol = info >> 8;
             if symbol as usize >= symbol_count {
                 return Err(ElfError::Malformed {
                     section: index,
-                    what: "symbole de relocation inconnu",
+                    what: "unknown relocation symbol",
                 });
             }
             list.push(Relocation {

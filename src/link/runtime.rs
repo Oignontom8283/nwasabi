@@ -1,25 +1,25 @@
-//! Le « runtime EADK » : le petit objet que l'outil de flashage de NumWorks lie avec chaque
-//! application, et qui lui donne ses appels système.
+//! The "EADK runtime": the small object that NumWorks' flashing tool links with each
+//! application, and that gives it its system calls.
 //!
-//! Sur la calculatrice, une application appelle par exemple `eadk_display_push_rect` ; cette
-//! fonction n'existe pas dans le `.nwa` : elle vient d'un objet fourni à l'édition de liens,
-//! fait de quelques instructions (`svc #N` puis retour). nwasabi fabrique un objet équivalent
-//! pour que les appels de l'application arrivent, comme sur la vraie machine, sur une
-//! instruction `svc` que le noyau simulé traite.
+//! On the calculator, an application calls for example `eadk_display_push_rect`; this
+//! function does not exist in the `.nwa`: it comes from an object supplied at link time,
+//! made of a few instructions (`svc #N` then return). nwasabi builds an equivalent object
+//! so that the application's calls reach, as on the real machine, an
+//! `svc` instruction that the simulated kernel handles.
 //!
-//! L'objet fournit aussi `_start` (initialisation de `.data` et `.bss`, puis appel de `main`) et
-//! les quelques fonctions de support de la bibliothèque C (`_sbrk`, `_write`…).
+//! The object also provides `_start` (initialization of `.data` and `.bss`, then call to `main`) and
+//! the few support functions of the C library (`_sbrk`, `_write`...).
 //!
-//! Les instructions sont écrites ici en octets, avec leur désassemblage en commentaire ; elles
-//! ont été vérifiées avec l'assembleur GNU pour ARM.
+//! The instructions are written here as bytes, with their disassembly in a comment; they
+//! were checked with the GNU assembler for ARM.
 
 use crate::elf::{
     ObjectWriter, R_ARM_ABS32, R_ARM_THM_CALL, SHF_ALLOC, SHF_EXECINSTR, SHF_WRITE, SymbolBind,
     SymbolKind, SymbolSection,
 };
 
-/// Numéros d'appel système (`svc #N`) des fonctions EADK du firmware officiel, avec le nom de la
-/// fonction C correspondante. Ces numéros sont ceux du noyau d'Epsilon.
+/// System call numbers (`svc #N`) of the official firmware's EADK functions, with the name of the
+/// matching C function. These numbers are those of the Epsilon kernel.
 pub const EADK_SVC: &[(&str, u8)] = &[
     ("eadk_backlight_brightness", 1),
     ("eadk_backlight_set_brightness", 2),
@@ -36,8 +36,8 @@ pub const EADK_SVC: &[(&str, u8)] = &[
     ("eadk_timing_usleep", 50),
 ];
 
-/// Fonctions déclarées dans `eadk.h` mais que le firmware officiel ne fournit pas aux
-/// applications (un vrai appareil refuse de les lier). nwasabi peut les offrir en option.
+/// Functions declared in `eadk.h` but that the official firmware does not provide to
+/// applications (a real device refuses to link them). nwasabi can offer them as an option.
 pub const EADK_EXTENDED_SVC: &[(&str, u8)] = &[
     ("eadk_battery_is_charging", 3),
     ("eadk_battery_level", 4),
@@ -45,18 +45,18 @@ pub const EADK_EXTENDED_SVC: &[(&str, u8)] = &[
     ("eadk_usb_is_plugged", 52),
 ];
 
-/// Appel système privé de nwasabi : fonction `drawString` du userland (texte à l'écran), joignable
-/// par la table de vecteurs que le `UserlandHeader` publie. Elle n'est pas liée à l'application.
+/// Private nwasabi system call: the userland `drawString` function (text on screen), reachable
+/// through the vector table that the `UserlandHeader` publishes. It is not linked to the application.
 pub const SVC_DRAW_STRING: u8 = 0x80;
-/// Appel système privé de nwasabi : `_sbrk` (agrandissement du tas).
+/// Private nwasabi system call: `_sbrk` (heap growth).
 pub const SVC_SBRK: u8 = 0x81;
-/// Appel système privé de nwasabi : `_write` (affichage de texte).
+/// Private nwasabi system call: `_write` (text output).
 pub const SVC_WRITE: u8 = 0x82;
-/// Appel système privé de nwasabi : fin de l'application (retour de `main`). Le noyau simulé place
-/// l'adresse d'un stub qui l'exécute dans `lr` au lancement.
+/// Private nwasabi system call: end of the application (return from `main`). The simulated kernel puts
+/// the address of a stub that runs it in `lr` at launch.
 pub const SVC_EXIT: u8 = 0x89;
 
-/// Noms des symboles que définit l'éditeur de liens lui-même (comme le ferait un script de link).
+/// Names of the symbols that the linker itself defines (as a linker script would).
 pub mod linker_symbols {
     pub const TRAMPOLINE: &str = "_userland_trampoline_address";
     pub const HEAP_START: &str = "_heap_start";
@@ -71,19 +71,19 @@ pub mod linker_symbols {
     pub const EXTERNAL_DATA_SIZE: &str = "_eadk_external_data_size";
 }
 
-/// `_start` : copie `.data` de la flash vers la RAM, met `.bss` à zéro, appelle `main(0, NULL)`.
+/// `_start`: copies `.data` from flash to RAM, zeroes `.bss`, calls `main(0, NULL)`.
 ///
 /// ```text
 ///  0: push {r4, lr}
-///  2: ldr r0, =_data_section_start_ram      ; mot du pool à 0x30
+///  2: ldr r0, =_data_section_start_ram      ; pool word at 0x30
 ///  4: ldr r1, =_data_section_start_flash    ; 0x34
 ///  6: ldr r2, =_data_section_end_ram        ; 0x38
-///  8: cmp r0, r2 ; bcs 0x16                 ; boucle de copie
+///  8: cmp r0, r2 ; bcs 0x16                 ; copy loop
 ///  c: ldrb r3, [r1], #1 ; strb r3, [r0], #1 ; b 0x8
 /// 16: ldr r0, =_bss_section_start_ram       ; 0x3c
 /// 18: ldr r2, =_bss_section_end_ram         ; 0x40
 /// 1a: movs r3, #0
-/// 1c: cmp r0, r2 ; bcs 0x26                 ; boucle de mise à zéro
+/// 1c: cmp r0, r2 ; bcs 0x26                 ; zeroing loop
 /// 20: strb r3, [r0], #1 ; b 0x1c
 /// 26: movs r0, #0 ; movs r1, #0
 /// 2a: bl main                               ; relocation R_ARM_THM_CALL
@@ -93,9 +93,9 @@ const START_CODE: [u16; 24] = [
     0xb510, 0x480b, 0x490b, 0x4a0c, 0x4290, 0xd204, 0xf811, 0x3b01, 0xf800, 0x3b01, 0xe7f8, 0x4809,
     0x4a09, 0x2300, 0x4290, 0xd202, 0xf800, 0x3b01, 0xe7fa, 0x2000, 0x2100, 0xf7ff, 0xfffe, 0xbd10,
 ];
-/// Décalage de l'instruction `bl main` dans `_start`.
+/// Offset of the `bl main` instruction in `_start`.
 const START_BL_OFFSET: u32 = 0x2a;
-/// Symboles des cinq mots du pool de constantes de `_start` (à partir du décalage 0x30).
+/// Symbols of the five words of `_start`'s constant pool (from offset 0x30).
 const START_POOL: [&str; 5] = [
     linker_symbols::DATA_START_RAM,
     linker_symbols::DATA_START_FLASH,
@@ -104,12 +104,12 @@ const START_POOL: [&str; 5] = [
     linker_symbols::BSS_END_RAM,
 ];
 
-/// `eadk_display_draw_string` : saute à la fonction dont l'adresse est stockée dans la table
-/// du userland (la « trampoline »), exactement comme le runtime officiel.
+/// `eadk_display_draw_string`: jumps to the function whose address is stored in the userland
+/// table (the "trampoline"), exactly like the official runtime.
 ///
 /// ```text
-/// 0: ldr.w ip, [pc, #8]    ; ip = _userland_trampoline_address (mot à 0xc)
-/// 4: ldr.w ip, [ip]        ; ip = fonction du userland
+/// 0: ldr.w ip, [pc, #8]    ; ip = _userland_trampoline_address (word at 0xc)
+/// 4: ldr.w ip, [ip]        ; ip = userland function
 /// 8: bx ip
 /// a: nop
 /// ```
@@ -121,7 +121,7 @@ fn halfwords(code: &[u16]) -> Vec<u8> {
 
 fn add_function(w: &mut ObjectWriter, name: &str, code: &[u8]) -> crate::elf::SectionId {
     let section = w.add_section(&format!(".text.{name}"), SHF_ALLOC | SHF_EXECINSTR, 4, code);
-    // Bit 0 à 1 : convention ARM pour une fonction Thumb.
+    // Bit 0 set: ARM convention for a Thumb function.
     w.add_symbol(
         name,
         1,
@@ -133,18 +133,18 @@ fn add_function(w: &mut ObjectWriter, name: &str, code: &[u8]) -> crate::elf::Se
     section
 }
 
-/// Fonction qui ne fait que renvoyer `value` : `movs r0, #value` ou `mov.w r0, #-1`, puis `bx lr`.
+/// Function that only returns `value`: `movs r0, #value` or `mov.w r0, #-1`, then `bx lr`.
 fn constant_function(w: &mut ObjectWriter, name: &str, value: i32) {
     let mut code = match value {
         -1 => halfwords(&[0xf04f, 0x30ff]),
         0..=255 => halfwords(&[0x2000 | value as u16]),
-        _ => unreachable!("constante non prévue"),
+        _ => unreachable!("unexpected constant"),
     };
     code.extend_from_slice(&0x4770u16.to_le_bytes()); // bx lr
     add_function(w, name, &code);
 }
 
-/// Construit l'objet ELF du runtime. `extended` ajoute les fonctions de [`EADK_EXTENDED_SVC`].
+/// Builds the runtime's ELF object. `extended` adds the functions of [`EADK_EXTENDED_SVC`].
 pub fn build_runtime(extended: bool) -> Vec<u8> {
     let mut w = ObjectWriter::new();
     let undefined = |w: &mut ObjectWriter, name: &str| {
@@ -158,7 +158,7 @@ pub fn build_runtime(extended: bool) -> Vec<u8> {
         )
     };
 
-    // Les fonctions EADK : `svc #N` puis `bx lr` (les résultats sont déjà dans r0/r1/s0).
+    // The EADK functions: `svc #N` then `bx lr` (results are already in r0/r1/s0).
     let extra: &[(&str, u8)] = if extended { EADK_EXTENDED_SVC } else { &[] };
     for &(name, number) in EADK_SVC.iter().chain(extra) {
         add_function(
@@ -168,7 +168,7 @@ pub fn build_runtime(extended: bool) -> Vec<u8> {
         );
     }
 
-    // Fonctions de support de la bibliothèque C.
+    // C library support functions.
     add_function(
         &mut w,
         "_sbrk",
@@ -186,7 +186,7 @@ pub fn build_runtime(extended: bool) -> Vec<u8> {
     constant_function(&mut w, "_open", -1);
     constant_function(&mut w, "_close", -1);
 
-    // eadk_display_draw_string passe par la trampoline du userland.
+    // eadk_display_draw_string goes through the userland trampoline.
     let mut code = halfwords(&DRAW_STRING_CODE);
     code.extend_from_slice(&[0; 4]);
     let draw = add_function(&mut w, "eadk_display_draw_string", &code);
@@ -204,8 +204,8 @@ pub fn build_runtime(extended: bool) -> Vec<u8> {
         w.add_relocation(start, 0x30 + 4 * i as u32, symbol, R_ARM_ABS32);
     }
 
-    // eadk_external_data et eadk_external_data_size : deux variables initialisées avec
-    // l'adresse et la taille des données externes (donc dans .data, copiées en RAM par _start).
+    // eadk_external_data and eadk_external_data_size: two variables initialized with
+    // the address and size of the external data (so in .data, copied to RAM by _start).
     let ext_start = undefined(&mut w, linker_symbols::EXTERNAL_DATA_START);
     let ext_size = undefined(&mut w, linker_symbols::EXTERNAL_DATA_SIZE);
     for (name, target) in [
@@ -226,10 +226,10 @@ pub fn build_runtime(extended: bool) -> Vec<u8> {
     w.finish()
 }
 
-/// Objet ELF qui porte les données externes d'une application (`eadk_external_data`), comme celui
-/// que fabrique l'outil de flashage : une section en lecture seule `.rodata.eadk_external_data`
-/// et deux symboles, `_eadk_external_data_start` (adresse) et `_eadk_external_data_size` (taille,
-/// symbole absolu).
+/// ELF object that carries an application's external data (`eadk_external_data`), like the one
+/// the flashing tool builds: a read-only section `.rodata.eadk_external_data`
+/// and two symbols, `_eadk_external_data_start` (address) and `_eadk_external_data_size` (size,
+/// absolute symbol).
 pub fn build_external_data(data: &[u8]) -> Vec<u8> {
     let mut w = ObjectWriter::new();
     let section = w.add_section(".rodata.eadk_external_data", SHF_ALLOC, 1, data);
@@ -261,7 +261,7 @@ mod tests {
         elf.symbols
             .iter()
             .find(|s| s.name == name)
-            .unwrap_or_else(|| panic!("symbole {name} absent"))
+            .unwrap_or_else(|| panic!("symbol {name} missing"))
     }
 
     #[test]
@@ -275,11 +275,7 @@ mod tests {
         let count = numbers.len();
         numbers.sort_unstable();
         numbers.dedup();
-        assert_eq!(
-            numbers.len(),
-            count,
-            "deux fonctions partagent un numéro de svc"
-        );
+        assert_eq!(numbers.len(), count, "two functions share an svc number");
     }
 
     #[test]
@@ -290,13 +286,13 @@ mod tests {
             let symbol = find(&elf, name);
             assert!(
                 symbol.is_thumb_function(),
-                "{name} doit être une fonction Thumb"
+                "{name} must be a Thumb function"
             );
             let section = match symbol.section {
                 SymbolSection::Section(s) => s,
-                other => panic!("{name} : section inattendue {other:?}"),
+                other => panic!("{name}: unexpected section {other:?}"),
             };
-            // svc #N (0xdfNN) puis bx lr (0x4770), en little-endian.
+            // svc #N (0xdfNN) then bx lr (0x4770), little-endian.
             assert_eq!(
                 elf.section_data(section),
                 [number, 0xdf, 0x70, 0x47],
@@ -321,7 +317,7 @@ mod tests {
         let elf = ElfObject::parse(&bytes, &Limits::default()).unwrap();
         let start = match find(&elf, "_start").section {
             SymbolSection::Section(s) => s,
-            _ => panic!("_start non défini"),
+            _ => panic!("_start not defined"),
         };
         let relocations = elf.relocations(start);
         let targets: Vec<(u32, u8, &str)> = relocations
@@ -338,7 +334,7 @@ mod tests {
         let pool: Vec<&str> = targets[1..].iter().map(|t| t.2).collect();
         assert_eq!(pool, START_POOL);
         assert!(targets[1..].iter().all(|t| t.1 == R_ARM_ABS32));
-        // Le code occupe 0x30 octets, suivis des cinq mots du pool.
+        // The code takes 0x30 bytes, followed by the five pool words.
         assert_eq!(elf.section_data(start).len(), 0x30 + 20);
     }
 

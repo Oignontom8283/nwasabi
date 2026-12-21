@@ -1,21 +1,21 @@
-//! Les applications externes flashées, relues en mémoire comme le fait Epsilon.
+//! The flashed external applications, read back from memory as Epsilon does.
 
 use crate::memory::Memory;
 use crate::profile::EXTERNAL_APP_SECTOR;
 use crate::structures::{APP_HEADER_SIZE, AppHeader};
 
-/// Une application trouvée en parcourant la zone des applications externes.
+/// An application found by walking the external applications area.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppEntry {
-    /// Adresse du début de l'application (son en-tête).
+    /// Address of the start of the application (its header).
     pub address: u32,
     pub header: AppHeader,
-    /// Nom, s'il est lisible et entièrement dans la zone des applications (sinon Epsilon
-    /// refuserait de l'afficher).
+    /// Name, if it is readable and entirely inside the applications area (otherwise Epsilon
+    /// would refuse to display it).
     pub name: Option<String>,
 }
 
-/// Plus petite adresse multiple d'un secteur qui soit supérieure ou égale à `address`.
+/// Smallest address that is a multiple of a sector and is greater than or equal to `address`.
 fn next_sector_aligned(address: u32) -> u32 {
     address
         .div_ceil(EXTERNAL_APP_SECTOR)
@@ -32,8 +32,8 @@ fn read_header(memory: &mut Memory, address: u32) -> Option<AppHeader> {
     header.is_valid().then_some(header)
 }
 
-/// Nom de l'application, sous les conditions qu'impose Epsilon : l'adresse et chaque caractère
-/// doivent se trouver dans `[start, end)`.
+/// Name of the application, under the conditions Epsilon imposes: the address and every character
+/// must lie in `[start, end)`.
 fn read_name(
     memory: &mut Memory,
     app: u32,
@@ -57,15 +57,15 @@ fn read_name(
     }
 }
 
-/// Parcourt la zone `[start, end)` comme le fait Epsilon : la première application est au début
-/// de la zone ; la suivante est à la fin de la précédente (taille écrite dans son en-tête)
-/// arrondie au secteur de 64 Kio ; on s'arrête au premier emplacement sans en-tête valide.
+/// Walks the area `[start, end)` as Epsilon does: the first application is at the start
+/// of the area; the next one is at the end of the previous one (size written in its header)
+/// rounded up to the 64 KiB sector; it stops at the first location without a valid header.
 ///
-/// En mode examen, Epsilon masque toutes les applications externes.
+/// In exam mode, Epsilon hides all external applications.
 ///
-/// Particularité reproduite : la taille de l'en-tête n'inclut pas la copie de `.data`. Une
-/// application dont cette copie franchit une limite de secteur fait donc « perdre » la
-/// suivante (voir `LinkWarning::AppSizeMismatch`).
+/// Quirk reproduced: the header size does not include the copy of `.data`. An
+/// application whose copy crosses a sector boundary therefore "loses" the
+/// next one (see `LinkWarning::AppSizeMismatch`).
 pub fn list_apps(memory: &mut Memory, start: u32, end: u32, exam_mode: bool) -> Vec<AppEntry> {
     let mut apps = Vec::new();
     if exam_mode {
@@ -80,7 +80,7 @@ pub fn list_apps(memory: &mut Memory, start: u32, end: u32, exam_mode: bool) -> 
             header,
             name,
         });
-        // Garde-fous : Epsilon boucle sans fin sur une taille nulle ; nous nous arrêtons.
+        // Safeguards: Epsilon loops forever on a zero size; we stop.
         let room = u64::from(next) + APP_HEADER_SIZE as u64 <= u64::from(end);
         if next <= address || next < start || !room {
             break;

@@ -1,8 +1,8 @@
-//! L'appareil émulé : sa mémoire, telle que l'OS la laisse, et les applications qu'on y installe.
+//! The emulated device: its memory, as the OS leaves it, and the applications installed on it.
 //!
-//! nwasabi n'exécute pas Epsilon ; il fabrique ce que celui-ci laisserait en mémoire une fois
-//! démarré (en-têtes, système de fichiers vide, tables du userland) pour que les applications
-//! qui regardent la mémoire y trouvent ce qu'elles attendent.
+//! nwasabi does not run Epsilon; it builds what Epsilon would leave in memory once
+//! booted (headers, empty file system, userland tables) so that applications
+//! that look at memory find what they expect.
 
 mod apps;
 mod fabric;
@@ -18,49 +18,47 @@ use crate::link::{LayoutParams, LinkedApp};
 use crate::memory::{Memory, MemoryError};
 use crate::profile::{EXTERNAL_APP_SECTOR, FirmwareProfile, ProfileError};
 
-/// Réglages de la fabrication d'un appareil.
+/// Settings for building a device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct DeviceOptions {
-    /// Valeur initiale de la RAM (0 par défaut). Sur un vrai appareil, la RAM contient ce qu'y
-    /// ont laissé les programmes précédents ; certaines variables ne sont jamais mises à zéro.
+    /// Initial value of the RAM (0 by default). On a real device, the RAM contains what
+    /// previous programs left in it; some variables are never zeroed.
     pub ram_fill: u8,
 }
 
-/// Ce qui peut échouer en construisant ou en modifiant l'appareil.
+/// What can fail when building or modifying the device.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum DeviceError {
-    /// Le profil du firmware est incohérent.
-    #[error("profil de firmware incohérent{}", joined(.0))]
+    /// The firmware profile is inconsistent.
+    #[error("inconsistent firmware profile{}", joined(.0))]
     Profile(Vec<ProfileError>),
     #[error(transparent)]
     Memory(#[from] MemoryError),
-    /// L'application n'a pas été liée pour l'emplacement où elle serait installée.
-    #[error(
-        "l'application est liée pour {found:#x} mais le prochain emplacement libre est {expected:#x}"
-    )]
+    /// The application was not linked for the location where it would be installed.
+    #[error("the application is linked for {found:#x} but the next free location is {expected:#x}")]
     WrongPlace { expected: u32, found: u32 },
-    /// Pas assez de place dans la zone des applications.
-    #[error("il faut {needed} octets et il n'en reste que {available} pour les applications")]
+    /// Not enough room in the applications area.
+    #[error("{needed} bytes are needed and only {available} are left for applications")]
     NoRoom { needed: u32, available: u32 },
 }
 
-/// Les erreurs d'un profil, chacune précédée de « ; » (pour les ajouter au message d'une [`DeviceError`]).
+/// The errors of a profile, each preceded by `; ` (to append them to the message of a [`DeviceError`]).
 fn joined(errors: &[ProfileError]) -> String {
-    errors.iter().map(|e| format!(" ; {e}")).collect()
+    errors.iter().map(|e| format!("; {e}")).collect()
 }
 
-/// Un appareil : mémoire, profil et prochain emplacement libre pour une application.
+/// A device: memory, profile and next free location for an application.
 pub struct DeviceImage {
     pub memory: Memory,
     pub profile: FirmwareProfile,
-    /// Mode examen : l'appareil cache les applications externes.
+    /// Exam mode: the device hides external applications.
     pub exam_mode: bool,
-    /// Prochain emplacement où l'outil de flashage écrirait une application.
+    /// Next location where the flashing tool would write an application.
     next_app: u32,
 }
 
 impl DeviceImage {
-    /// Construit l'appareil décrit par `profile` avec les réglages par défaut.
+    /// Builds the device described by `profile` with the default settings.
     pub fn new(profile: FirmwareProfile) -> Result<Self, DeviceError> {
         Self::with_options(profile, DeviceOptions::default())
     }
@@ -81,12 +79,12 @@ impl DeviceImage {
         })
     }
 
-    /// Adresse où sera écrite la prochaine application installée.
+    /// Address where the next installed application will be written.
     pub fn next_app_address(&self) -> u32 {
         self.next_app
     }
 
-    /// Zones à donner à l'éditeur de liens pour une application qui sera installée ensuite.
+    /// Areas to give the linker for an application that will be installed next.
     pub fn app_layout(&self) -> LayoutParams {
         let (_, end) = self.profile.active().apps_flash;
         LayoutParams {
@@ -98,10 +96,10 @@ impl DeviceImage {
         }
     }
 
-    /// Écrit une application en flash, comme le ferait l'outil de flashage : à la suite des
-    /// précédentes, complétée par des 0xFF jusqu'à la fin de son dernier secteur.
+    /// Writes an application to flash, as the flashing tool would: after the
+    /// previous ones, padded with 0xFF up to the end of its last sector.
     ///
-    /// L'application doit avoir été liée avec [`DeviceImage::app_layout`].
+    /// The application must have been linked with [`DeviceImage::app_layout`].
     pub fn install(&mut self, app: &LinkedApp) -> Result<u32, DeviceError> {
         if app.flash_start != self.next_app {
             return Err(DeviceError::WrongPlace {
@@ -119,7 +117,7 @@ impl DeviceImage {
         }
         let address = self.next_app;
         self.memory.write_bytes(address, &app.flash)?;
-        // Remplissage jusqu'au secteur suivant, sans sortir de la zone.
+        // Padding up to the next sector, without leaving the area.
         let padded = app.installed_size().min(end - address);
         self.memory.fill(
             address + app.flash.len() as u32,
@@ -131,10 +129,10 @@ impl DeviceImage {
         Ok(address)
     }
 
-    /// Modifie le profil et réécrit en mémoire les structures qui en dépendent (en-têtes, nom de
-    /// l'appareil, FCC…), comme le ferait une nouvelle version du firmware. Les applications et
-    /// les fichiers ne sont pas touchés (si la zone des applications change, la suivante s'installe
-    /// au début de la nouvelle). Si le nouveau profil est incohérent, rien n'est changé.
+    /// Modifies the profile and rewrites in memory the structures that depend on it (headers, device
+    /// name, FCC...), as a new firmware version would. Applications and
+    /// files are not touched (if the applications area changes, the next one is installed
+    /// at the start of the new one). If the new profile is inconsistent, nothing is changed.
     pub fn update_profile(
         &mut self,
         change: impl FnOnce(&mut FirmwareProfile),
@@ -143,7 +141,7 @@ impl DeviceImage {
         change(&mut profile);
         profile.validate().map_err(DeviceError::Profile)?;
         write_structures(&mut self.memory, &profile)?;
-        // Une autre zone pour les applications (autre slot actif) : la suivante s'installe à son début.
+        // Another area for applications (other active slot): the next one is installed at its start.
         let (old, new) = (
             self.profile.active().apps_flash,
             profile.active().apps_flash,
@@ -155,7 +153,7 @@ impl DeviceImage {
         Ok(())
     }
 
-    /// Efface la zone des applications externes (comme « supprimer toutes les applications »).
+    /// Erases the external applications area (like "delete all applications").
     pub fn erase_apps(&mut self) -> Result<(), DeviceError> {
         let (start, end) = self.profile.active().apps_flash;
         self.memory.fill(start, end - start, 0xff)?;
@@ -163,7 +161,7 @@ impl DeviceImage {
         Ok(())
     }
 
-    /// Les applications installées, relues en mémoire (hors mode examen).
+    /// The installed applications, read back from memory (outside exam mode).
     pub fn apps(&mut self) -> Vec<AppEntry> {
         let (start, end) = self.profile.active().apps_flash;
         list_apps(&mut self.memory, start, end, self.exam_mode)

@@ -1,51 +1,51 @@
-//! Erreurs de lecture d'un fichier ELF.
+//! Errors when reading an ELF file.
 
 use thiserror::Error;
 
-/// Ce qui peut empêcher de lire un fichier ELF relogeable (`.o`, donc un `.nwa`).
+/// What can prevent reading a relocatable ELF file (`.o`, so a `.nwa`).
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ElfError {
-    /// Le fichier s'arrête avant la fin d'une structure ; `0` dit laquelle.
-    #[error("fichier ELF tronqué : {0}")]
+    /// The file ends before the end of a structure; `0` says which one.
+    #[error("truncated ELF file: {0}")]
     Truncated(&'static str),
-    /// Les quatre premiers octets ne sont pas `\x7fELF`.
-    #[error("ce n'est pas un fichier ELF")]
+    /// The first four bytes are not `\x7fELF`.
+    #[error("not an ELF file")]
     NotElf,
-    /// Fichier ELF 64 bits (ou classe inconnue) : seul le 32 bits est géré.
-    #[error("classe ELF {0} non gérée (seul le 32 bits l'est)")]
+    /// 64-bit ELF file (or unknown class): only 32-bit is supported.
+    #[error("ELF class {0} not supported (only 32-bit is)")]
     UnsupportedClass(u8),
-    /// Fichier big-endian (ou ordre inconnu) : seul le little-endian est géré.
-    #[error("ordre des octets {0} non géré (seul le little-endian l'est)")]
+    /// Big-endian file (or unknown byte order): only little-endian is supported.
+    #[error("byte order {0} not supported (only little-endian is)")]
     UnsupportedEndianness(u8),
-    /// Fichier qui n'est pas un objet relogeable (`ET_REL`) : valeur de `e_type`.
-    #[error("type ELF {0} non géré (un .nwa est un objet relogeable, type 1)")]
+    /// File that is not a relocatable object (`ET_REL`): value of `e_type`.
+    #[error("ELF type {0} not supported (a .nwa is a relocatable object, type 1)")]
     UnsupportedType(u16),
-    /// Fichier qui ne vise pas ARM (`EM_ARM`) : valeur de `e_machine`.
-    #[error("machine ELF {0} non gérée (ARM attendu, valeur 40)")]
+    /// File that does not target ARM (`EM_ARM`): value of `e_machine`.
+    #[error("ELF machine {0} not supported (ARM expected, value 40)")]
     UnsupportedMachine(u16),
-    /// Le fichier n'a aucune section.
-    #[error("le fichier ELF ne contient aucune section")]
+    /// The file has no section.
+    #[error("the ELF file contains no section")]
     NoSections,
-    /// La table des sections ou l'une des sections sort du fichier.
-    #[error("la section {index} sort des limites du fichier")]
+    /// The section table or one of the sections goes beyond the file.
+    #[error("section {index} is out of the file's bounds")]
     SectionOutOfBounds { index: usize },
-    /// Un nom (de section ou de symbole) est mal formé ou hors de sa table de chaînes.
-    #[error("chaîne invalide : {0}")]
+    /// A name (of a section or a symbol) is malformed or outside its string table.
+    #[error("invalid string: {0}")]
     InvalidString(&'static str),
-    /// Un symbole désigne un indice de section réservé que l'on ne gère pas.
-    #[error("le symbole {symbol} utilise l'indice de section réservé {index:#x}")]
+    /// A symbol points to a reserved section index that is not supported.
+    #[error("symbol {symbol} uses the reserved section index {index:#x}")]
     UnsupportedSymbolSection { symbol: usize, index: u16 },
-    /// Une table (sections, symboles, relocations) dépasse la limite demandée.
-    #[error("trop de {what} : {count} (limite {limit})")]
+    /// A table (sections, symbols, relocations) exceeds the requested limit.
+    #[error("too many {what}: {count} (limit {limit})")]
     TooMany {
         what: &'static str,
         count: usize,
         limit: usize,
     },
-    /// Section de relocations avec addend explicite (`SHT_RELA`) : non géré (ARM utilise `SHT_REL`).
-    #[error("la section {section} utilise des relocations RELA, non gérées")]
+    /// Relocation section with explicit addend (`SHT_RELA`): not supported (ARM uses `SHT_REL`).
+    #[error("section {section} uses RELA relocations, which are not supported")]
     RelaNotSupported { section: usize },
-    /// Section de relocations, ou table de symboles, mal formée.
-    #[error("section {section} mal formée : {what}")]
+    /// Malformed relocation section or symbol table.
+    #[error("section {section} malformed: {what}")]
     Malformed { section: usize, what: &'static str },
 }

@@ -1,6 +1,6 @@
 use super::*;
 
-/// Un objet avec une fonction, des données, un `.bss`, des symboles de chaque sorte et deux relocations.
+/// An object with a function, data, a `.bss`, symbols of every kind and two relocations.
 fn sample_object() -> Vec<u8> {
     let mut w = ObjectWriter::new();
     let text = w.add_section(
@@ -75,7 +75,7 @@ fn parses_sections_with_their_names() {
     let bytes = sample_object();
     let elf = ElfObject::parse(&bytes, &Limits::default()).unwrap();
     assert_eq!(elf.header.abi_version(), 5);
-    let text = elf.section_by_name(".text.main").expect("section de code");
+    let text = elf.section_by_name(".text.main").expect("code section");
     assert!(elf.sections[text].is_executable() && elf.sections[text].is_alloc());
     assert_eq!(elf.section_data(text), &[0x70, 0x47, 0, 0]);
     let data = elf.section_by_name(".data.counter").unwrap();
@@ -111,7 +111,7 @@ fn parses_symbols_of_every_kind() {
         (shared.section, shared.value, shared.size),
         (SymbolSection::Common, 4, 16)
     );
-    // Le symbole d'indice 0 est toujours le symbole nul.
+    // The symbol at index 0 is always the null symbol.
     assert_eq!(elf.symbols[0].name, "");
 }
 
@@ -176,7 +176,7 @@ fn rejects_non_elf_and_unsupported_files() {
 fn truncated_files_never_panic() {
     let good = sample_object();
     for len in 0..good.len() {
-        // Chaque préfixe doit donner une erreur propre (ou, rarement, un objet valide), jamais un panic.
+        // Every prefix must give a clean error (or, rarely, a valid object), never a panic.
         let _ = ElfObject::parse(&good[..len], &Limits::default());
     }
 }
@@ -211,6 +211,6 @@ fn limits_are_enforced() {
     };
     assert!(matches!(
         ElfObject::parse(&bytes, &small_file),
-        Err(ElfError::TooMany { what: "octets", .. })
+        Err(ElfError::TooMany { what: "bytes", .. })
     ));
 }

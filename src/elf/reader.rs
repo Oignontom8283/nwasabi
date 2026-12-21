@@ -1,8 +1,8 @@
-//! Lecture bornée d'entiers little-endian dans un tampon d'octets.
+//! Bounds-checked reading of little-endian integers from a byte buffer.
 
 use super::error::ElfError;
 
-/// Vue en lecture seule sur les octets d'un fichier ; chaque accès est vérifié.
+/// Read-only view of a file's bytes; every access is checked.
 #[derive(Clone, Copy)]
 pub(crate) struct Reader<'a> {
     data: &'a [u8],
@@ -17,7 +17,7 @@ impl<'a> Reader<'a> {
         self.data.len()
     }
 
-    /// Sous-tranche `[offset, offset + len)`, ou `Truncated(what)` si elle sort du fichier.
+    /// Subslice `[offset, offset + len)`, or `Truncated(what)` if it goes beyond the file.
     pub(crate) fn slice(
         &self,
         offset: usize,
@@ -58,9 +58,9 @@ mod tests {
     #[test]
     fn refuses_out_of_bounds_reads() {
         let r = Reader::new(&[1, 2, 3]);
-        assert_eq!(r.u32_at(0, "en-tête"), Err(ElfError::Truncated("en-tête")));
-        assert_eq!(r.u8_at(3, "octet"), Err(ElfError::Truncated("octet")));
-        // Un déplacement énorme ne doit pas provoquer de dépassement d'entier.
+        assert_eq!(r.u32_at(0, "header"), Err(ElfError::Truncated("header")));
+        assert_eq!(r.u8_at(3, "byte"), Err(ElfError::Truncated("byte")));
+        // A huge offset must not cause an integer overflow.
         assert!(r.slice(usize::MAX, 2, "x").is_err());
     }
 }

@@ -521,7 +521,7 @@ async function dispatch(text: string, backend: Backend): Promise<string[]> {
       if (await sourceInfo(backend)) {
         const r = await backend.request({ cmd: "eval", expr: rest, frame: frameIndex(backend) });
         if (r.ok) return [`$${++printCount} = ${r.value}`];
-        if (!/inconnu|expression|texte inattendu|caractère/.test(String(r.error))) throw new Error(String(r.error));
+        if (!/unknown|expression|unexpected|character/.test(String(r.error))) throw new Error(String(r.error));
       }
       const value = await evaluate(rest, backend);
       return [`${value >>> 0} (${hex0x(value, 1)})${await whereIs(value, backend)}`];

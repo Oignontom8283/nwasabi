@@ -1,4 +1,4 @@
-//! Lecture des sections DWARF avec `gimli`, vers les structures simples de `DebugInfo`.
+//! Reading of the DWARF sections with `gimli`, into the simple structures of `DebugInfo`.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -16,7 +16,7 @@ type Unit = gimli::Unit<R>;
 type Entry = gimli::DebuggingInformationEntry<R>;
 
 fn err(e: gimli::Error) -> String {
-    format!("DWARF : {e}")
+    format!("DWARF: {e}")
 }
 
 pub(super) fn parse(sections: &[(&str, &[u8])]) -> Result<Option<DebugInfo>, String> {
@@ -79,21 +79,21 @@ struct Builder {
     globals: Vec<Variable>,
     types: Vec<Type>,
     type_ids: HashMap<(usize, usize), TypeId>,
-    /// Le préfixe (espaces de noms, classes englobantes) de chaque type : `shapes` pour `Rect` dans `shapes`.
+    /// The prefix (namespaces, enclosing classes) of each type: `shapes` for `Rect` in `shapes`.
     prefixes: HashMap<(usize, usize), String>,
-    /// Une unité écrite en C++ ou en Rust : les noms de types se lisent sans `struct`.
+    /// A unit written in C++ or Rust: type names are read without `struct`.
     qualified_names: bool,
 }
 
-/// Toutes les unités de compilation : une entrée peut en référencer une autre d'une unité différente (`DW_FORM_ref_addr`,
-/// fréquent avec l'optimisation à l'édition de liens).
+/// All the compilation units: an entry can reference another one from a different unit (`DW_FORM_ref_addr`,
+/// common with link-time optimization).
 struct Units<'a> {
     dwarf: &'a Dwarf,
     list: Vec<Unit>,
 }
 
 impl Units<'_> {
-    /// L'entrée visée par une référence : (indice de son unité, position dans l'unité).
+    /// The entry targeted by a reference: (index of its unit, position in the unit).
     fn resolve(&self, current: usize, value: &AttributeValue<R>) -> Option<(usize, UnitOffset)> {
         match value {
             AttributeValue::UnitRef(off) => Some((current, *off)),
@@ -154,10 +154,10 @@ impl Builder {
             .as_ref()
             .and_then(|d| d.to_string_lossy().ok().map(|c| c.into_owned()))
             .unwrap_or_default();
-        // Numéro de fichier de la table des lignes de l'unité -> numéro global.
+        // File number of the unit's line table -> global number.
         let mut file_map: HashMap<u64, u32> = HashMap::new();
         if let Some(program) = unit.line_program.clone() {
-            // Tous les fichiers de la table (les déclarations y renvoient par numéro, même sans ligne de code).
+            // All the files of the table (declarations refer to them by number, even without a line of code).
             let header = program.header().clone();
             for index in 0..=header.file_names().len() as u64 {
                 let Some(entry) = header.file(index) else {
@@ -193,7 +193,7 @@ impl Builder {
                         id
                     }
                 };
-                // Une séquence qui commence à 0 est du code supprimé à l'édition de liens.
+                // A sequence that starts at 0 is code removed at link time.
                 if row.address() == 0 && !sequence_open && !row.end_sequence() {
                     continue;
                 }
@@ -215,7 +215,7 @@ impl Builder {
             }
         }
 
-        // C++ et Rust écrivent les noms de types sans `struct`.
+        // C++ and Rust write type names without `struct`.
         let mut root = unit.entries();
         if let Ok(Some(entry)) = root.next_dfs()
             && let Some(AttributeValue::Language(language)) = entry.attr_value(dw::DW_AT_language)
@@ -229,18 +229,18 @@ impl Builder {
                     | dw::DW_LANG_Rust
             );
         }
-        // Parcours des entrées : fonctions et variables globales.
+        // Walk over the entries: functions and global variables.
         let mut cursor = unit.entries();
-        // Pile des conteneurs ouverts : (profondeur, fonction/bloc en cours).
+        // Stack of open containers: (depth, current function/block).
         let mut stack: Vec<Open> = Vec::new();
-        // Les noms des espaces de noms et des types englobants, par profondeur, et les types à lire à la fin.
+        // The names of the namespaces and enclosing types, by depth, and the types to read at the end.
         let mut scope: Vec<(isize, String)> = Vec::new();
-        // Les préfixes des types se calculent d'abord : un type peut être lu (par une fonction) avant que le parcours n'arrive à lui.
+        // Type prefixes are computed first: a type can be read (by a function) before the walk reaches it.
         let type_offsets = self.prefix_pass(u, index);
         while let Some(entry) = cursor.next_dfs().map_err(err)? {
             let depth = entry.depth();
             while stack.last().is_some_and(|o| o.depth >= depth) {
-                let done = stack.pop().expect("pile non vide");
+                let done = stack.pop().expect("stack not empty");
                 self.close(done, &mut stack);
             }
             while scope.last().is_some_and(|(d, _)| *d >= depth) {
@@ -345,7 +345,7 @@ impl Builder {
                         continue;
                     };
                     if inside_function {
-                        // Une variable `static` d'une fonction (adresse fixe) reste une variable de la fonction.
+                        // A `static` variable of a function (fixed address) stays a variable of the function.
                         match stack.last_mut() {
                             Some(Open {
                                 kind: OpenKind::Function(f),
@@ -369,7 +369,7 @@ impl Builder {
                         self.globals.push(var);
                     }
                 }
-                // Les types sont lus à la demande (voir `type_of`) ; on garde le niveau de profondeur des autres entrées.
+                // Types are read on demand (see `type_of`); the depth level of the other entries is kept.
                 _ => {
                     if depth > 0 && stack.last().is_none_or(|o| o.depth < depth) {
                         stack.push(Open {
@@ -392,7 +392,7 @@ impl Builder {
     fn close(&mut self, done: Open, stack: &mut [Open]) {
         match done.kind {
             OpenKind::Function(f) => {
-                // Une fonction supprimée à l'édition de liens a une adresse nulle : elle n'existe pas.
+                // A function removed at link time has a null address: it does not exist.
                 if f.low != 0 {
                     self.functions.push(*f);
                 }
@@ -426,8 +426,8 @@ impl Builder {
         out
     }
 
-    /// Le nom d'une entrée, en suivant `DW_AT_abstract_origin` et `DW_AT_specification` (instances d'une fonction en ligne, souvent
-    /// dans une autre unité).
+    /// The name of an entry, following `DW_AT_abstract_origin` and `DW_AT_specification` (instances of an inlined function, often
+    /// in another unit).
     fn name_of(&self, u: &Units<'_>, index: usize, entry: &Entry, depth: u32) -> Option<String> {
         let (dwarf, unit) = (u.dwarf, &u.list[index]);
         if let Some(v) = entry.attr_value(dw::DW_AT_name) {
@@ -444,7 +444,7 @@ impl Builder {
                 return Some(n);
             }
         }
-        // Dernier recours : le nom du symbole, tel que l'éditeur de liens le connaît.
+        // Last resort: the symbol name, as the linker knows it.
         for at in [dw::DW_AT_linkage_name, dw::DW_AT_MIPS_linkage_name] {
             if let Some(v) = entry.attr_value(at) {
                 return text(dwarf, unit, v);
@@ -496,7 +496,7 @@ impl Builder {
         is_param: bool,
     ) -> Result<Option<Variable>, String> {
         let (dwarf, unit) = (u.dwarf, &u.list[index]);
-        // Une déclaration sans emplacement ni valeur (`extern int x;`) n'est pas une variable de l'application.
+        // A declaration without location or value (`extern int x;`) is not a variable of the application.
         let Some(name) = self.name_of(u, index, entry, 0) else {
             return Ok(None);
         };
@@ -525,7 +525,7 @@ impl Builder {
             .attr_value(dw::DW_AT_const_value)
             .and_then(|v| signed(&v));
         if matches!(location, Location::None) && const_value.is_none() && !is_param {
-            // `static` supprimée, déclaration `extern` : rien à montrer.
+            // Removed `static`, `extern` declaration: nothing to show.
             return Ok(None);
         }
         Ok(Some(Variable {
@@ -542,8 +542,8 @@ impl Builder {
 
     // ---- types ---------------------------------------------------------------------------------------------------
 
-    /// Parcourt l'unité une première fois pour donner à chaque type son préfixe (espaces de noms et types englobants) ; rend les
-    /// positions des types à lire.
+    /// Walks the unit a first time to give each type its prefix (namespaces and enclosing types); returns the
+    /// positions of the types to read.
     fn prefix_pass(&mut self, u: &Units<'_>, index: usize) -> Vec<UnitOffset> {
         let (dwarf, unit) = (u.dwarf, &u.list[index]);
         let mut scope: Vec<(isize, String)> = Vec::new();
@@ -575,7 +575,7 @@ impl Builder {
                     self.prefixes
                         .insert((index, entry.offset().0), prefix.join("::"));
                 }
-                // Une déclaration seule (`struct X;`) ne décrit rien : on ne la lit pas d'office.
+                // A lone declaration (`struct X;`) describes nothing: it is not read by default.
                 if !matches!(
                     entry.attr_value(dw::DW_AT_declaration),
                     Some(AttributeValue::Flag(true))
@@ -594,7 +594,7 @@ impl Builder {
         offsets
     }
 
-    /// Les champs, les classes de base, les fonctions membres et les variantes d'une structure, d'une classe ou d'une union.
+    /// The fields, base classes, member functions and variants of a struct, a class or a union.
     fn struct_members(
         &mut self,
         u: &Units<'_>,
@@ -616,7 +616,7 @@ impl Builder {
         let member_offset = |e: &Entry| -> u32 {
             match e.attr_value(dw::DW_AT_data_member_location) {
                 Some(AttributeValue::Exprloc(x)) => {
-                    // `DW_OP_plus_uconst N` : le seul cas qu'émettent les compilateurs actuels.
+                    // `DW_OP_plus_uconst N`: the only case current compilers emit.
                     let bytes = x.0.to_slice().map(|c| c.into_owned()).unwrap_or_default();
                     match bytes.split_first() {
                         Some((0x23, rest)) => read_uleb(rest).unwrap_or(0) as u32,
@@ -638,7 +638,7 @@ impl Builder {
             match child.tag() {
                 dw::DW_TAG_member | dw::DW_TAG_inheritance => {
                     let is_base = child.tag() == dw::DW_TAG_inheritance;
-                    // Un membre statique (DWARF 4) n'a pas de place dans l'objet.
+                    // A static member (DWARF 4) has no place in the object.
                     if matches!(
                         child.attr_value(dw::DW_AT_declaration),
                         Some(AttributeValue::Flag(true))
@@ -662,7 +662,7 @@ impl Builder {
                             }
                         });
                     let name = if is_base {
-                        // Une base se nomme comme son type (`Shape`), sans son espace de noms.
+                        // A base is named like its type (`Shape`), without its namespace.
                         let full = self.types.get(fty).and_then(|t| t.name.clone());
                         full.map_or_else(String::new, |n| {
                             n.rsplit("::").next().unwrap_or(&n).to_owned()
@@ -696,12 +696,12 @@ impl Builder {
                         }
                         _ => None,
                     };
-                    // Les paramètres : `this` est artificiel.
+                    // The parameters: `this` is artificial.
                     let (mut params, mut has_this) = (0usize, false);
                     if let Ok(mut inner) = unit.entries_at_offset(child.offset()) {
                         let _ = inner.next_dfs();
                         while let Ok(Some(p)) = inner.next_dfs() {
-                            // La profondeur est relative au départ du curseur : 0 pour la fonction, 1 pour ses paramètres.
+                            // The depth is relative to the cursor start: 0 for the function, 1 for its parameters.
                             if p.depth() <= 0 {
                                 break;
                             }
@@ -736,7 +736,7 @@ impl Builder {
         (fields, methods, variants)
     }
 
-    /// Les variantes d'une énumération Rust : l'étiquette (`DW_AT_discr`) et, pour chaque valeur, le type des champs qu'elle porte.
+    /// The variants of a Rust enum: the tag (`DW_AT_discr`) and, for each value, the type of the fields it carries.
     fn variant_part(&mut self, u: &Units<'_>, index: usize, part: &Entry) -> Option<VariantPart> {
         let (dwarf, unit) = (u.dwarf, &u.list[index]);
         let discr_member = match part.attr_value(dw::DW_AT_discr) {
@@ -778,7 +778,7 @@ impl Builder {
                 let value = child
                     .attr_value(dw::DW_AT_discr_value)
                     .and_then(|v| signed(&v));
-                // Le membre de la variante porte son nom et le type de ses champs.
+                // The variant's member carries its name and the type of its fields.
                 if let Ok(mut inner) = unit.entries_at_offset(child.offset()) {
                     let _ = inner.next_dfs();
                     while let Ok(Some(member)) = inner.next_dfs() {
@@ -968,7 +968,7 @@ impl Builder {
 enum OpenKind {
     Function(Box<Function>),
     Block(Scope),
-    /// Un espace de noms : transparent, ses variables et fonctions sont des variables et fonctions globales.
+    /// A namespace: transparent, its variables and functions are global variables and functions.
     Namespace,
     Skip,
 }
@@ -1000,7 +1000,7 @@ fn join_path(comp_dir: &str, dir: &str, name: &str) -> String {
     normalize(&joined)
 }
 
-/// Le chemin sans `.` ni `..` ni séparateurs en double (`./src/../src/a.c` devient `src/a.c`).
+/// The path without `.` or `..` or duplicate separators (`./src/../src/a.c` becomes `src/a.c`).
 fn normalize(path: &str) -> String {
     let path = path.replace('\\', "/");
     let mut parts: Vec<&str> = Vec::new();
@@ -1021,7 +1021,7 @@ fn normalize(path: &str) -> String {
     }
 }
 
-/// Un entier LEB128 non signé en tête de `bytes`.
+/// An unsigned LEB128 integer at the start of `bytes`.
 pub(super) fn read_uleb(bytes: &[u8]) -> Option<u64> {
     let mut result = 0u64;
     let mut shift = 0;
@@ -1038,7 +1038,7 @@ pub(super) fn read_uleb(bytes: &[u8]) -> Option<u64> {
     None
 }
 
-/// `espace::nom` quand on est dans des espaces de noms ou des types ; `None` au niveau global.
+/// `space::name` when inside namespaces or types; `None` at global level.
 fn prefixed(scope: &[(isize, String)], name: &str) -> Option<String> {
     let prefix: Vec<&str> = scope
         .iter()

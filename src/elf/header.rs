@@ -1,4 +1,4 @@
-//! En-tête d'un fichier ELF 32 bits little-endian.
+//! Header of a 32-bit little-endian ELF file.
 
 use super::error::ElfError;
 use super::reader::Reader;
@@ -8,10 +8,10 @@ const EI_DATA_LE: u8 = 1;
 const ET_REL: u16 = 1;
 const EM_ARM: u16 = 40;
 
-/// Les champs de l'en-tête dont l'éditeur de liens a besoin.
+/// The header fields the linker needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Header {
-    /// `e_flags` : pour ARM, l'octet de poids fort donne la version d'ABI (5 = EABI v5).
+    /// `e_flags`: for ARM, the top byte gives the ABI version (5 = EABI v5).
     pub flags: u32,
     pub(crate) section_table_offset: usize,
     pub(crate) section_entry_size: usize,
@@ -20,9 +20,9 @@ pub struct Header {
 }
 
 impl Header {
-    /// Lit et valide l'en-tête : objet relogeable ARM, 32 bits, little-endian.
+    /// Reads and validates the header: ARM relocatable object, 32-bit, little-endian.
     pub(crate) fn parse(reader: &Reader<'_>) -> Result<Self, ElfError> {
-        let ident = reader.slice(0, 16, "identification ELF")?;
+        let ident = reader.slice(0, 16, "ELF identification")?;
         if &ident[..4] != b"\x7fELF" {
             return Err(ElfError::NotElf);
         }
@@ -53,7 +53,7 @@ impl Header {
         })
     }
 
-    /// Version d'ABI ARM annoncée par `e_flags` (5 pour EABI v5).
+    /// ARM ABI version announced by `e_flags` (5 for EABI v5).
     pub fn abi_version(&self) -> u8 {
         (self.flags >> 24) as u8
     }

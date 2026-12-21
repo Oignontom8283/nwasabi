@@ -1,8 +1,8 @@
-//! Informations de débogage du code source (DWARF) : lignes, fonctions, variables, types, pile.
+//! Source-level debug information (DWARF): lines, functions, variables, types, stack.
 //!
-//! Elles viennent des sections `.debug_*` du `.nwa`, que l'édition de liens rend avec les adresses définitives
-//! (voir `LinkedApp::debug`). Ce module les lit une fois, dans des structures simples ; les requêtes
-//! (adresse → ligne, ligne → adresses, variables visibles à une adresse, pile d'appels) n'ont plus besoin de `gimli`.
+//! It comes from the `.debug_*` sections of the `.nwa`, which linking returns with the final addresses
+//! (see `LinkedApp::debug`). This module reads them once, into simple structures; queries
+//! (address -> line, line -> addresses, variables visible at an address, call stack) no longer need `gimli`.
 
 mod eval;
 mod expr;
@@ -18,30 +18,30 @@ use std::sync::Arc;
 
 pub type TypeId = usize;
 
-/// Une ligne de la table des lignes : à partir de `address`, le code vient de `file`:`line`.
+/// A row of the line table: from `address`, the code comes from `file`:`line`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LineRow {
     pub address: u32,
     pub file: u32,
     pub line: u32,
     pub column: u32,
-    /// Début d'une instruction de source : c'est là qu'un point d'arrêt de ligne se pose.
+    /// Start of a source statement: this is where a line breakpoint is set.
     pub is_stmt: bool,
-    /// Fin d'une séquence : `address` est la première adresse après le code.
+    /// End of a sequence: `address` is the first address after the code.
     pub end_sequence: bool,
 }
 
-/// Où se trouve une variable : une expression DWARF, ou plusieurs selon l'adresse (variable optimisée).
+/// Where a variable is: one DWARF expression, or several depending on the address (optimized variable).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Location {
     None,
     Expr(Vec<u8>),
-    /// `(début, fin, expression)` : valable pour `début <= pc < fin`.
+    /// `(start, end, expression)`: valid for `start <= pc < end`.
     List(Vec<(u32, u32, Vec<u8>)>),
 }
 
 impl Location {
-    /// L'expression valable à `pc`.
+    /// The expression valid at `pc`.
     pub fn at(&self, pc: u32) -> Option<&[u8]> {
         match self {
             Self::None => None,
@@ -62,13 +62,13 @@ pub struct Variable {
     pub file: u32,
     pub line: u32,
     pub is_param: bool,
-    /// Le nom complet d'une variable globale C++ ou Rust (`shapes::Shape::counter`, `main::GLOBAL_TOTAL`), tiré de son symbole.
+    /// The full name of a C++ or Rust global variable (`shapes::Shape::counter`, `main::GLOBAL_TOTAL`), taken from its symbol.
     pub qualified: Option<String>,
-    /// Valeur connue à la compilation (`DW_AT_const_value`), si la variable n'a pas d'emplacement.
+    /// Value known at compile time (`DW_AT_const_value`), if the variable has no location.
     pub const_value: Option<i64>,
 }
 
-/// Un bloc de code `{ … }` : ses variables ne sont visibles que dans ses adresses.
+/// A code block `{ … }`: its variables are only visible within its addresses.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Scope {
     pub ranges: Vec<(u32, u32)>,
@@ -90,23 +90,23 @@ pub struct Function {
     pub file: u32,
     pub line: u32,
     pub params: Vec<Variable>,
-    /// Les variables locales (et les blocs imbriqués).
+    /// The local variables (and the nested blocks).
     pub body: Scope,
-    /// Expression qui donne l'adresse de base des variables (`DW_AT_frame_base`).
+    /// Expression that gives the base address of the variables (`DW_AT_frame_base`).
     pub frame_base: Option<Vec<u8>>,
     pub ret: Option<TypeId>,
     pub external: bool,
-    /// Le nom complet d'une fonction C++ ou Rust (`Chunk::generate`, `numcraft::world::Chunk::generate`), tiré de son symbole.
+    /// The full name of a C++ or Rust function (`Chunk::generate`, `numcraft::world::Chunk::generate`), taken from its symbol.
     pub qualified: Option<String>,
 }
 
 impl Function {
-    /// Le nom à afficher : complet s'il est connu.
+    /// The name to display: the full one if known.
     pub fn display_name(&self) -> &str {
         self.qualified.as_deref().unwrap_or(&self.name)
     }
 
-    /// Cette fonction porte-t-elle ce nom ? (le nom complet, ou sa fin : `generate` ou `Chunk::generate`)
+    /// Does this function have this name? (the full name, or its end: `generate` or `Chunk::generate`)
     pub fn is_named(&self, wanted: &str) -> bool {
         self.name == wanted
             || self
@@ -131,27 +131,27 @@ pub struct Field {
     pub name: String,
     pub ty: TypeId,
     pub offset: u32,
-    /// Champ de bits : taille et position (depuis le bit de poids faible du mot qui commence à `offset`).
+    /// Bit field: size and position (from the least significant bit of the word starting at `offset`).
     pub bits: Option<(u8, u8)>,
-    /// Une classe de base (héritage C++) : le champ porte le nom de la base et contient ses propres champs.
+    /// A base class (C++ inheritance): the field has the name of the base and contains its own fields.
     pub base: bool,
 }
 
-/// Une fonction membre d'une classe ou d'une structure (C++ et Rust).
+/// A member function of a class or a struct (C++ and Rust).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Method {
     pub name: String,
-    /// Le nom du symbole (manglé) : l'adresse de la fonction s'en déduit.
+    /// The symbol name (mangled): the function's address is derived from it.
     pub linkage: Option<String>,
-    /// Place dans la table des fonctions virtuelles, pour un appel dynamique.
+    /// Slot in the virtual function table, for a dynamic call.
     pub virtual_slot: Option<u32>,
-    /// Nombre de paramètres sans `this`.
+    /// Number of parameters without `this`.
     pub params: usize,
     pub is_static: bool,
     pub ret: Option<TypeId>,
 }
 
-/// Les variantes d'une énumération Rust (ou d'une union étiquetée) : l'étiquette dit laquelle est active.
+/// The variants of a Rust enum (or a tagged union): the tag says which one is active.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VariantPart {
     pub discr_offset: u32,
@@ -161,10 +161,10 @@ pub struct VariantPart {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Variant {
-    /// La valeur de l'étiquette ; `None` : la variante par défaut (les autres valeurs).
+    /// The tag value; `None`: the default variant (the other values).
     pub discr: Option<i64>,
     pub name: String,
-    /// Le type qui décrit les champs de la variante, et sa position dans l'énumération.
+    /// The type that describes the variant's fields, and its position in the enum.
     pub ty: TypeId,
     pub offset: u32,
 }
@@ -181,7 +181,7 @@ pub enum TypeKind {
         methods: Vec<Method>,
         variants: Option<VariantPart>,
     },
-    /// Une référence C++ ou Rust (`int &`, `&T`) : un pointeur que l'on traverse toujours.
+    /// A C++ or Rust reference (`int &`, `&T`): a pointer that is always followed.
     Reference(Option<TypeId>),
     Array {
         elem: TypeId,
@@ -207,27 +207,27 @@ pub struct Type {
     pub kind: TypeKind,
 }
 
-/// Les informations de débogage d'une application.
+/// The debug information of an application.
 #[derive(Debug, Clone)]
 pub struct DebugInfo {
-    /// Chemins des fichiers de code source (indice = numéro de fichier des lignes).
+    /// Paths of the source files (index = file number in the lines).
     pub files: Vec<String>,
     rows: Vec<LineRow>,
     pub functions: Vec<Function>,
     pub globals: Vec<Variable>,
     types: Vec<Type>,
-    /// Le type « pointeur sur T » pour chaque type connu (`None` : `void *`).
+    /// The "pointer to T" type for each known type (`None`: `void *`).
     pointers: std::collections::HashMap<Option<TypeId>, TypeId>,
-    /// Les adresses des fonctions et variables par nom de symbole (manglé) : pour appeler une fonction membre.
+    /// The addresses of functions and variables by (mangled) symbol name: to call a member function.
     pub(crate) symbol_addresses: std::collections::HashMap<String, u32>,
-    /// Le programme est en C++ ou en Rust : les noms de types s'écrivent sans `struct`.
+    /// The program is in C++ or Rust: type names are written without `struct`.
     pub(crate) qualified_names: bool,
-    /// La section `.debug_frame`, pour dérouler la pile.
+    /// The `.debug_frame` section, to unwind the stack.
     frame: Option<Arc<[u8]>>,
 }
 
 impl DebugInfo {
-    /// Lit les sections `.debug_*` (nom, contenu). Rend `None` quand elles ne contiennent aucune fonction.
+    /// Reads the `.debug_*` sections (name, content). Returns `None` when they contain no function.
     pub fn from_sections(sections: &[(&str, &[u8])]) -> Result<Option<Self>, String> {
         parse::parse(sections)
     }
@@ -240,7 +240,7 @@ impl DebugInfo {
         self.types.len()
     }
 
-    /// Le nom d'un type, comme en C (`int`, `Point`, `char *`, `uint8_t [3]`).
+    /// The name of a type, as in C (`int`, `Point`, `char *`, `uint8_t [3]`).
     pub fn type_name(&self, id: Option<TypeId>) -> String {
         let Some(id) = id else {
             return "void".to_owned();
@@ -275,7 +275,7 @@ impl DebugInfo {
             TypeKind::Const(target) => format!("const {}", inner(self, *target)),
             TypeKind::Volatile(target) => format!("volatile {}", inner(self, *target)),
             TypeKind::Array { elem, counts } => {
-                // Les dimensions d'un tableau de tableaux s'écrivent à la suite : `int [3][4]`.
+                // The dimensions of an array of arrays are written one after the other: `int [3][4]`.
                 let mut dims: String = counts
                     .iter()
                     .map(|c| c.map_or("[]".to_owned(), |n| format!("[{n}]")))
@@ -297,7 +297,7 @@ impl DebugInfo {
                     .collect();
                 format!("{} ({})", inner(self, *ret), list.join(", "))
             }
-            // C++ et Rust écrivent le nom seul (`shapes::Rect`) ; C écrit `struct Item`.
+            // C++ and Rust write the name alone (`shapes::Rect`); C writes `struct Item`.
             TypeKind::Struct { union, .. } => match (&t.name, self.qualified_names) {
                 (Some(name), true) => name.clone(),
                 (name, _) => format!(
@@ -314,7 +314,7 @@ impl DebugInfo {
         }
     }
 
-    /// Enlève les `typedef`, `const` et `volatile` pour atteindre le type qui décrit la représentation.
+    /// Removes `typedef`, `const` and `volatile` to reach the type that describes the representation.
     pub fn strip(&self, mut id: TypeId) -> TypeId {
         for _ in 0..32 {
             match &self.types[id].kind {
@@ -327,7 +327,7 @@ impl DebugInfo {
         id
     }
 
-    /// La taille d'un type, en octets (les tableaux et les `typedef` sont résolus).
+    /// The size of a type, in bytes (arrays and `typedef`s are resolved).
     pub fn size_of(&self, id: TypeId) -> u32 {
         let s = self.strip(id);
         let t = &self.types[s];
@@ -341,22 +341,22 @@ impl DebugInfo {
         }
     }
 
-    // ---- lignes --------------------------------------------------------------------------------------------------
+    // ---- lines --------------------------------------------------------------------------------------------------
 
     pub fn rows(&self) -> &[LineRow] {
         &self.rows
     }
 
-    /// La ligne de source qui contient `address`.
+    /// The source line that contains `address`.
     pub fn line_at(&self, address: u32) -> Option<&LineRow> {
         let index = self.rows.partition_point(|r| r.address <= address);
         let row = self.rows.get(index.checked_sub(1)?)?;
-        // La dernière ligne d'une séquence n'a pas de suite : `end_sequence` ferme la plage.
+        // The last row of a sequence has no successor: `end_sequence` closes the range.
         (!row.end_sequence).then_some(row)
     }
 
-    /// Les adresses où poser un point d'arrêt pour `file:line` : celles de la première ligne qui a du code à partir de `line`
-    /// (comme GDB), une adresse par bloc de code contigu (une ligne de boucle `for` en a souvent deux).
+    /// The addresses where to set a breakpoint for `file:line`: those of the first line that has code from `line` on
+    /// (like GDB), one address per contiguous block of code (a `for` loop line often has two).
     pub fn addresses_for_line(&self, file: u32, line: u32) -> (u32, Vec<u32>) {
         let mut best: Option<u32> = None;
         for r in self
@@ -383,7 +383,7 @@ impl DebugInfo {
         (found, out)
     }
 
-    /// L'adresse où poser un point d'arrêt « au début de la fonction » : après le prologue (la deuxième ligne de la fonction).
+    /// The address where to set a breakpoint "at the start of the function": after the prologue (the second line of the function).
     pub fn after_prologue(&self, f: &Function) -> u32 {
         let mut seen_first = false;
         for r in self
@@ -400,7 +400,7 @@ impl DebugInfo {
         f.low
     }
 
-    /// Le numéro de fichier d'un chemin donné en entier ou par son nom (`main.c`, `src/main.c`).
+    /// The file number of a path given in full or by its name (`main.c`, `src/main.c`).
     pub fn find_file(&self, name: &str) -> Option<u32> {
         let wanted = name.replace('\\', "/");
         let mut best: Option<(usize, u32)> = None;
@@ -423,23 +423,23 @@ impl DebugInfo {
         best.map(|(_, i)| i)
     }
 
-    // ---- fonctions et variables ----------------------------------------------------------------------------------
+    // ---- functions and variables ----------------------------------------------------------------------------------
 
-    /// La fonction dont le code contient `pc`.
+    /// The function whose code contains `pc`.
     pub fn function_at(&self, pc: u32) -> Option<&Function> {
         self.functions.iter().find(|f| f.low <= pc && pc < f.high)
     }
 
     pub fn function_named(&self, name: &str) -> Option<&Function> {
-        // Le nom exact d'abord (`main`), puis le nom complet ou sa fin (`Chunk::generate`).
+        // The exact name first (`main`), then the full name or its end (`Chunk::generate`).
         self.functions
             .iter()
             .find(|f| f.name == name || f.qualified.as_deref() == Some(name))
             .or_else(|| self.functions.iter().find(|f| f.is_named(name)))
     }
 
-    /// Parmi des fonctions de même nom (surcharges), celle qui convient le mieux à ces arguments : même nombre de paramètres, puis
-    /// mêmes genres (flottant ou entier).
+    /// Among functions with the same name (overloads), the one that best fits these arguments: same number of parameters, then
+    /// same kinds (float or integer).
     pub fn best_overload<'a>(
         &'a self,
         candidates: &[&'a Function],
@@ -451,7 +451,7 @@ impl DebugInfo {
             })
         };
         candidates.iter().copied().max_by_key(|f| {
-            // `this` (artificiel) n'est pas dans `args` quand on appelle une fonction libre ; on compare les derniers paramètres.
+            // `this` (artificial) is not in `args` when calling a free function; the last parameters are compared.
             let params: Vec<bool> = f.params.iter().map(|p| is_float(p.ty)).collect();
             let offset = params.len().saturating_sub(args.len());
             let same_count = params.len() == args.len() || params.len() == args.len() + 1;
@@ -464,12 +464,12 @@ impl DebugInfo {
         })
     }
 
-    /// La fonction dont le code commence à `address`.
+    /// The function whose code starts at `address`.
     pub fn function_at_start(&self, address: u32) -> Option<&Function> {
         self.functions.iter().find(|f| f.low == address & !1)
     }
 
-    /// Toutes les fonctions de ce nom (les surcharges du C++) : de préférence celles dont le nom est exactement celui demandé.
+    /// All the functions with this name (C++ overloads): preferably those whose name is exactly the requested one.
     pub fn functions_named(&self, name: &str) -> Vec<&Function> {
         let exact: Vec<&Function> = self
             .functions
@@ -482,7 +482,7 @@ impl DebugInfo {
         self.functions.iter().filter(|f| f.is_named(name)).collect()
     }
 
-    /// La fonction membre `name` de la classe `ty` (ou d'une de ses bases), avec le décalage de la base où elle se trouve.
+    /// The member function `name` of class `ty` (or of one of its bases), with the offset of the base where it is found.
     pub fn find_method(&self, ty: TypeId, name: &str, args: usize) -> Option<(&Method, u32)> {
         let TypeKind::Struct {
             fields, methods, ..
@@ -503,8 +503,8 @@ impl DebugInfo {
         })
     }
 
-    /// La fonction qui implémente la méthode `name` du type nommé `type_name`, quand le type n'en liste pas (les méthodes d'un
-    /// `impl` Rust, d'une classe hors de sa déclaration) : d'après le nom complet de la fonction.
+    /// The function that implements the method `name` of the type named `type_name`, when the type does not list it (the methods of a
+    /// Rust `impl`, of a class outside its declaration): from the full name of the function.
     pub fn method_function(&self, type_name: &str, name: &str, args: usize) -> Option<&Function> {
         let plain = format!("{type_name}::{name}");
         let nested = format!("::{plain}");
@@ -528,7 +528,7 @@ impl DebugInfo {
             .or_else(|| candidates.first().copied())
     }
 
-    /// L'adresse de la fonction membre `method` (par sa table virtuelle si elle est virtuelle) de l'objet à `object`.
+    /// The address of the member function `method` (through its virtual table if it is virtual) of the object at `object`.
     pub fn method_address(&self, method: &Method) -> Option<u32> {
         method
             .linkage
@@ -537,13 +537,13 @@ impl DebugInfo {
             .map(|a| a & !1)
     }
 
-    /// Donne leur nom complet aux fonctions C++ et Rust, d'après les symboles de l'application (adresse, nom manglé).
+    /// Gives their full name to C++ and Rust functions, from the application's symbols (address, mangled name).
     pub fn attach_symbols<'a>(&mut self, symbols: impl IntoIterator<Item = (u32, &'a str)>) {
         let symbols: Vec<(u32, &'a str)> = symbols.into_iter().collect();
         self.symbol_addresses = symbols.iter().map(|(a, n)| ((*n).to_owned(), *a)).collect();
         let by_address: std::collections::HashMap<u32, &str> =
             symbols.iter().map(|(a, n)| (a & !1, *n)).collect();
-        // Une variable globale : son nom complet vient du symbole qui est à son adresse (`DW_OP_addr`).
+        // A global variable: its full name comes from the symbol at its address (`DW_OP_addr`).
         for v in &mut self.globals {
             if let Location::Expr(e) = &v.location
                 && e.len() == 5
@@ -568,8 +568,8 @@ impl DebugInfo {
         }
     }
 
-    /// Les variables locales visibles à `pc`, des plus proches (bloc le plus imbriqué) aux plus éloignées ; les
-    /// paramètres viennent à la fin.
+    /// The local variables visible at `pc`, from the closest (most nested block) to the farthest; the
+    /// parameters come last.
     pub fn visible_locals(&self, pc: u32) -> Vec<&Variable> {
         let Some(f) = self.function_at(pc) else {
             return Vec::new();
@@ -588,14 +588,14 @@ impl DebugInfo {
         out
     }
 
-    /// Une variable par son nom, à `pc` : locale, paramètre, puis globale.
+    /// A variable by its name, at `pc`: local, parameter, then global.
     pub fn find_variable(&self, pc: u32, name: &str) -> Option<&Variable> {
         let named = |v: &&Variable| v.name == name || v.qualified.as_deref() == Some(name);
         self.visible_locals(pc)
             .into_iter()
             .find(|v| v.name == name)
             .or_else(|| self.globals.iter().find(named))
-            // La fin d'un nom complet (`counter`, `Shape::counter`).
+            // The end of a full name (`counter`, `Shape::counter`).
             .or_else(|| {
                 self.globals.iter().find(|v| {
                     v.qualified
@@ -605,9 +605,9 @@ impl DebugInfo {
             })
     }
 
-    // ---- la pile ------------------------------------------------------------------------------------------------
+    // ---- the stack ------------------------------------------------------------------------------------------------
 
-    /// La section `.debug_frame` (vide si l'application n'en a pas).
+    /// The `.debug_frame` section (empty if the application has none).
     pub(crate) fn frame_section(&self) -> Option<&Arc<[u8]>> {
         self.frame.as_ref()
     }

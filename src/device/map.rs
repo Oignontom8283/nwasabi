@@ -1,11 +1,11 @@
-//! La carte mémoire d'un appareil : quelles zones existent, où, et avec quels droits.
+//! The memory map of a device: which areas exist, where, and with what permissions.
 
 use crate::memory::{Memory, MemoryError, Perms, RegionKind, RegionSpec};
 use crate::profile::{EXTERNAL_FLASH_BASE, EXTERNAL_FLASH_SIZE, FirmwareProfile, Model};
 
-/// Début de la flash interne vue par le bus AXI (le bootloader y vit).
+/// Start of the internal flash as seen by the AXI bus (the bootloader lives there).
 const INTERNAL_FLASH_BASE: u32 = 0x0800_0000;
-/// Début de la même flash vue par le bus ITCM (N0110 et N0115).
+/// Start of the same flash as seen by the ITCM bus (N0110 and N0115).
 const ITCM_BASE: u32 = 0x0020_0000;
 
 fn region(
@@ -26,15 +26,15 @@ fn region(
     }
 }
 
-/// Crée les zones de l'appareil décrit par `profile`.
+/// Creates the areas of the device described by `profile`.
 ///
-/// - la flash externe de 8 Mio (lecture et exécution seulement : l'application ne peut pas
-///   l'écrire) ;
-/// - la SRAM accessible à l'application ;
-/// - la SRAM du noyau, qui existe mais où l'application n'a aucun droit ;
-/// - la flash interne (bootloader), vide : nwasabi n'embarque aucun code d'Epsilon.
+/// - the 8 MiB external flash (read and execute only: the application cannot
+///   write it);
+/// - the SRAM accessible to the application;
+/// - the kernel SRAM, which exists but where the application has no permission;
+/// - the internal flash (bootloader), empty: nwasabi ships no Epsilon code.
 ///
-/// `ram_fill` est la valeur initiale des octets de RAM jamais écrits.
+/// `ram_fill` is the initial value of RAM bytes never written.
 pub fn build_memory(profile: &FirmwareProfile, ram_fill: u8) -> Result<Memory, MemoryError> {
     let mut memory = Memory::new();
     memory.add_region(region(
@@ -62,7 +62,7 @@ pub fn build_memory(profile: &FirmwareProfile, ram_fill: u8) -> Result<Memory, M
         RegionKind::Reserved,
         0,
     ))?;
-    // Les registres de faute du processeur (en lecture seule pour l'application : voir `scb`).
+    // The processor's fault registers (read-only for the application: see `scb`).
     memory.add_region(region(
         "scs",
         crate::scb::SCS_BASE,

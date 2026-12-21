@@ -361,4 +361,4 @@ méthode d'un trait (`<main::Shape as main::Area>::area`) s'appelle sur l'objet 
 - les **arguments structures** d'un appel, et au-delà de seize flottants ;
 - les **chaînes de caractères littérales** dans une expression (`"texte"`) : elles n'ont pas d'adresse dans l'application ;
 - en C++, les **fonctions membres en ligne jamais utilisées**, et les modèles que le programme n'a pas instanciés ;
-- le code compilé avec `-O2` : variables optimisées (`<optimisé>`), fonctions en ligne sans cadre propre, lignes qui sautent.
+- le code compilé avec `-O2` : variables optimisées (`<optimized out>`), fonctions en ligne sans cadre propre, lignes qui sautent.

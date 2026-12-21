@@ -1,5 +1,5 @@
-//! Les expressions que l'on saisit pour regarder ou modifier une variable : `x`, `shape.corner.x`, `*p`, `&n`, `a[2][3]`, `n + 1`,
-//! `(char)n`, `sizeof(Shape)`, `x = 5`, `i++`, `n > 2 ? a : b`, `factorial(4)`, `$r0 = 1`. La syntaxe est celle du C.
+//! The expressions typed to look at or modify a variable: `x`, `shape.corner.x`, `*p`, `&n`, `a[2][3]`, `n + 1`,
+//! `(char)n`, `sizeof(Shape)`, `x = 5`, `i++`, `n > 2 ? a : b`, `factorial(4)`, `$r0 = 1`. The syntax is C's.
 
 use thiserror::Error;
 
@@ -22,7 +22,7 @@ enum Token {
     Punct(&'static str),
 }
 
-/// Les opérateurs, les plus longs d'abord.
+/// The operators, longest first.
 const PUNCT: &[&str] = &[
     "<<=", ">>=", "::", "->", "++", "--", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "+=",
     "-=", "*=", "/=", "%=", "&=", "|=", "^=", ".", "[", "]", "(", ")", "*", "&", "+", "-", "/",
@@ -59,7 +59,7 @@ fn lex(input: &str) -> Result<Vec<Token>, EvalError> {
                 }
                 let s: String = chars[start + 2..i].iter().collect();
                 out.push(Token::Number(
-                    i64::from_str_radix(&s, 16).map_err(|_| EvalError("nombre invalide".into()))?,
+                    i64::from_str_radix(&s, 16).map_err(|_| EvalError("invalid number".into()))?,
                 ));
             } else {
                 let mut is_float = false;
@@ -81,23 +81,23 @@ fn lex(input: &str) -> Result<Vec<Token>, EvalError> {
                     }
                 }
                 let s: String = chars[start..i].iter().collect();
-                // Un suffixe (`u`, `l`, `f`) ne change pas la valeur.
+                // A suffix (`u`, `l`, `f`) does not change the value.
                 while matches!(chars.get(i), Some('u' | 'U' | 'l' | 'L' | 'f' | 'F')) {
                     is_float |= matches!(chars[i], 'f' | 'F') && !s.starts_with("0x");
                     i += 1;
                 }
                 if is_float {
                     out.push(Token::Float(
-                        s.parse().map_err(|_| EvalError("nombre invalide".into()))?,
+                        s.parse().map_err(|_| EvalError("invalid number".into()))?,
                     ));
                 } else {
                     out.push(Token::Number(
-                        s.parse().map_err(|_| EvalError("nombre invalide".into()))?,
+                        s.parse().map_err(|_| EvalError("invalid number".into()))?,
                     ));
                 }
             }
         } else if c == '\'' {
-            // Un caractère : 'a', '\n', '\x41'.
+            // A character: 'a', '\n', '\x41'.
             let (value, used) = match (chars.get(i + 1), chars.get(i + 2)) {
                 (Some('\\'), Some('x')) => {
                     let hex: String = chars[i + 3..]
@@ -106,19 +106,19 @@ fn lex(input: &str) -> Result<Vec<Token>, EvalError> {
                         .collect();
                     (
                         i64::from_str_radix(&hex, 16)
-                            .map_err(|_| EvalError("caractère invalide".into()))?,
+                            .map_err(|_| EvalError("invalid character".into()))?,
                         3 + hex.len(),
                     )
                 }
                 (Some('\\'), Some(e)) => (
-                    escape(*e).ok_or_else(|| EvalError("échappement inconnu".into()))?,
+                    escape(*e).ok_or_else(|| EvalError("unknown escape".into()))?,
                     3,
                 ),
                 (Some(ch), _) => (*ch as i64, 2),
-                _ => return fail("caractère incomplet"),
+                _ => return fail("incomplete character"),
             };
             if chars.get(i + used) != Some(&'\'') {
-                return fail("« ' » attendue après le caractère");
+                return fail("`'` expected after the character");
             }
             out.push(Token::Number(value));
             i += used + 1;
@@ -137,50 +137,50 @@ fn lex(input: &str) -> Result<Vec<Token>, EvalError> {
                     out.push(Token::Punct(p));
                     i += p.len();
                 }
-                None => return fail(format!("caractère inattendu : {c}")),
+                None => return fail(format!("unexpected character: {c}")),
             }
         }
     }
     Ok(out)
 }
 
-/// Un nombre, entier ou à virgule.
+/// A number, integer or floating-point.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Num {
     I(i64),
     F(f64),
 }
 
-/// Une valeur en cours de calcul.
+/// A value being computed.
 #[derive(Debug, Clone)]
 enum Operand {
     Int(i64),
     Float(f64),
-    /// Un nombre de type connu (résultat d'une conversion ou d'un appel).
+    /// A number of known type (result of a cast or a call).
     Typed {
         ty: TypeId,
         num: Num,
     },
-    /// Un objet du programme, en mémoire ou dans des registres.
+    /// An object of the program, in memory or in registers.
     Object {
         ty: Option<TypeId>,
         place: Place,
     },
-    /// Un pointeur calculé (`&x`, `(int *)p`), avec le type pointé.
+    /// A computed pointer (`&x`, `(int *)p`), with the pointed-to type.
     Address {
         target: Option<TypeId>,
         address: u32,
     },
-    /// Une fonction : son adresse et le type qu'elle rend.
+    /// A function: its address and the type it returns.
     Func {
         address: u32,
         ret: Option<TypeId>,
     },
-    /// Un registre du processeur (`$r0`).
+    /// A processor register (`$r0`).
     Register(usize),
-    /// Plusieurs fonctions de même nom (surcharges C++) : leurs adresses ; l'appel choisit d'après les arguments.
+    /// Several functions with the same name (C++ overloads): their addresses; the call chooses from the arguments.
     Overloads(Vec<u32>),
-    /// Le résultat d'une fonction qui ne rend rien.
+    /// The result of a function that returns nothing.
     Void,
 }
 
@@ -193,7 +193,7 @@ struct Parser<'a, 'm> {
     steps: u32,
 }
 
-/// Évalue `text` dans le contexte d'un cadre (`pc` pour la visibilité des variables, `ctx` pour les registres et la mémoire).
+/// Evaluates `text` in the context of a frame (`pc` for variable visibility, `ctx` for registers and memory).
 pub fn evaluate(
     info: &DebugInfo,
     text: &str,
@@ -203,9 +203,9 @@ pub fn evaluate(
 ) -> Result<Value, EvalError> {
     let tokens = lex(text)?;
     if tokens.is_empty() {
-        return fail("expression vide");
+        return fail("empty expression");
     }
-    // La base du cadre est évaluée une fois (elle peut être une expression qui lit un registre).
+    // The frame base is evaluated once (it can be an expression that reads a register).
     if ctx.frame_base.is_none()
         && let Some(expr) = frame_base
     {
@@ -225,7 +225,7 @@ pub fn evaluate(
     };
     let result = p.expression()?;
     if p.at < p.tokens.len() {
-        return fail("texte inattendu à la fin de l'expression");
+        return fail("unexpected text at the end of the expression");
     }
     p.finish(result)
 }
@@ -279,7 +279,7 @@ impl Parser<'_, '_> {
         if self.eat(punct) {
             Ok(())
         } else {
-            fail(format!("« {punct} » attendu"))
+            fail(format!("`{punct}` expected"))
         }
     }
 
@@ -383,7 +383,7 @@ impl Parser<'_, '_> {
                     target: None,
                     address,
                 }),
-                _ => fail("on ne peut prendre l'adresse que d'un objet en mémoire"),
+                _ => fail("the address can only be taken of an object in memory"),
             };
         }
         for (symbol, delta) in [("++", 1), ("--", -1)] {
@@ -398,7 +398,7 @@ impl Parser<'_, '_> {
             self.at += 1;
             return self.sizeof();
         }
-        // `(type) expression` : une conversion.
+        // `(type) expression`: a cast.
         if self.peek_punct() == Some("(")
             && let Some((ty, after)) = self.try_type(self.at + 1)?
             && self.tokens.get(after) == Some(&Token::Punct(")"))
@@ -419,11 +419,11 @@ impl Parser<'_, '_> {
                     self.at += 1;
                 }
                 let Some(Token::Ident(name)) = self.peek().cloned() else {
-                    return fail("nom de champ attendu après « . » ou « -> »");
+                    return fail("field name expected after `.` or `->`");
                 };
                 self.at += 1;
                 let object = if arrow { self.deref(v)? } else { v };
-                // `objet.méthode(args)` : l'appel d'une fonction membre.
+                // `object.method(args)`: a call to a member function.
                 if self.peek_punct() == Some("(") {
                     self.at += 1;
                     let args = self.arguments()?;
@@ -453,7 +453,7 @@ impl Parser<'_, '_> {
         }
     }
 
-    /// Les arguments d'un appel, après la parenthèse ouvrante.
+    /// The arguments of a call, after the opening parenthesis.
     fn arguments(&mut self) -> Result<Vec<Operand>, EvalError> {
         let mut args = Vec::new();
         if !self.eat(")") {
@@ -486,7 +486,7 @@ impl Parser<'_, '_> {
             }
             Some(Token::Ident(mut name)) => {
                 self.at += 1;
-                // Un nom qualifié : `shapes::Shape::counter`, `main::GLOBAL_TOTAL`.
+                // A qualified name: `shapes::Shape::counter`, `main::GLOBAL_TOTAL`.
                 while self.peek_punct() == Some("::")
                     && let Some(Token::Ident(next)) = self.tokens.get(self.at + 1)
                 {
@@ -495,15 +495,15 @@ impl Parser<'_, '_> {
                 }
                 self.variable(&name)
             }
-            Some(_) => fail("expression inattendue"),
-            None => fail("expression incomplète"),
+            Some(_) => fail("unexpected expression"),
+            None => fail("incomplete expression"),
         }
     }
 
-    // ---- types : `(type)` et `sizeof(type)` --------------------------------------------------------------------
+    // ---- types: `(type)` and `sizeof(type)` --------------------------------------------------------------------
 
-    /// Un nom qui commence à `from` : des identifiants séparés par `::`, avec des arguments de modèle entre `<` et `>`
-    /// (`shapes::Rect`, `Stack<int, 4>`). Rend le nom, écrit sans espaces, et la position qui suit.
+    /// A name that starts at `from`: identifiers separated by `::`, with template arguments between `<` and `>`
+    /// (`shapes::Rect`, `Stack<int, 4>`). Returns the name, written without spaces, and the position that follows.
     fn qualified_name_at(&self, from: usize) -> Option<(String, usize)> {
         let mut i = from;
         let mut name = String::new();
@@ -514,7 +514,7 @@ impl Parser<'_, '_> {
             name += part;
             i += 1;
             if self.tokens.get(i) == Some(&Token::Punct("<")) {
-                // Les arguments du modèle, jusqu'au `>` qui ferme (les `>>` ferment deux niveaux).
+                // The template arguments, up to the closing `>` (`>>` closes two levels).
                 let mut depth = 0i32;
                 let mut j = i;
                 let mut text = String::new();
@@ -553,7 +553,7 @@ impl Parser<'_, '_> {
         }
     }
 
-    /// Un nom de type qui commence à `from` : le type (`None` : `void`) et la position qui suit.
+    /// A type name that starts at `from`: the type (`None`: `void`) and the position that follows.
     fn try_type(&self, from: usize) -> Result<Option<(Option<TypeId>, usize)>, EvalError> {
         let mut words: Vec<String> = Vec::new();
         let mut i = from;
@@ -564,7 +564,7 @@ impl Parser<'_, '_> {
                 i += 1;
                 if matches!(w.as_str(), "struct" | "union" | "enum") {
                     let Some((tag, after)) = self.qualified_name_at(i) else {
-                        return fail("nom attendu après struct, union ou enum");
+                        return fail("name expected after struct, union or enum");
                     };
                     words.push(tag);
                     i = after;
@@ -572,8 +572,8 @@ impl Parser<'_, '_> {
                 }
                 continue;
             }
-            // Un nom de type défini par le programme (`Point`, `uint8_t`, `shapes::Rect`, `Stack<int, 4>`) : seulement s'il n'est pas
-            // aussi une variable ou une fonction visible.
+            // A type name defined by the program (`Point`, `uint8_t`, `shapes::Rect`, `Stack<int, 4>`): only if it is not
+            // also a visible variable or function.
             if !words
                 .iter()
                 .all(|x| matches!(x.as_str(), "const" | "volatile"))
@@ -598,7 +598,7 @@ impl Parser<'_, '_> {
         {
             return Ok(None);
         }
-        // Les mots de qualité ne changent pas le type.
+        // Qualifier words do not change the type.
         let core: Vec<&str> = words
             .iter()
             .map(String::as_str)
@@ -609,17 +609,17 @@ impl Parser<'_, '_> {
             [kind @ ("struct" | "union" | "enum"), tag] => Some(
                 self.info
                     .type_named(tag, Some(kind))
-                    .ok_or_else(|| EvalError(format!("type inconnu : {kind} {tag}")))?,
+                    .ok_or_else(|| EvalError(format!("unknown type: {kind} {tag}")))?,
             ),
             [name] if !TYPE_WORDS.contains(name) => Some(
                 self.info
                     .type_named(name, None)
-                    .ok_or_else(|| EvalError(format!("type inconnu : {name}")))?,
+                    .ok_or_else(|| EvalError(format!("unknown type: {name}")))?,
             ),
             words => Some(
                 self.info
                     .base_named(words)
-                    .ok_or_else(|| EvalError(format!("type inconnu : {}", words.join(" "))))?,
+                    .ok_or_else(|| EvalError(format!("unknown type: {}", words.join(" "))))?,
             ),
         };
         let mut ty = base;
@@ -632,7 +632,7 @@ impl Parser<'_, '_> {
             ty = Some(
                 self.info
                     .pointer_to(ty)
-                    .ok_or_else(|| EvalError("ce type de pointeur n'est pas connu".into()))?,
+                    .ok_or_else(|| EvalError("this pointer type is not known".into()))?,
             );
         }
         Ok(Some((ty, i)))
@@ -659,7 +659,7 @@ impl Parser<'_, '_> {
         })))
     }
 
-    // ---- accès aux valeurs -----------------------------------------------------------------------------------------
+    // ---- access to values -----------------------------------------------------------------------------------------
 
     fn variable(&mut self, name: &str) -> Result<Operand, EvalError> {
         if let Some(reg) = name.strip_prefix('$') {
@@ -671,7 +671,7 @@ impl Parser<'_, '_> {
                     .strip_prefix('r')
                     .and_then(|n| n.parse::<usize>().ok())
                     .filter(|n| *n < 16)
-                    .ok_or_else(|| EvalError(format!("registre inconnu : {name}")))?,
+                    .ok_or_else(|| EvalError(format!("unknown register: {name}")))?,
             };
             return Ok(Operand::Register(index));
         }
@@ -703,7 +703,7 @@ impl Parser<'_, '_> {
                 return Ok(Operand::Overloads(many.iter().map(|f| f.low).collect()));
             }
         }
-        // Dans une fonction membre, un nom de champ (`size_`) vaut `this->size_`.
+        // In a member function, a field name (`size_`) means `this->size_`.
         if self.info.find_variable(self.pc, "this").is_some() && name != "this" {
             let this = self.variable("this")?;
             if let Ok(object) = self.deref(this)
@@ -712,7 +712,7 @@ impl Parser<'_, '_> {
                 return Ok(found);
             }
         }
-        // Une constante d'énumération.
+        // An enum constant.
         for i in 0..self.info.type_count() {
             if let TypeKind::Enum { variants, .. } = &self.info.ty(i).kind
                 && let Some((_, v)) = variants.iter().find(|(n, _)| n == name)
@@ -720,7 +720,7 @@ impl Parser<'_, '_> {
                 return Ok(Operand::Int(*v));
             }
         }
-        fail(format!("symbole inconnu : {name}"))
+        fail(format!("unknown symbol: {name}"))
     }
 
     fn read(&mut self, ty: Option<TypeId>, place: Place) -> Value {
@@ -737,7 +737,7 @@ impl Parser<'_, '_> {
                 Ok(i64::from(*address))
             }
             Operand::Register(i) => Ok(i64::from(self.ctx.regs[*i])),
-            Operand::Void => fail("la fonction ne rend rien"),
+            Operand::Void => fail("the function returns nothing"),
             Operand::Overloads(list) => Ok(i64::from(list[0])),
             Operand::Object { ty, place } => {
                 let value = self.read(*ty, place.clone());
@@ -749,14 +749,14 @@ impl Parser<'_, '_> {
                     ValueKind::Pointer { address, .. } => Ok(i64::from(address)),
                     ValueKind::Float(f) => Ok(f as i64),
                     ValueKind::Function(a) => Ok(i64::from(a)),
-                    // Un tableau dans une expression vaut l'adresse de son premier élément.
+                    // An array in an expression is the address of its first element.
                     ValueKind::Array { .. } => match place {
                         Place::Address(a) => Ok(i64::from(*a)),
-                        _ => fail("tableau hors mémoire"),
+                        _ => fail("array not in memory"),
                     },
                     ValueKind::Unavailable(why) => fail(why),
-                    ValueKind::OptimizedOut => fail("variable optimisée"),
-                    _ => fail("un entier est attendu"),
+                    ValueKind::OptimizedOut => fail("variable optimized out"),
+                    _ => fail("an integer is expected"),
                 }
             }
         }
@@ -774,7 +774,7 @@ impl Parser<'_, '_> {
         }
     }
 
-    /// Le contenu d'un objet, détaché de son emplacement (pour `x++` : la valeur d'avant).
+    /// The content of an object, detached from its location (for `x++`: the previous value).
     fn snapshot(&mut self, v: &Operand) -> Result<Operand, EvalError> {
         if let Some(f) = self.float_of(v) {
             return Ok(Operand::Float(f));
@@ -799,24 +799,22 @@ impl Parser<'_, '_> {
                         (Place::Address(a), Some(t)) => {
                             match &self.info.ty(self.info.strip(*t)).kind {
                                 TypeKind::Array { elem, .. } => (Some(*elem), *a),
-                                _ => return fail("seul un pointeur peut être déréférencé"),
+                                _ => return fail("only a pointer can be dereferenced"),
                             }
                         }
-                        _ => return fail("tableau hors mémoire"),
+                        _ => return fail("array not in memory"),
                     },
-                    _ => return fail("seul un pointeur peut être déréférencé"),
+                    _ => return fail("only a pointer can be dereferenced"),
                 }
             }
             Operand::Register(_) | Operand::Int(_) | Operand::Typed { .. } => {
-                // Un entier traité comme une adresse : `*(int *)0x20000000` passe par une conversion, sinon c'est une erreur.
-                return fail(
-                    "seul un pointeur peut être déréférencé (utilisez une conversion : *(int *)adresse)",
-                );
+                // An integer treated as an address: `*(int *)0x20000000` goes through a cast, otherwise it is an error.
+                return fail("only a pointer can be dereferenced (use a cast: *(int *)address)");
             }
-            _ => return fail("seul un pointeur peut être déréférencé"),
+            _ => return fail("only a pointer can be dereferenced"),
         };
         if address == 0 {
-            return fail("pointeur nul");
+            return fail("null pointer");
         }
         Ok(Operand::Object {
             ty: target,
@@ -824,7 +822,7 @@ impl Parser<'_, '_> {
         })
     }
 
-    /// Une référence (`int &`, `&T`) se traverse toujours : on travaille sur l'objet qu'elle désigne.
+    /// A reference (`int &`, `&T`) is always followed: we work on the object it designates.
     fn unref(&mut self, v: Operand) -> Operand {
         if let Operand::Object {
             ty: Some(t),
@@ -845,11 +843,11 @@ impl Parser<'_, '_> {
         v
     }
 
-    /// Le champ `name` d'une structure, cherché aussi dans ses classes de base. Un pointeur ou une référence vers la structure
-    /// se traverse (`p.x` vaut `p->x`).
+    /// The field `name` of a struct, also searched in its base classes. A pointer or reference to the struct
+    /// is followed (`p.x` means `p->x`).
     fn field(&mut self, v: Operand, name: &str) -> Result<Operand, EvalError> {
         let mut v = self.unref(v);
-        // Un pointeur vers une structure : on l'ouvre.
+        // A pointer to a struct: it is opened.
         if let Operand::Object { ty: Some(t), .. } = &v
             && matches!(self.info.ty(self.info.strip(*t)).kind, TypeKind::Pointer(_))
         {
@@ -860,16 +858,16 @@ impl Parser<'_, '_> {
             place,
         } = v
         else {
-            return fail("ce n'est pas une structure");
+            return fail("not a structure");
         };
         let Place::Address(base) = place else {
-            return fail("structure hors mémoire");
+            return fail("structure not in memory");
         };
         let Some((field_ty, offset)) = self.find_field(ty, name, 0) else {
             let stripped = self.info.strip(ty);
             return match &self.info.ty(stripped).kind {
-                TypeKind::Struct { .. } => fail(format!("pas de champ « {name} »")),
-                _ => fail("ce n'est pas une structure"),
+                TypeKind::Struct { .. } => fail(format!("no field `{name}`")),
+                _ => fail("not a structure"),
             };
         };
         Ok(self.unref(Operand::Object {
@@ -878,7 +876,7 @@ impl Parser<'_, '_> {
         }))
     }
 
-    /// Le type et la position (depuis le début de `ty`) du champ `name`, dans `ty` ou ses bases.
+    /// The type and position (from the start of `ty`) of the field `name`, in `ty` or its bases.
     fn find_field(&self, ty: TypeId, name: &str, depth: u32) -> Option<(TypeId, u32)> {
         if depth > 8 {
             return None;
@@ -906,22 +904,22 @@ impl Parser<'_, '_> {
                 match &self.info.ty(stripped).kind {
                     TypeKind::Array { elem, .. } => {
                         let Place::Address(a) = place else {
-                            return fail("tableau hors mémoire");
+                            return fail("array not in memory");
                         };
                         (Some(*elem), *a)
                     }
                     TypeKind::Pointer(target) => {
                         let value = self.read(Some(*ty), place.clone());
                         let ValueKind::Pointer { address, .. } = value.kind else {
-                            return fail("pointeur illisible");
+                            return fail("unreadable pointer");
                         };
                         (*target, address)
                     }
-                    _ => return fail("ce n'est ni un tableau ni un pointeur"),
+                    _ => return fail("neither an array nor a pointer"),
                 }
             }
             Operand::Address { target, address } => (*target, *address),
-            _ => return fail("ce n'est ni un tableau ni un pointeur"),
+            _ => return fail("neither an array nor a pointer"),
         };
         let size = elem.map_or(1, |e| self.info.size_of(e).max(1));
         Ok(Operand::Object {
@@ -930,10 +928,10 @@ impl Parser<'_, '_> {
         })
     }
 
-    // ---- opérations ----------------------------------------------------------------------------------------------
+    // ---- operations ----------------------------------------------------------------------------------------------
 
     fn binary(&mut self, op: &str, left: Operand, right: Operand) -> Result<Operand, EvalError> {
-        // Arithmétique de pointeurs : `p + n` avance de `n` éléments ; `p - q` donne un nombre d'éléments.
+        // Pointer arithmetic: `p + n` advances by `n` elements; `p - q` gives a number of elements.
         let pointer = |this: &mut Self, v: &Operand| -> Option<(Option<TypeId>, u32)> {
             match v {
                 Operand::Address { target, address } => Some((*target, *address)),
@@ -961,7 +959,7 @@ impl Parser<'_, '_> {
                         i64::from(address.wrapping_sub(other) as i32) / i64::from(size),
                     ));
                 }
-                return fail("on n'additionne pas deux pointeurs");
+                return fail("two pointers cannot be added");
             }
             let n = self.int_of(&right)?;
             let delta = (n as i32).wrapping_mul(size as i32) as u32;
@@ -996,7 +994,7 @@ impl Parser<'_, '_> {
                 "&&" => Ok(Operand::Int(i64::from(a != 0.0 && b != 0.0))),
                 "||" => Ok(Operand::Int(i64::from(a != 0.0 || b != 0.0))),
                 _ => fail(format!(
-                    "l'opérateur {op} ne s'applique pas à des nombres à virgule"
+                    "operator {op} does not apply to floating-point numbers"
                 )),
             };
         }
@@ -1007,10 +1005,10 @@ impl Parser<'_, '_> {
             "*" => a.wrapping_mul(b),
             "/" => a
                 .checked_div(b)
-                .ok_or_else(|| EvalError("division par zéro".into()))?,
+                .ok_or_else(|| EvalError("division by zero".into()))?,
             "%" => a
                 .checked_rem(b)
-                .ok_or_else(|| EvalError("division par zéro".into()))?,
+                .ok_or_else(|| EvalError("division by zero".into()))?,
             "<<" => a.wrapping_shl(b as u32),
             ">>" => a.wrapping_shr(b as u32),
             "&" => a & b,
@@ -1024,12 +1022,12 @@ impl Parser<'_, '_> {
             "!=" => i64::from(a != b),
             "&&" => i64::from(a != 0 && b != 0),
             "||" => i64::from(a != 0 || b != 0),
-            _ => return fail(format!("opérateur non géré : {op}")),
+            _ => return fail(format!("unsupported operator: {op}")),
         };
         Ok(Operand::Int(r))
     }
 
-    /// La valeur de `v` plus `delta` (un élément pour un pointeur) : pour `++` et `--`.
+    /// The value of `v` plus `delta` (one element for a pointer): for `++` and `--`.
     fn step_value(&mut self, v: &Operand, delta: i64) -> Result<Operand, EvalError> {
         self.binary(
             if delta > 0 { "+" } else { "-" },
@@ -1038,7 +1036,7 @@ impl Parser<'_, '_> {
         )
     }
 
-    /// Convertit `operand` vers `ty` (`None` : `void`).
+    /// Converts `operand` to `ty` (`None`: `void`).
     fn cast(&mut self, ty: Option<TypeId>, operand: Operand) -> Result<Operand, EvalError> {
         let Some(ty) = ty else {
             return Ok(Operand::Void);
@@ -1085,14 +1083,12 @@ impl Parser<'_, '_> {
                 ty,
                 num: Num::I(truncate(self.int_of(&operand)?, size.max(1), true)),
             }),
-            _ => fail(
-                "cette conversion n'est pas gérée (seuls les nombres, les pointeurs et les énumérations)",
-            ),
+            _ => fail("this cast is not supported (only numbers, pointers and enums)"),
         }
     }
 
-    /// Appelle une fonction de l'application sur l'appareil.
-    /// Appelle la fonction membre `name` de l'objet `object` : par la table virtuelle si elle est virtuelle, sinon par son symbole.
+    /// Calls a function of the application on the device.
+    /// Calls the member function `name` of the object `object`: through the virtual table if it is virtual, otherwise through its symbol.
     fn call_method(
         &mut self,
         object: Operand,
@@ -1100,7 +1096,7 @@ impl Parser<'_, '_> {
         args: &[Operand],
     ) -> Result<Operand, EvalError> {
         let mut object = self.unref(object);
-        // Un pointeur vers l'objet (`self.area()` avec `&self`, `p.méthode()`) s'ouvre comme avec `->`.
+        // A pointer to the object (`self.area()` with `&self`, `p.method()`) is opened as with `->`.
         if let Operand::Object { ty: Some(t), .. } = &object
             && matches!(self.info.ty(self.info.strip(*t)).kind, TypeKind::Pointer(_))
         {
@@ -1111,38 +1107,39 @@ impl Parser<'_, '_> {
             place: Place::Address(address),
         } = object
         else {
-            return fail("ce n'est pas un objet en mémoire");
+            return fail("not an object in memory");
         };
         let type_name = self.info.type_name(Some(ty));
-        // D'abord les fonctions membres que décrit le type (C++), puis une fonction nommée `Type::méthode` (Rust, hors classe).
-        let target: Option<(u32, Option<TypeId>, u32)> = if let Some((method, this_offset)) =
-            self.info.find_method(ty, name, args.len())
-        {
-            let this = address.wrapping_add(this_offset);
-            let function = if let Some(slot) = method.virtual_slot {
-                let vptr = self
-                    .read_word(this)
-                    .ok_or_else(|| EvalError("table virtuelle illisible".into()))?;
-                self.read_word(vptr.wrapping_add(4 * slot))
-                    .map(|a| a & !1)
-                    .ok_or_else(|| EvalError("table virtuelle illisible".into()))?
+        // First the member functions that the type describes (C++), then a function named `Type::method` (Rust, outside a class).
+        let target: Option<(u32, Option<TypeId>, u32)> =
+            if let Some((method, this_offset)) = self.info.find_method(ty, name, args.len()) {
+                let this = address.wrapping_add(this_offset);
+                let function = if let Some(slot) = method.virtual_slot {
+                    let vptr = self
+                        .read_word(this)
+                        .ok_or_else(|| EvalError("unreadable virtual table".into()))?;
+                    self.read_word(vptr.wrapping_add(4 * slot))
+                        .map(|a| a & !1)
+                        .ok_or_else(|| EvalError("unreadable virtual table".into()))?
+                } else {
+                    self.info.method_address(method).ok_or_else(|| {
+                        EvalError(format!(
+                            "method {name} does not exist in the program (it was not compiled)"
+                        ))
+                    })?
+                };
+                Some((
+                    function,
+                    method.ret,
+                    if method.is_static { 0 } else { this },
+                ))
             } else {
                 self.info
-                    .method_address(method)
-                    .ok_or_else(|| EvalError(format!("la méthode {name} n'existe pas dans le programme (elle n'a pas été compilée)")))?
+                    .method_function(&type_name, name, args.len())
+                    .map(|f| (f.low, f.ret, address))
             };
-            Some((
-                function,
-                method.ret,
-                if method.is_static { 0 } else { this },
-            ))
-        } else {
-            self.info
-                .method_function(&type_name, name, args.len())
-                .map(|f| (f.low, f.ret, address))
-        };
         let Some((function, ret, this)) = target else {
-            return fail(format!("pas de méthode « {name} » pour {type_name}"));
+            return fail(format!("no method `{name}` for {type_name}"));
         };
         let mut all = Vec::with_capacity(args.len() + 1);
         if this != 0 {
@@ -1166,7 +1163,7 @@ impl Parser<'_, '_> {
     fn call(&mut self, callee: Operand, args: &[Operand]) -> Result<Operand, EvalError> {
         let (address, ret) = match &callee {
             Operand::Func { address, ret } => (*address, *ret),
-            // Plusieurs fonctions de même nom : celle qui convient aux arguments (nombre, entiers ou flottants).
+            // Several functions with the same name: the one that fits the arguments (count, integers or floats).
             Operand::Overloads(list) => {
                 let candidates: Vec<&super::Function> = list
                     .iter()
@@ -1176,7 +1173,7 @@ impl Parser<'_, '_> {
                 let chosen = self
                     .info
                     .best_overload(&candidates, &kinds)
-                    .ok_or_else(|| EvalError("aucune surcharge ne convient".into()))?;
+                    .ok_or_else(|| EvalError("no overload fits".into()))?;
                 (chosen.low, chosen.ret)
             }
             Operand::Address { address, target } => (*address, self.function_return(*target)),
@@ -1184,23 +1181,23 @@ impl Parser<'_, '_> {
                 let ret = match &self.info.ty(self.info.strip(*t)).kind {
                     TypeKind::Pointer(target) => self.function_return(*target),
                     TypeKind::Function { ret, .. } => *ret,
-                    _ => return fail("ce n'est pas une fonction"),
+                    _ => return fail("not a function"),
                 };
                 match self.read(Some(*t), place.clone()).kind {
                     ValueKind::Pointer { address, .. } => (address, ret),
                     ValueKind::Function(address) => (address, ret),
-                    _ => return fail("ce n'est pas une fonction"),
+                    _ => return fail("not a function"),
                 }
             }
-            _ => return fail("ce n'est pas une fonction"),
+            _ => return fail("not a function"),
         };
-        // Chaque argument est converti vers le type du paramètre quand on le connaît (entier, flottant, double).
+        // Each argument is converted to the parameter's type when known (integer, float, double).
         let params: Vec<Option<TypeId>> = self
             .info
             .function_at_start(address)
             .map(|f| f.params.iter().map(|p| p.ty).collect())
             .unwrap_or_default();
-        // Une méthode reçoit `this` en premier : il est déjà dans `args`, comme le paramètre artificiel du même rang.
+        // A method receives `this` first: it is already in `args`, like the artificial parameter of the same rank.
         let mut converted = Vec::with_capacity(args.len());
         for (i, arg) in args.iter().enumerate() {
             let want = params
@@ -1237,7 +1234,7 @@ impl Parser<'_, '_> {
                 ) =>
             {
                 fail(
-                    "cette fonction rend une structure ou un tableau : ce n'est pas géré (elle a été exécutée)",
+                    "this function returns a structure or an array: not supported (it was executed)",
                 )
             }
             Some(t) => {
@@ -1271,13 +1268,13 @@ impl Parser<'_, '_> {
         }
     }
 
-    /// Écrit `value` dans l'objet `target`, converti à son type.
+    /// Writes `value` into the object `target`, converted to its type.
     fn store(&mut self, target: &Operand, value: &Operand) -> Result<(), EvalError> {
         match target {
             Operand::Register(index) => {
                 let n = self.int_of(value)? as u32;
                 if !self.ctx.memory.set_register(*index, n) {
-                    return fail("ce registre ne peut pas être modifié");
+                    return fail("this register cannot be modified");
                 }
                 self.ctx.regs[*index] = n;
                 Ok(())
@@ -1308,29 +1305,25 @@ impl Parser<'_, '_> {
                         n.to_le_bytes()[..size].to_vec()
                     }
                     _ => {
-                        return fail(
-                            "on ne peut écrire qu'un nombre, un pointeur ou une énumération",
-                        );
+                        return fail("only a number, a pointer or an enum can be written");
                     }
                 };
                 if self.ctx.memory.write(*address, &bytes) {
                     Ok(())
                 } else {
-                    fail(format!("mémoire non inscriptible à 0x{address:08x}"))
+                    fail(format!("Cannot access memory at address 0x{address:08x}"))
                 }
             }
             Operand::Object {
                 place: Place::Register(_),
                 ..
-            } => fail("cette variable est dans un registre : on ne peut pas la modifier"),
-            Operand::Object { .. } => {
-                fail("cette valeur n'est pas en mémoire : on ne peut pas la modifier")
-            }
-            _ => fail("on ne peut pas modifier cette valeur"),
+            } => fail("this variable is in a register: it cannot be modified"),
+            Operand::Object { .. } => fail("this value is not in memory: it cannot be modified"),
+            _ => fail("this value cannot be modified"),
         }
     }
 
-    /// Le résultat final, sous forme de valeur lisible.
+    /// The final result, as a readable value.
     fn finish(&mut self, v: Operand) -> Result<Value, EvalError> {
         Ok(match v {
             Operand::Int(n) => Value {
@@ -1387,7 +1380,7 @@ impl Parser<'_, '_> {
                 size: 4,
             },
             Operand::Typed { ty, num } => {
-                // On passe par la lecture d'un emplacement calculé : même mise en forme que pour une variable.
+                // It goes through reading a computed location: same formatting as for a variable.
                 let size = self.info.size_of(ty).clamp(1, 8) as usize;
                 let bytes = match num {
                     Num::I(n) => n.to_le_bytes()[..size].to_vec(),
@@ -1403,7 +1396,7 @@ impl Parser<'_, '_> {
     }
 }
 
-/// `value` réduit à `size` octets, avec ou sans signe.
+/// `value` truncated to `size` bytes, signed or unsigned.
 fn truncate(value: i64, size: u32, signed: bool) -> i64 {
     if size == 0 || size >= 8 {
         return value;
@@ -1418,7 +1411,7 @@ fn truncate(value: i64, size: u32, signed: bool) -> i64 {
 }
 
 impl DebugInfo {
-    /// Est-ce un type entier (pour les conversions) ?
+    /// Is it an integer type (for casts)?
     pub fn is_integer(&self, id: TypeId) -> bool {
         matches!(
             self.ty(self.strip(id)).kind,

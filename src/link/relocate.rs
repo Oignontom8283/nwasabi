@@ -1,11 +1,11 @@
-//! Application d'une relocation ARM : calcule la valeur finale d'un emplacement du programme
-//! (adresse d'une fonction, distance d'un branchement…) maintenant que toutes les adresses sont
-//! connues.
+//! Applying an ARM relocation: computes the final value of a location in the program
+//! (address of a function, distance of a branch...) now that all the addresses are
+//! known.
 //!
-//! Les relocations des fichiers ARM sont de type « REL » : la valeur déjà présente à l'emplacement
-//! sert d'*addend* (`A`) ; on y ajoute l'adresse du symbole (`S`) et on retranche, si la valeur
-//! est relative, l'adresse de l'emplacement lui-même (`P`). `T` vaut 1 quand le symbole est une
-//! fonction Thumb : le bit 0 de l'adresse signale alors le mode Thumb.
+//! Relocations in ARM files are of type `REL`: the value already at the location
+//! is the *addend* (`A`); the symbol's address (`S`) is added to it and, if the value
+//! is relative, the address of the location itself (`P`) is subtracted. `T` is 1 when the symbol is a
+//! Thumb function: bit 0 of the address then marks Thumb mode.
 
 use super::thumb::{self, Branch};
 use crate::elf::{
@@ -13,29 +13,29 @@ use crate::elf::{
     R_ARM_THM_JUMP24, R_ARM_THM_MOVT_ABS, R_ARM_THM_MOVW_ABS_NC,
 };
 
-/// Ce que la relocation vise.
+/// What the relocation targets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Target {
-    /// `S` : adresse du symbole, avec le bit 0 à 1 pour une fonction Thumb.
+    /// `S`: address of the symbol, with bit 0 set for a Thumb function.
     pub address: u32,
-    /// `T` : le symbole est une fonction Thumb.
+    /// `T`: the symbol is a Thumb function.
     pub thumb: bool,
-    /// Symbole faible resté non défini (`S` vaut alors 0).
+    /// Weak symbol left undefined (`S` is then 0).
     pub weak_undefined: bool,
 }
 
-/// Pourquoi une relocation n'a pas pu être appliquée.
+/// Why a relocation could not be applied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RelocError {
-    /// Type de relocation non géré.
+    /// Unsupported relocation type.
     Unsupported(u8),
-    /// L'emplacement dépasse la section.
+    /// The location is beyond the section.
     OutOfSection,
-    /// L'instruction trouvée n'est pas celle attendue pour ce type de relocation.
+    /// The instruction found is not the one expected for this relocation type.
     BadInstruction { kind: u8, hw1: u16, hw2: u16 },
-    /// La valeur ne tient pas dans le champ (branchement trop long…).
+    /// The value does not fit in the field (branch too long...).
     Overflow { kind: u8, value: i64 },
-    /// Appel vers du code ARM (`blx`) : impossible sur Cortex-M, qui n'exécute que du Thumb.
+    /// Call to ARM code (`blx`): impossible on Cortex-M, which only runs Thumb.
     Interworking { kind: u8 },
 }
 
@@ -71,9 +71,9 @@ fn write_pair(section: &mut [u8], offset: u32, (hw1, hw2): (u16, u16)) -> Result
     Ok(())
 }
 
-/// Applique une relocation de type `kind` à l'emplacement `offset` de `section`.
+/// Applies a relocation of type `kind` at location `offset` of `section`.
 ///
-/// `place` est l'adresse finale de cet emplacement (`P`).
+/// `place` is the final address of this location (`P`).
 pub fn apply(
     kind: u8,
     section: &mut [u8],
@@ -86,22 +86,22 @@ pub fn apply(
     match kind {
         R_ARM_NONE => Ok(()),
 
-        // Adresse absolue sur 32 bits. TARGET1 est traité comme ABS32 (convention « bare metal »).
+        // 32-bit absolute address. TARGET1 is handled as ABS32 (bare-metal convention).
         R_ARM_ABS32 | R_ARM_TARGET1 => {
             let a = read_u32(section, offset)?;
             write_u32(section, offset, s.wrapping_add(a) | t)
         }
 
-        // Distance relative sur 32 bits.
+        // 32-bit relative distance.
         R_ARM_REL32 => {
             let a = read_u32(section, offset)?;
             write_u32(section, offset, (s.wrapping_add(a) | t).wrapping_sub(place))
         }
 
-        // Distance relative sur 31 bits (tables d'exceptions) ; le bit 31 de l'emplacement est conservé.
+        // 31-bit relative distance (exception tables); bit 31 of the location is kept.
         R_ARM_PREL31 => {
             let word = read_u32(section, offset)?;
-            let addend = (((word & 0x7fff_ffff) << 1) as i32) >> 1; // extension de signe 31 bits
+            let addend = (((word & 0x7fff_ffff) << 1) as i32) >> 1; // 31-bit sign extension
             let value = i64::from((s.wrapping_add(addend as u32) | t).wrapping_sub(place) as i32);
             if !(-(1 << 30)..(1 << 30)).contains(&value) {
                 return Err(RelocError::Overflow { kind, value });
@@ -113,7 +113,7 @@ pub fn apply(
             )
         }
 
-        // Appel (`bl`) ou saut long (`b.w`) : seuls les 24 bits de décalage changent.
+        // Call (`bl`) or long jump (`b.w`): only the 24 offset bits change.
         R_ARM_THM_CALL | R_ARM_THM_JUMP24 => {
             let (hw1, hw2) = read_pair(section, offset)?;
             let branch = thumb::classify_branch(hw1, hw2).ok_or(RelocError::BadInstruction {
@@ -126,7 +126,7 @@ pub fn apply(
                 (_, Branch::Blx) => return Err(RelocError::Interworking { kind }),
                 _ => return Err(RelocError::BadInstruction { kind, hw1, hw2 }),
             }
-            // Appeler une fonction faible absente ne fait rien (comportement de l'éditeur de liens GNU).
+            // Calling a missing weak function does nothing (GNU linker behavior).
             if target.weak_undefined {
                 return write_pair(section, offset, thumb::NOP_W);
             }
@@ -139,8 +139,8 @@ pub fn apply(
             write_pair(section, offset, encoded)
         }
 
-        // `movw` : 16 bits de poids faible de (S + A) | T.
-        // `movt` : 16 bits de poids fort de S + A.
+        // `movw`: low 16 bits of (S + A) | T.
+        // `movt`: high 16 bits of S + A.
         R_ARM_THM_MOVW_ABS_NC | R_ARM_THM_MOVT_ABS => {
             let (hw1, hw2) = read_pair(section, offset)?;
             let is_movt = thumb::classify_mov16(hw1, hw2).ok_or(RelocError::BadInstruction {
@@ -201,11 +201,11 @@ mod tests {
 
     #[test]
     fn abs32_to_a_thumb_function_keeps_the_thumb_bit() {
-        // Adresse de fonction stockée dans une table : bit 0 à 1.
+        // Function address stored in a table: bit 0 set.
         let mut data = word(0);
         apply(R_ARM_ABS32, &mut data, 0, 0, target(0x9020_0101, true)).unwrap();
         assert_eq!(data, word(0x9020_0101));
-        // Symbole de section + addend : le bit Thumb vient de T.
+        // Section symbol + addend: the Thumb bit comes from T.
         let mut data = word(0x40);
         apply(R_ARM_ABS32, &mut data, 0, 0, target(0x9020_0000, true)).unwrap();
         assert_eq!(data, word(0x9020_0041));
@@ -230,7 +230,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(data, word(0xf0));
-        // Distance négative.
+        // Negative distance.
         let mut data = word(0);
         apply(
             R_ARM_REL32,
@@ -255,7 +255,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(data, word(0x8000_0100));
-        // Décalage négatif encodé sur 31 bits.
+        // Negative offset encoded on 31 bits.
         let mut data = word(0);
         apply(
             R_ARM_PREL31,
@@ -266,7 +266,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(data, word(0x7fff_ff00));
-        // Trop loin pour 31 bits.
+        // Too far for 31 bits.
         let mut data = word(0);
         let err = apply(R_ARM_PREL31, &mut data, 0, 0, target(0x7000_0000, false)).unwrap_err();
         assert!(matches!(
@@ -280,11 +280,11 @@ mod tests {
 
     #[test]
     fn thm_call_matches_the_gnu_linker() {
-        // `bl far_fwd` laissé à -4 par l'assembleur (f7ff fffe), placé à 0x1000, cible 0x3027 (Thumb).
+        // `bl far_fwd` left at -4 by the assembler (f7ff fffe), placed at 0x1000, target 0x3027 (Thumb).
         let mut data = pair(0xf7ff, 0xfffe);
         apply(R_ARM_THM_CALL, &mut data, 0, 0x1000, target(0x3027, true)).unwrap();
         assert_eq!(data, pair(0xf002, 0xf811));
-        // Même chose vers l'arrière : 0x101c -> 0x1000.
+        // Same thing backwards: 0x101c -> 0x1000.
         let mut data = pair(0xf7ff, 0xfffe);
         apply(R_ARM_THM_CALL, &mut data, 0, 0x101c, target(0x1001, true)).unwrap();
         assert_eq!(data, pair(0xf7ff, 0xfff0));
@@ -292,11 +292,11 @@ mod tests {
 
     #[test]
     fn thm_jump24_matches_the_gnu_linker() {
-        // `b.w far_fwd` à 0x1004 (f7ff bffe) -> 0x3026 : f002 b80f.
+        // `b.w far_fwd` at 0x1004 (f7ff bffe) -> 0x3026: f002 b80f.
         let mut data = pair(0xf7ff, 0xbffe);
         apply(R_ARM_THM_JUMP24, &mut data, 0, 0x1004, target(0x3027, true)).unwrap();
         assert_eq!(data, pair(0xf002, 0xb80f));
-        // Un `bl` n'est pas valable pour une relocation de saut.
+        // A `bl` is not valid for a jump relocation.
         let mut data = pair(0xf7ff, 0xfffe);
         let err = apply(R_ARM_THM_JUMP24, &mut data, 0, 0x1004, target(0x3027, true)).unwrap_err();
         assert!(matches!(err, RelocError::BadInstruction { .. }));
@@ -339,7 +339,7 @@ mod tests {
 
     #[test]
     fn movw_movt_load_the_two_halves_of_an_address() {
-        // movw r3, #0 / movt r3, #0 vers l'adresse 0x12345679 (fonction Thumb).
+        // movw r3, #0 / movt r3, #0 to address 0x12345679 (Thumb function).
         let mut movw = pair(0xf240, 0x0300);
         apply(
             R_ARM_THM_MOVW_ABS_NC,
@@ -359,8 +359,8 @@ mod tests {
             target(0x1234_5678, true),
         )
         .unwrap();
-        assert_eq!(movt, pair(0xf2c1, 0x2334)); // 0x1234 (movt ne reçoit pas le bit Thumb)
-        // Utiliser movw avec la relocation movt est une erreur.
+        assert_eq!(movt, pair(0xf2c1, 0x2334)); // 0x1234 (movt does not get the Thumb bit)
+        // Using movw with the movt relocation is an error.
         let mut wrong = pair(0xf240, 0x0300);
         assert!(apply(R_ARM_THM_MOVT_ABS, &mut wrong, 0, 0, target(0, false)).is_err());
     }

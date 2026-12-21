@@ -100,7 +100,7 @@ const sourceBackend = {
       case "eval":
         if (req.expr === "sum") return { ok: true, type: "int", value: "5", address: 0x2000ff00, size: 4 };
         if (req.expr === "a + b") return { ok: true, type: "int", value: "5", size: 4 };
-        return { ok: false, error: `symbole inconnu : ${req.expr}` };
+        return { ok: false, error: `unknown symbol: ${req.expr}` };
       case "break_line": return { ok: true, line: req.line < 2 ? 2 : req.line, addresses: [0x90000104] };
       case "break_function": return req.name === "add" ? { ok: true, address: 0x90000108, line: 3, path: "src/app.c", function: "add" } : { ok: false, error: "fonction inconnue" };
       case "step_source": code.steps.push(req.mode); code.stepped = true; return { ok: true, function: "main", path: "src/app.c", line: 7, pc: 0x90000150 };
