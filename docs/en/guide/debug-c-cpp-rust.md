@@ -149,7 +149,7 @@ debug: build
 Two points to watch:
 
 - the **addresses** of the exported ELF depend on the calculator model and on the page's firmware: generate it with the same `--model` and the
-  same `--firmware`;
+  same `--firmware`, or let the server write it (`--elf-out`, with `--gdb`), always for the device it runs;
 - the **paths** of the sources in the debug information are those of the machine that built the app. `--fdebug-prefix-map` (C and C++) and
   `--remap-path-prefix` (Rust) bring them back to the project folder; the server then finds the files by the end of their path.
 
@@ -166,19 +166,21 @@ reads them (without it, drag the files into the view). Set a breakpoint by click
 ## GDB
 
 The `nwasabi` server can offer a **GDB server**: a debugger (GDB, or an editor that drives it) connects to it as to a debug
-probe, and drives **the page's emulation**: what GDB does (steps, breakpoints, memory) shows in the page, and the other way around.
+probe, and drives **the emulation the page shows**: what GDB does (steps, breakpoints, memory) shows in the page, and the other way around.
 
 ```sh
 nwasabi --nwa game.nwa --gdb 3333
 ```
 
 It is **not enabled by default**, neither on the server side nor on the page side: the page must explicitly accept a debugger (the
-"Accept a GDB debugger" checkbox in the GDB view, unchecked at each opening). As long as it is not checked, a connection is refused.
-The server acts as an intermediary: the page fetches the debugger's commands through a long request and answers them.
+"Accept a GDB debugger" checkbox in the GDB view, unchecked at each opening), or the server must be started with `--gdb-accept`. As long as
+that is not the case, a connection is refused. With `--gdb`, the server runs the emulation: the debugger connects to it
+directly, and the page displays it.
 
-For GDB to know the **functions, lines and variables**, give it the app linked in ELF format (the
+For GDB to know the **functions, lines and variables**, give it the app linked in ELF format: the server writes it
+with `--elf-out game.elf`, always for the device it runs (model and firmware included). Without this option: the
 "Download the application's ELF" button in the GDB view, or `nwasabi-cli link game.nwa --elf game.elf` with the same `--model` and the same `--firmware`
-as the page: the addresses depend on them):
+as the page, because the addresses depend on them:
 
 ```
 (gdb) file game.elf
@@ -198,6 +200,8 @@ What is supported: reading and writing registers and memory, breakpoints, watchp
 Good to know:
 
 - only one debugger at a time;
+- reloading the app (or changing model) ends the current session: GDB learns that the program has exited, and the next
+  session starts again with the new ELF (see [When the app is reloaded](./server.md#when-the-app-is-reloaded));
 - the server only listens on this machine (`--host` changes the address): do not open this port to a network you do not
   trust, because a debugger can modify memory and registers;
 - for a debugger without an open page, `--gdb-headless 3333` (with `--nwa`) starts a separate emulation, which loads the app
@@ -210,8 +214,17 @@ Good to know:
 
 What Nwasabi speaks is the GDB protocol (see [GDB](#gdb)). Any editor that can drive GDB on a remote target can therefore
 connect to it, without any Nwasabi-specific extension: the server (`--gdb 3333`) plays the role of the debug probe, and the app linked in
-ELF format (`nwasabi-cli link game.nwa --elf game.elf`) that of the program to debug. The web page must have accepted the debugger (checkbox of the GDB view),
-or the server must be started with `--gdb-headless 3333`, which does not need a page.
+ELF format (`--elf-out game.elf`) that of the program to debug. The debugger must be accepted (checkbox of the GDB view, or `--gdb-accept`), or the
+server must be started with `--gdb-headless 3333`, which does not need a page.
+
+So that a single key (F5) chains everything, start the server once:
+
+```sh
+nwasabi --nwa game.nwa --src . --gdb 3333 --gdb-accept --auto-reload --elf-out game.elf --open
+```
+
+Each time debugging starts, the editor rebuilds the app; the server sees the new `.nwa`, reloads it and writes the new ELF;
+the task waits for that to be done (`/__nwasabi/elf/wait`), then GDB connects with the right symbols.
 
 ### Visual Studio Code
 
@@ -231,7 +244,23 @@ With Microsoft's C/C++ extension, a `.vscode/launch.json` that connects to the s
       "miDebuggerPath": "gdb-multiarch",
       "miDebuggerServerAddress": "127.0.0.1:3333",
       "stopAtEntry": false,
-      "preLaunchTask": "elf"
+      "preLaunchTask": "build"
+    }
+  ]
+}
+```
+
+`"program"` is the `--elf-out` file. The `build` task of a `.vscode/tasks.json` builds, then waits for the server to have reloaded
+the app and written its ELF:
+
+```json
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "shell",
+      "command": "make game.nwa && curl -sf 'http://127.0.0.1:8080/__nwasabi/elf/wait?timeout=10000'"
     }
   ]
 }

@@ -11,9 +11,11 @@ type Stamps = Record<keyof typeof PARTS, string | null>;
 
 const PARTS = { nwa: "app", data: "app", flash: "flash", nmk: "nmk", nfs: "nfs", nds: "nds" } as const;
 
-export const server = reactive<{ active: boolean; stale: Part[] }>({
+export const server = reactive<{ active: boolean; stale: Part[]; autoReload: boolean }>({
   /** Le serveur `nwasabi` répond-il ? */
   active: false,
+  /** The server was started with `--auto-reload`: automatic reload whatever the setting (not remembered). */
+  autoReload: false,
   /** Ce qui a changé sur le disque sans être rechargé. */
   stale: [],
 });
@@ -44,6 +46,8 @@ async function stamps(): Promise<Stamps | null> {
 export async function baseline() {
   known = latest = await stamps();
   server.active = known !== null;
+  const emulation = server.active ? await json("__nwasabi/emulation") : null;
+  server.autoReload = emulation?.ok ? (await emulation.json()).autoReload === true : false;
 }
 
 /**

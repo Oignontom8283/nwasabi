@@ -78,8 +78,10 @@ watch(() => state.revision, load);
       </template>
       <div v-if="server.active" class="row" :title="t('settings.autoReloadHint')">
         <label for="auto">{{ t("settings.autoReload") }}</label>
-        <input id="auto" v-model="ui.autoReload" type="checkbox" />
+        <input v-if="server.autoReload" id="auto" type="checkbox" checked disabled />
+        <input v-else id="auto" v-model="ui.autoReload" type="checkbox" />
       </div>
+      <p v-if="server.autoReload" class="muted help">{{ t("settings.autoReloadForced") }}</p>
       <p v-if="server.active" class="muted help">{{ t("settings.autoReloadHint") }}</p>
     </section>
 

@@ -12,6 +12,8 @@ export const gdb = reactive({
   port: 0,
   /** A debugger is accepted (by this page, another one, or the server's option); never remembered from one visit to the next. */
   enabled: false,
+  /** Accepted by the server's option (`--gdb-accept`): the page cannot refuse it. */
+  forced: false,
   /** Number of debuggers connected. */
   clients: 0,
   error: "",
@@ -26,6 +28,7 @@ export async function probeGdb(): Promise<void> {
     gdb.port = Number(status.port ?? 0);
     gdb.clients = Number(status.clients ?? 0);
     gdb.enabled = status.attached === true;
+    gdb.forced = status.forced === true;
   } catch {
     gdb.available = false;
   }

@@ -1,6 +1,6 @@
 ---
 title: "The web page"
-description: "The web emulator: the Worker that carries the emulation, typed calls between the page and the Worker, pacing, the screen sent frame by frame, GIF, file persistence and the GDB bridge."
+description: "The web emulator: the Worker that carries the emulation, typed calls between the page and the Worker, pacing, the screen sent frame by frame, GIF, file persistence, emulation by the server and GDB."
 ---
 
 # The web page
@@ -73,9 +73,11 @@ A canvas cannot be shared between two threads: transferring the page's canvas to
 The calculator's files (`.py`…) are copied from one device to the next (`carryFiles`, `restoreFiles`): when the user restarts, or changes model or layout, the device is **rebuilt** and receives the files of the old one. Breakpoints follow in the same way (`breakpoints`, `restoreBreakpoints`)
 and are **reset when the app changes** (`breakpointsApp`). The "Keep your files" option copies the files into the browser (`persist.ts`, IndexedDB) at each change (`filesChanged`).
 
-## GDB bridge
+## Emulation by the server and GDB
 
-If the page is served by `nwasabi`, the GDB view (`GdbView.vue`, `gdbBridge.ts`) polls `/__nwasabi/gdb/next` with a **long request** and runs each debugger command in the Worker, then posts the response. The page's GDB console (`gdbConsole.ts`) is a small
+Served by `nwasabi --gdb`, the page does not start its Worker: `remoteEmulation.ts` connects to the server through a WebSocket and offers **the same functions** (`WorkerApi`), so the rest of the page does not know where the emulation runs. The screen arrives as raw pixels (RGB565), drawn in an `OffscreenCanvas` from which the displayed image, the screenshot and the GIF come. A hidden tab no longer pauses the emulation: it belongs to the server (see [The server](./server.md#the-emulation-in-the-server)).
+
+The GDB view (`GdbView.vue`, `gdbBridge.ts`) only tells the server whether the page accepts a debugger (`/__nwasabi/gdb/accept`): the debugger connects to the server's device. The page's GDB console (`gdbConsole.ts`) is a small
 GDB-style command interpreter on top of session requests.
 
 ## Tests
@@ -93,7 +95,8 @@ the documentation site at `/emulator/`.
 | [`components/`](code:web/src/components/) | the Vue components |
 | [`persist.ts`](code:web/src/persist.ts), [`idb.ts`](code:web/src/idb.ts) | file persistence |
 | [`serverLink.ts`](code:web/src/serverLink.ts) | reloading by the server |
-| [`gdbBridge.ts`](code:web/src/gdbBridge.ts) | the GDB bridge |
+| [`remoteEmulation.ts`](code:web/src/remoteEmulation.ts) | emulation by the server (`--gdb`) |
+| [`gdbBridge.ts`](code:web/src/gdbBridge.ts) | accepting a debugger |
 | [`locales/`](code:web/src/locales/) | French and English translations |
 | [`vite.config.ts`](code:web/vite.config.ts) | the build |
 

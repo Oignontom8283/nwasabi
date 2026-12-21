@@ -1,6 +1,6 @@
 ---
 title: "La page web"
-description: "L'émulateur web : Worker qui porte l'émulation, appels typés entre la page et le Worker, cadence, écran envoyé image par image, GIF, conservation des fichiers et pont GDB."
+description: "L'émulateur web : Worker qui porte l'émulation, appels typés entre la page et le Worker, cadence, écran envoyé image par image, GIF, conservation des fichiers, émulation par le serveur et GDB."
 ---
 
 # La page web
@@ -73,9 +73,11 @@ Un canvas ne se partage pas entre deux fils : transférer le canvas de la page a
 Les fichiers de la calculatrice (`.py`…) sont copiés d'un appareil à l'autre (`carryFiles`, `restoreFiles`) : quand l'utilisateur relance, change de modèle ou de disposition, l'appareil est **refait** et reçoit les fichiers de l'ancien. Les points d'arrêt suivent de même (`breakpoints`, `restoreBreakpoints`)
 et sont **remis à zéro quand l'application change** (`breakpointsApp`). L'option « Conserver vos fichiers » recopie les fichiers dans le navigateur (`persist.ts`, IndexedDB) à chaque modification (`filesChanged`).
 
-## Pont GDB
+## Émulation par le serveur et GDB
 
-Si la page est servie par `nwasabi`, la vue GDB (`GdbView.vue`, `gdbBridge.ts`) interroge `/__nwasabi/gdb/next` en **requête longue** et exécute chaque commande du débogueur dans le Worker, puis poste la réponse. La console GDB de la page (`gdbConsole.ts`) est un petit
+Servie par `nwasabi --gdb`, la page ne lance pas son Worker : `remoteEmulation.ts` se connecte au serveur par une WebSocket et offre **les mêmes fonctions** (`WorkerApi`), de sorte que le reste de la page ne sait pas où tourne l'émulation. L'écran arrive en pixels bruts (RGB565), dessinés dans un `OffscreenCanvas` d'où partent l'image affichée, la capture et le GIF. Un onglet caché ne met plus l'émulation en pause : elle appartient au serveur (voir [Le serveur](./server.md#l-emulation-dans-le-serveur)).
+
+La vue GDB (`GdbView.vue`, `gdbBridge.ts`) dit seulement au serveur si la page accepte un débogueur (`/__nwasabi/gdb/accept`) : le débogueur se branche sur l'appareil du serveur. La console GDB de la page (`gdbConsole.ts`) est un petit
 interpréteur de commandes à la GDB au-dessus des requêtes de session.
 
 ## Tests
@@ -93,7 +95,8 @@ le site de documentation à `/emulator/`.
 | [`components/`](code:web/src/components/) | les composants Vue |
 | [`persist.ts`](code:web/src/persist.ts), [`idb.ts`](code:web/src/idb.ts) | conservation des fichiers |
 | [`serverLink.ts`](code:web/src/serverLink.ts) | rechargement par le serveur |
-| [`gdbBridge.ts`](code:web/src/gdbBridge.ts) | le pont GDB |
+| [`remoteEmulation.ts`](code:web/src/remoteEmulation.ts) | l'émulation par le serveur (`--gdb`) |
+| [`gdbBridge.ts`](code:web/src/gdbBridge.ts) | l'acceptation d'un débogueur |
 | [`locales/`](code:web/src/locales/) | traductions françaises et anglaises |
 | [`vite.config.ts`](code:web/vite.config.ts) | la construction |
 

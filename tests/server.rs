@@ -11,6 +11,8 @@ use nwasabi::json::{self, Value};
 struct Server {
     child: Child,
     address: String,
+    /// The GDB port's address, with `--gdb`.
+    gdb: Option<String>,
 }
 
 impl Drop for Server {
@@ -27,17 +29,29 @@ fn start(args: &[&str]) -> Server {
         .stdout(Stdio::piped())
         .spawn()
         .expect("lancement de nwasabi");
+    // With `--gdb`, a line gives the GDB address first.
+    let mut reader = BufReader::new(child.stdout.take().unwrap());
     let mut line = String::new();
-    BufReader::new(child.stdout.take().unwrap())
-        .read_line(&mut line)
-        .unwrap();
+    let mut gdb = None;
+    loop {
+        line.clear();
+        reader.read_line(&mut line).unwrap();
+        match line.strip_prefix("GDB: ") {
+            Some(rest) => gdb = rest.split_whitespace().next().map(str::to_owned),
+            None => break,
+        }
+    }
     let address = line
         .trim()
         .strip_prefix("http://")
         .and_then(|a| a.strip_suffix('/'))
         .unwrap_or_else(|| panic!("première ligne inattendue : {line:?}"))
         .to_owned();
-    Server { child, address }
+    Server {
+        child,
+        address,
+        gdb,
+    }
 }
 
 /// Envoie une requête brute et rend (code, corps).
@@ -436,4 +450,123 @@ fn compresses_the_site_for_browsers_that_accept_gzip() {
     let raw = format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
     let (head, _) = request_with_headers(&server, &raw);
     assert!(!head.contains("content-encoding"), "{head}");
+}
+
+/// A GDB packet sent, its answer read (the acknowledgements `+` are skipped).
+fn gdb_ask(stream: &mut TcpStream, data: &str) -> String {
+    let sum = data.bytes().fold(0u8, |a, b| a.wrapping_add(b));
+    stream
+        .write_all(format!("${data}#{sum:02x}").as_bytes())
+        .unwrap();
+    gdb_read(stream)
+}
+
+fn gdb_read(stream: &mut TcpStream) -> String {
+    let mut packet = Vec::new();
+    let mut byte = [0u8];
+    loop {
+        stream.read_exact(&mut byte).unwrap();
+        if byte[0] == b'$' {
+            break;
+        }
+    }
+    loop {
+        stream.read_exact(&mut byte).unwrap();
+        if byte[0] == b'#' {
+            break;
+        }
+        packet.push(byte[0]);
+    }
+    let mut sum = [0u8; 2];
+    stream.read_exact(&mut sum).unwrap();
+    stream.write_all(b"+").unwrap();
+    String::from_utf8(packet).unwrap()
+}
+
+#[test]
+fn with_gdb_the_server_runs_the_app_writes_its_elf_and_ends_a_session_when_the_app_is_rebuilt() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = dir.path().join("app.nwa");
+    let elf = dir.path().join("app.elf");
+    std::fs::copy("tests/apps/bin/debugme.nwa", &app).unwrap();
+    let server = start(&[
+        "--nwa",
+        app.to_str().unwrap(),
+        "--gdb",
+        "0",
+        "--gdb-accept",
+        "--auto-reload",
+        "--elf-out",
+        elf.to_str().unwrap(),
+    ]);
+    let (_, body) = get(&server, "/__nwasabi/emulation");
+    let emulation = json::parse(&String::from_utf8(body).unwrap()).unwrap();
+    assert_eq!(emulation["server"], true);
+    assert_eq!(emulation["autoReload"], true);
+    // The server loaded the app and wrote its ELF before listening.
+    let first = std::fs::read(&elf).expect("ELF written at startup");
+    assert_eq!(&first[..4], b"\x7fELF");
+    assert_eq!(get(&server, "/__nwasabi/elf/wait?timeout=2000").0, 200);
+    let (_, body) = get(&server, "/__nwasabi/gdb");
+    let status = json::parse(&String::from_utf8(body).unwrap()).unwrap();
+    assert_eq!(status["attached"], true, "--gdb-accept");
+    assert_eq!(status["forced"], true);
+
+    let mut gdb = TcpStream::connect(server.gdb.as_deref().unwrap()).unwrap();
+    gdb.set_read_timeout(Some(std::time::Duration::from_secs(10)))
+        .unwrap();
+    assert!(gdb_ask(&mut gdb, "?").starts_with("T05"));
+    assert_eq!(gdb_ask(&mut gdb, "s"), "S05");
+    // The debugger runs the app; a new build lands on disk: the session ends ("program exited").
+    gdb.write_all(b"$c#63").unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    std::fs::copy("tests/apps/bin/keys.nwa", &app).unwrap();
+    assert_eq!(gdb_read(&mut gdb), "W00");
+    // The tool waits for the new ELF, then a new session starts on the new app.
+    assert_eq!(get(&server, "/__nwasabi/elf/wait?timeout=5000").0, 200);
+    assert_ne!(
+        std::fs::read(&elf).unwrap(),
+        first,
+        "the ELF follows the app"
+    );
+    drop(gdb);
+    let mut gdb = TcpStream::connect(server.gdb.as_deref().unwrap()).unwrap();
+    gdb.set_read_timeout(Some(std::time::Duration::from_secs(10)))
+        .unwrap();
+    assert!(gdb_ask(&mut gdb, "?").starts_with("T05"));
+    assert_eq!(gdb_ask(&mut gdb, "s"), "S05");
+}
+
+#[test]
+fn debugger_options_are_checked() {
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_nwasabi"))
+            .args(["--nwa", "tests/apps/bin/keys.nwa", "--port", "0"])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let out = run(&["--gdb", "0", "--gdb-accept", "--host", "0.0.0.0"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--gdb-accept"));
+    assert_eq!(
+        run(&["--gdb-accept"]).status.code(),
+        Some(2),
+        "--gdb-accept needs --gdb"
+    );
+    let out = run(&["--elf-out", "x.elf"]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--elf-out"));
+}
+
+#[test]
+fn without_gdb_the_page_runs_the_emulation_and_waiting_for_the_elf_is_refused() {
+    let server = start(&["--nwa", "tests/apps/bin/keys.nwa", "--auto-reload"]);
+    let (_, body) = get(&server, "/__nwasabi/emulation");
+    let emulation = json::parse(&String::from_utf8(body).unwrap()).unwrap();
+    assert_eq!(emulation["server"], false);
+    assert_eq!(emulation["autoReload"], true);
+    assert_eq!(get(&server, "/__nwasabi/elf/wait").0, 409);
+    // Not a WebSocket request: refused before anything else.
+    assert_eq!(get(&server, "/__nwasabi/remote").0, 400);
 }

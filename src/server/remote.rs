@@ -9,7 +9,8 @@
 //!
 //! Several pages can be open: they all show the same device.
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -45,12 +46,19 @@ pub struct Remote {
     events: broadcast::Sender<Event>,
     /// A debugger may drive the device (accepted from a page, or by `--gdb-accept`).
     accepted: AtomicBool,
+    /// Accepted by `--gdb-accept`: the pages cannot refuse it.
+    forced: AtomicBool,
     /// Debuggers connected.
     clients: AtomicUsize,
+    /// `--elf-out`: where the ELF of the running app is written, and the device generation it was written for.
+    elf_out: Option<PathBuf>,
+    elf_generation: AtomicU64,
+    /// The stamp of the files on disk (`--nwa`, `--data`, `--flash`) that the device runs, once its ELF is written.
+    synced: Mutex<Option<String>>,
 }
 
 impl Remote {
-    pub fn new() -> Arc<Self> {
+    pub fn new(elf_out: Option<PathBuf>) -> Arc<Self> {
         Arc::new(Self {
             player: FairMutex::new(Player::new()),
             published: Mutex::new(Published {
@@ -60,7 +68,11 @@ impl Remote {
             }),
             events: broadcast::channel(64).0,
             accepted: AtomicBool::new(false),
+            forced: AtomicBool::new(false),
             clients: AtomicUsize::new(0),
+            elf_out,
+            elf_generation: AtomicU64::new(u64::MAX),
+            synced: Mutex::new(None),
         })
     }
 
@@ -68,8 +80,57 @@ impl Remote {
         self.accepted.load(Ordering::Relaxed)
     }
 
+    /// A page accepts a debugger or not; `--gdb-accept` cannot be undone from a page.
     pub fn set_accepted(&self, on: bool) {
-        self.accepted.store(on, Ordering::Relaxed);
+        self.accepted.store(on || self.forced(), Ordering::Relaxed);
+    }
+
+    /// `--gdb-accept`.
+    pub fn force_accept(&self) {
+        self.forced.store(true, Ordering::Relaxed);
+        self.accepted.store(true, Ordering::Relaxed);
+    }
+
+    pub fn forced(&self) -> bool {
+        self.forced.load(Ordering::Relaxed)
+    }
+
+    /// With `--elf-out`: writes the ELF of the running app, if the device changed since the last time.
+    pub fn write_elf(&self, player: &mut Player) {
+        let Some(path) = &self.elf_out else { return };
+        if self
+            .elf_generation
+            .swap(player.generation, Ordering::Relaxed)
+            == player.generation
+        {
+            return;
+        }
+        let reply = player.session.handle(&json!({ "cmd": "export_elf" }));
+        let Some(elf) = reply
+            .get("elf")
+            .and_then(Value::as_str)
+            .and_then(json::base64_decode)
+        else {
+            return; // no app (or not linked): nothing to write
+        };
+        if let Err(e) = write_atomic(path, &elf) {
+            eprintln!("--elf-out: {}: {e}", path.display());
+        }
+    }
+
+    /// The device now runs the files on disk with this stamp (and their ELF is written).
+    pub fn set_synced(&self, stamp: String) {
+        *self
+            .synced
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(stamp);
+    }
+
+    pub fn synced(&self) -> Option<String> {
+        self.synced
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     pub fn clients(&self) -> usize {
@@ -139,6 +200,7 @@ impl Remote {
                         player.tick(started);
                     }
                     remote.publish(&mut player, false);
+                    remote.write_elf(&mut player);
                 }
                 std::thread::sleep(frame.saturating_sub(started.elapsed()));
             }
@@ -328,15 +390,26 @@ const CHANGES: [&str; 10] = [
     "advance",
 ];
 
-/// The device as a debugger sees it: the debugger drives it, so the server's own loop stops.
-struct Debugged(Arc<Remote>);
+/// The device as a debugger sees it: the debugger drives it, so the server's own loop stops. When the device is replaced
+/// (app reloaded, model changed), the debugger is told that the program exited: its symbols and breakpoints are those of the
+/// old code, and the next session starts again with the new ELF.
+struct Debugged {
+    remote: Arc<Remote>,
+    generation: u64,
+}
 
 impl nwasabi::gdb::Debuggee for Debugged {
     fn exchange(&mut self, request: &str) -> String {
-        if !self.0.accepted() {
+        if !self.remote.accepted() {
             return json!({ "ok": false, "error": "the emulator does not accept a debugger (enable it in the page's Debugging tab, or start the server with --gdb-accept)" }).to_string();
         }
-        let mut player = self.0.lock();
+        let mut player = self.remote.lock();
+        let cmd = json::parse(request)
+            .ok()
+            .and_then(|r| r.get("cmd").and_then(Value::as_str).map(str::to_owned));
+        if player.generation != self.generation && matches!(cmd.as_deref(), Some("run" | "step")) {
+            return json!({ "ok": true, "instructions": 0, "frames": 0, "stop": { "kind": "exited", "code": 0 } }).to_string();
+        }
         player.stop();
         let reply = player.session.handle_line(request);
         // Commands that change what the page shows (registers, memory): its views read the device again.
@@ -354,13 +427,33 @@ impl nwasabi::gdb::Debuggee for Debugged {
 pub fn serve_gdb(remote: Arc<Remote>, listener: std::net::TcpListener) {
     for stream in listener.incoming().flatten() {
         remote.clients.fetch_add(1, Ordering::Relaxed);
-        if let Err(e) = nwasabi::gdb::serve_connection(&mut Debugged(Arc::clone(&remote)), stream) {
+        let generation = remote.lock().generation;
+        let mut debugged = Debugged {
+            remote: Arc::clone(&remote),
+            generation,
+        };
+        if let Err(e) = nwasabi::gdb::serve_connection(&mut debugged, stream) {
             eprintln!("GDB: connection interrupted: {e}");
         }
         remote.clients.fetch_sub(1, Ordering::Relaxed);
         let mut player = remote.lock();
         player.bump(); // the views read the device again
     }
+}
+
+/// Writes a file all at once: a temporary file in the same folder, then renamed. A debugger or an editor watching the file
+/// never reads it half-written; an unchanged content is not written again (editors would reload it).
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if std::fs::read(path).is_ok_and(|old| old == bytes) {
+        return Ok(());
+    }
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let temporary = path.with_file_name(format!(".{name}.nwasabi-tmp"));
+    std::fs::write(&temporary, bytes)?;
+    std::fs::rename(&temporary, path)
 }
 
 /// A lock taken in turn (first come, first served). The standard one lets the thread that just released it take it again at

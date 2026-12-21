@@ -111,6 +111,9 @@ pub struct Player {
     stats_at: Option<Instant>,
     stats_instructions: u64,
     stats_hits: u64,
+    /// Changes with every new device (a load, a restart, a model change, a restored state): the code is no longer at the
+    /// same addresses, so a debugger session and an exported ELF from before are out of date.
+    pub generation: u64,
 }
 
 impl Player {
@@ -134,6 +137,7 @@ impl Player {
             stats_at: None,
             stats_instructions: 0,
             stats_hits: 0,
+            generation: 0,
         };
         player.new_device();
         player
@@ -391,6 +395,7 @@ impl Player {
         self.state.time_ms = self.time();
         self.read_stdout();
         self.clear_keys();
+        self.generation += 1;
         self.bump();
         true
     }
@@ -614,6 +619,7 @@ impl Player {
 
     /// In every new device: the carried files and the known breakpoints, before the first instruction.
     fn after_new_device(&mut self) {
+        self.generation += 1;
         self.restore_files();
         for b in self.breakpoints.clone() {
             let condition = b.get("condition").cloned().unwrap_or(Value::Null);
@@ -643,6 +649,14 @@ impl Player {
             self.stats_hits = self.state.cap_hits;
         }
         serde_json::to_value(&self.state).unwrap_or(Value::Null)
+    }
+
+    pub fn state_error(&self) -> &str {
+        &self.state.error
+    }
+
+    pub fn state_needs_data(&self) -> bool {
+        self.state.needs_data
     }
 
     /// The screen in RGB565, if there is a device.

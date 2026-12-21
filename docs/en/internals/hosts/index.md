@@ -16,7 +16,7 @@ The core is pure: it does not sleep, does not read a clock, does not open a file
 | Host | File | Runs the core… | Responsibilities |
 |---|---|---|---|
 | **Web page** | `web/` (Vue 3), `emulator.worker.ts` | in WebAssembly, in a **Worker** | clock (`requestAnimationFrame` or timer), keys and gestures, screen, files, local persistence, interface |
-| **Server** | `src/server/main.rs` (`nwasabi`) | runs nothing (except `--gdb-headless`) | serves the page (embedded in the binary), relays `--nwa`, `--nmk`, `--nfs`, `--flash`, `--nds`, `--src`, GDB bridge |
+| **Server** | `src/server/` (`nwasabi`) | runs nothing, except with `--gdb` (the page's emulation) and `--gdb-headless` | serves the page (embedded in the binary), relays `--nwa`, `--nmk`, `--nfs`, `--flash`, `--nds`, `--src`, GDB server |
 | **Command line** | `src/cli/` (`nwasabi-cli`) | natively | deterministic runs, linking, disassembly, `.nrp` replay, JSON session on standard input |
 | **JS library** | `packages/js` (`@nwasabi/js`), `packages/wasm` (`@nwasabi/wasm`) | in WebAssembly (browser or Node.js) | `Player`: pacing, keys, gestures, screen in a canvas or as raw pixels |
 
@@ -24,7 +24,7 @@ The core is pure: it does not sleep, does not read a clock, does not open a file
 
 - [WebAssembly](./wasm.md): the `extern "C"` interface, shared memory, building the module
 - [The web page](./web.md): the Worker, the message protocol, the screen frame by frame
-- [The server](./server.md): routes, files given at startup, GDB bridge
+- [The server](./server.md): routes, files given at startup, emulation in the server, GDB
 - [The JavaScript library](./js-library.md): `Player`, pacing, inputs
 
 ## In the code

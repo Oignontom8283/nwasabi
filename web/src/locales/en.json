@@ -467,6 +467,7 @@
     "unavailable": "GDB server not started",
     "howToStart": "The debugger connects to the Nwasabi server, which must be started with the --gdb option (nothing listens without it):",
     "enable": "Accept a GDB debugger",
+    "forced": "Accepted by the server (--gdb-accept).",
     "enableHelp": "Off at the start and never remembered between visits. Turning it on stops the page's own execution: the debugger drives it.",
     "connect": "Connect",
     "statusOff": "Off: the server refuses debuggers.",
@@ -890,6 +891,7 @@
       "last_reset_type": "0 hardware, 1 software."
     },
     "autoReload": "Reload the server's files automatically",
+    "autoReloadForced": "Imposed by the server (--auto-reload).",
     "autoReloadHint": "With the Nwasabi server: when the application, data, mapping, files or state change on disk, the page reloads them by itself. Otherwise a “Reload” button (or Ctrl + R) appears.",
     "page": "This page",
     "keep": {

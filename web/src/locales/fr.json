@@ -467,6 +467,7 @@
     "unavailable": "Serveur GDB non lancé",
     "howToStart": "Le débogueur se branche sur le serveur Nwasabi, qui doit être lancé avec l'option --gdb (rien n'écoute sans elle) :",
     "enable": "Accepter un débogueur GDB",
+    "forced": "Accepté par le serveur (--gdb-accept).",
     "enableHelp": "Désactivé au départ et jamais retenu d'une visite à l'autre. L'activer arrête l'exécution de la page : c'est le débogueur qui la conduit.",
     "connect": "Se connecter",
     "statusOff": "Désactivé : le serveur refuse les débogueurs.",
@@ -890,6 +891,7 @@
       "last_reset_type": "0 matériel, 1 logiciel."
     },
     "autoReload": "Recharger automatiquement les fichiers du serveur",
+    "autoReloadForced": "Imposé par le serveur (--auto-reload).",
     "autoReloadHint": "Avec le serveur Nwasabi : quand l'application, les données, le mapping, les fichiers ou l'état changent sur le disque, la page les recharge toute seule. Sans cela, un bouton « Recharger » (ou Ctrl + R) apparaît.",
     "page": "Cette page",
     "keep": {

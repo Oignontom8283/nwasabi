@@ -38,7 +38,7 @@ flowchart LR
 | C++ and Rust | qualified names, classes, variants, methods, readable names | [C++ and Rust](./languages.md) |
 | history | going back in time with restore points and replay | [History](./history.md) |
 | session | JSON protocol, effects on the history | [The session](./session.md) |
-| GDB | Remote Serial Protocol, bridge with the page | [GDB server](./gdb.md) |
+| GDB | Remote Serial Protocol, the server's device | [GDB server](./gdb.md) |
 
 ## Without debug information
 
@@ -58,7 +58,7 @@ symbols of the `.nwa` file (which give the function names). `step` and `next` be
 |---|---|
 | [`src/debuginfo/`](code:src/debuginfo/) | DWARF reading, types, values, expressions, stack |
 | [`src/session/`](code:src/session/) | the session, the history, the source commands |
-| [`src/gdb/`](code:src/gdb/) | the GDB server and the bridge |
+| [`src/gdb/`](code:src/gdb/) | the GDB server |
 | [`src/symbols.rs`](code:src/symbols.rs) | readable names (demangling) |
 | [`web/src/gdbConsole.ts`](code:web/src/gdbConsole.ts) | the GDB-style console of the page |
 | [`web/src/components/debug/`](code:web/src/components/debug/) | the views of the Debug tab |
