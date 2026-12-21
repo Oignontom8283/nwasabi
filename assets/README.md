@@ -1,12 +1,12 @@
-# Ressources graphiques
+# Graphic assets
 
-| Fichier | Origine | Licence |
+| File | Origin | License |
 | --- | --- | --- |
-| `logo/logo.svg`, `logo/logo-bordered.svg` | Créés pour nwasabi | Ceux du dépôt (AGPL-3.0) |
-| `icons/floppy.svg` | Créé pour nwasabi | Ceux du dépôt (AGPL-3.0) |
+| `logo/logo.svg`, `logo/logo-bordered.svg` | Created for nwasabi | Those of the repository (AGPL-3.0) |
+| `icons/floppy.svg` | Created for nwasabi | Those of the repository (AGPL-3.0) |
 | `icons/github.svg` | Octicons `mark-github` (1) | MIT |
-| Tous les autres fichiers de `icons/` (dont `burger`, `home`, `back` et `power`, lus aussi pour dessiner les touches de la calculatrice) | Créés pour nwasabi (dessin en traits, 24 × 24) | Ceux du dépôt (AGPL-3.0) |
+| All the other files in `icons/` (including `burger`, `home`, `back` and `power`, also read to draw the calculator keys) | Created for nwasabi (line drawing, 24 × 24) | Those of the repository (AGPL-3.0) |
 
-1. [Octicons](https://github.com/primer/octicons), de GitHub, sous licence MIT. Le fichier d'origine a seulement reçu l'attribut `fill="currentColor"`, pour prendre la couleur du texte. « GitHub » et son logo sont des marques de GitHub, Inc. : l'icône ne sert qu'à renvoyer vers le dépôt.
+1. [Octicons](https://github.com/primer/octicons), by GitHub, under the MIT license. The original file only received the `fill="currentColor"` attribute, so it takes the text color. "GitHub" and its logo are trademarks of GitHub, Inc.: the icon is only used to link to the repository.
 
-Les icônes sont chargées par l'interface web (`web/src/components/Icon.vue`), qui les lit dans `icons/` ; le logo est lu par `Logo.vue` et la page de l'émulateur (icône de l'onglet), les deux logos aussi par la documentation (copiés par `just docs-emulator`).
+The icons are loaded by the web interface (`web/src/components/Icon.vue`), which reads them from `icons/`; the logo is read by `Logo.vue` and the emulator page (tab icon), and both logos by the documentation (copied by `just docs-emulator`).

@@ -4,8 +4,8 @@ version = "0.88.0"
 edition = "2024"
 default-run = "nwasabi"
 description = "Emulator for the external apps (.nwa) of NumWorks calculators: Cortex-M7 core, WebAssembly, local server, CLI and GDB debugging"
-# AGPL-3.0 avec une permission supplémentaire, l'exception de liaison du fichier `LINKING-EXCEPTION`. Une exception qui
-# n'est pas dans la liste SPDX s'écrit `AdditionRef-…` (expression SPDX 3, acceptée par crates.io et npm).
+# AGPL-3.0 with an additional permission, the linking exception of the `LINKING-EXCEPTION` file. An exception that
+# is not in the SPDX list is written `AdditionRef-…` (SPDX 3 expression, accepted by crates.io and npm).
 license = "AGPL-3.0-only WITH AdditionRef-nwasabi-linking-exception"
 authors = ["Oignontom8283"]
 repository = "https://github.com/Oignontom8283/nwasabi"
@@ -14,28 +14,28 @@ readme = "README.md"
 rust-version = "1.88"
 keywords = ["numworks", "emulator", "wasm", "cortex-m", "gdb"]
 categories = ["emulators", "wasm", "development-tools::debugging"]
-# Le paquet publié ne contient que ce qui sert à compiler : le code (`src/`), le script de
-# construction et les sources de l'interface web. Ni les tests (et leurs références), ni l'exemple,
-# ni les recettes `just`.
+# The published package contains only what is needed to build: the code (`src/`), the build
+# script and the sources of the web interface. No tests (nor their references), no example,
+# no `just` recipes.
 exclude = ["/tests", "/example", "/docs", "/packages/wasm", "/justfile", "/web/node_modules", "/web/dist", "/local"]
 
-# docs.rs compile sans réseau : sans la feature `serve`, `build.rs` ne construit pas l'interface web (qui demande npm).
+# docs.rs builds without a network: without the `serve` feature, `build.rs` does not build the web interface (which needs npm).
 [package.metadata.docs.rs]
 no-default-features = true
 targets = ["x86_64-unknown-linux-gnu"]
 
 [lib]
 path = "src/lib.rs"
-# `cdylib` produit le module WebAssembly (feature `wasm`) ; `rlib` sert aux binaires et aux tests.
+# `cdylib` produces the WebAssembly module (feature `wasm`); `rlib` is used by the binaries and the tests.
 crate-type = ["rlib", "cdylib"]
 
-# `nwasabi` : serveur web pour essayer l'émulateur (embarque la page de démonstration et la version WebAssembly).
+# `nwasabi`: web server to try the emulator (embeds the demo page and the WebAssembly version).
 [[bin]]
 name = "nwasabi"
 path = "src/server/main.rs"
 required-features = ["serve"]
 
-# `nwasabi-cli` : outil de test natif en ligne de commande (le cœur est compilé dans le binaire).
+# `nwasabi-cli`: native command-line test tool (the core is compiled into the binary).
 [[bin]]
 name = "nwasabi-cli"
 path = "src/cli/main.rs"
@@ -76,11 +76,11 @@ predicates = "3.1.4"
 proptest = "1.12.0"
 tempfile = "3.27.0"
 
-# Les tests du corpus exécutent des dizaines de millions d'instructions émulées.
+# The corpus tests run tens of millions of emulated instructions.
 [profile.test]
 opt-level = 2
 
-# Module WebAssembly livré au navigateur : petit et rapide (`just build-wasm`).
+# WebAssembly module delivered to the browser: small and fast (`just build-wasm`).
 [profile.wasm]
 inherits = "release"
 opt-level = 3
@@ -89,18 +89,18 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
-# `build.rs` réécrit le package.json des workspaces npm (dépendance de compilation : absente du binaire).
+# `build.rs` rewrites the package.json of the npm workspaces (build dependency: absent from the binary).
 [build-dependencies]
 serde_json = "1"
 
-# Binaires natifs (`cargo install nwasabi`, `just build-server`) : édition de liens globale et une seule unité de compilation, pour
-# des exécutions plus rapides et des binaires plus petits ; les informations de débogage de Nwasabi lui-même sont retirées.
+# Native binaries (`cargo install nwasabi`, `just build-server`): global linking and a single compilation unit, for
+# faster runs and smaller binaries; the debug information of Nwasabi itself is stripped.
 [profile.release]
 lto = true
 codegen-units = 1
 strip = true
 
-# Mesure de la vitesse réelle du processeur émulé : `cargo bench --bench cpu` (jamais lancée par `cargo test`).
+# Measures the real speed of the emulated processor: `cargo bench --bench cpu` (never run by `cargo test`).
 [[bench]]
 name = "cpu"
 harness = false

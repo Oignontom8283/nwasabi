@@ -1,9 +1,9 @@
-# Met en ligne le site de documentation (nwasabi.org) quand la documentation change sur main, sans attendre une release :
-# le site construit est poussé sur la branche `gh-pages`, que Cloudflare Pages publie.
+# Publishes the documentation site (nwasabi.org) when the documentation changes on main, without waiting for a release:
+# the built site is pushed to the `gh-pages` branch, which Cloudflare Pages publishes.
 #
-# Le site reprend l'émulateur joint à la dernière release, sans compiler le cœur : l'émulateur en ligne est toujours la
-# version publiée. Tant qu'aucune release n'existe, il est construit depuis main. Une release met aussi le site en ligne
-# (release.yml), avec son propre émulateur.
+# The site reuses the emulator attached to the latest release, without compiling the core: the online emulator is always the
+# published version. As long as no release exists, it is built from main. A release also publishes the site
+# (release.yml), with its own emulator.
 
 name: Site
 
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   site:
-    name: construction et publication du site
+    name: build and publish the site
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,14 +33,14 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: just
-      - name: Émulateur de la dernière release
+      - name: Emulator of the latest release
         id: release
         run: |
           if gh release download --pattern 'nwasabi-emulator-*.zip' --dir release; then
             unzip -q release/nwasabi-emulator-*.zip -d release/emulator
             echo "found=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Aucune release : l'émulateur est construit depuis main."
+            echo "No release: the emulator is built from main."
           fi
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,16 +1,16 @@
-<!-- Merci pour votre contribution ! Le guide de contribution (CONTRIBUTING.md) détaille ce qui est attendu. -->
+<!-- Thank you for your contribution! The contribution guide (CONTRIBUTING.md) details what is expected. -->
 
-## Ce que fait cette pull request
+## What this pull request does
 
-<!-- Le changement et sa raison, en quelques phrases écrites par vous. Lien vers l'issue s'il y en a une : « Corrige #123 ». -->
+<!-- The change and its reason, in a few sentences written by you. Link to the issue if there is one: "Fixes #123". -->
 
-## Comment il a été vérifié
+## How it was checked
 
-<!-- Les tests ajoutés ou modifiés, ce que vous avez essayé à la main (application, navigateur, système). -->
+<!-- The tests added or changed, what you tried by hand (app, browser, system). -->
 
-## Avant de demander une relecture
+## Before asking for a review
 
-- [ ] `just ci` passe en local (formatage, clippy, tests).
-- [ ] Les tests couvrent le changement, ou j'explique ci-dessus pourquoi ce n'est pas possible.
-- [ ] La documentation (`docs/`) est à jour si un format, une commande, une API ou un mécanisme a changé.
-- [ ] L'historique est propre : des commits `type(scope): sujet` en anglais, sans co-auteur IA.
+- [ ] `just ci` passes locally (formatting, clippy, tests).
+- [ ] The tests cover the change, or I explain above why that is not possible.
+- [ ] The documentation (`docs/`) is up to date if a format, a command, an API or a mechanism changed.
+- [ ] The history is clean: `type(scope): subject` commits in English, with no AI co-author.

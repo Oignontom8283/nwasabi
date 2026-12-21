@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: Documentation
     url: https://nwasabi.org
-    about: Guides, formats de fichiers, fonctionnement interne de l'émulateur.
-  - name: Faille de sécurité
+    about: Guides, file formats, internals of the emulator.
+  - name: Security vulnerability
     url: https://github.com/Oignontom8283/nwasabi/security/policy
-    about: À signaler en privé au mainteneur, pas dans une issue publique (la politique de sécurité dit comment).
+    about: Report it privately to the maintainer, not in a public issue (the security policy explains how).

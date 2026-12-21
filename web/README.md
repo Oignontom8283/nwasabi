@@ -1,24 +1,24 @@
 # web
 
-Interface web de nwasabi (Vue 3 + Vite). Elle est construite automatiquement quand on compile le
-serveur (`cargo build`, `cargo install --path .`) : le script `build.rs` s'en occupe, le résultat est
-embarqué dans le binaire `nwasabi`.
+The nwasabi web interface (Vue 3 + Vite). It is built automatically when the server is compiled
+(`cargo build`, `cargo install --path .`): the `build.rs` script takes care of it, and the result is
+embedded in the `nwasabi` binary.
 
-## Ce qu'il faut sur la machine
+## What the machine needs
 
-- Rust avec `rustup` (le script installe lui-même la cible `wasm32-unknown-unknown`) ;
-- Node.js et `npm` (version 18 ou plus récente) ; les dépendances de `web/package.json` sont
-  installées par `npm ci` au premier passage.
+- Rust with `rustup` (the script installs the `wasm32-unknown-unknown` target itself);
+- Node.js and `npm` (version 18 or newer); the dependencies of `web/package.json` are
+  installed by `npm ci` on the first run.
 
-## Compiler sans Node
+## Building without Node
 
-`NWASABI_NO_WEB=1 cargo build` compile un serveur sans interface : il affiche une page qui explique
-comment l'obtenir. La ligne de commande (`--no-default-features --features cli`) et le module
-WebAssembly n'ont jamais besoin de Node.
+`NWASABI_NO_WEB=1 cargo build` builds a server without the interface: it shows a page that explains
+how to get it. The command line (`--no-default-features --features cli`) and the WebAssembly module
+never need Node.
 
-## Travailler sur l'interface
+## Working on the interface
 
-`just emulator` (alias `emu`, `web`) construit le module WebAssembly puis le site dans `web/dist/`
-(ignoré par git), en sautant ce qui est déjà à jour. `npm run dev` lance Vite avec rechargement à
-chaud ; il lit le module construit par `just build-wasm`. `just docs` assemble le site de
-documentation (VitePress) qui contient cet émulateur à l'adresse `/emulator/`.
+`just emulator` (aliases `emu`, `web`) builds the WebAssembly module then the site in `web/dist/`
+(ignored by git), skipping what is already up to date. `npm run dev` runs Vite with hot
+reload; it reads the module built by `just build-wasm`. `just docs` assembles the documentation
+site (VitePress) that contains this emulator at `/emulator/`.

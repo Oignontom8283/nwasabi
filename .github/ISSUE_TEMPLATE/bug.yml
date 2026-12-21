@@ -1,40 +1,40 @@
 name: Bug
-description: Une application se comporte autrement que sur la calculatrice, l'émulateur plante, un outil donne un résultat faux…
+description: An app behaves differently from the calculator, the emulator crashes, a tool gives a wrong result…
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Merci de prendre le temps de signaler un problème. Avant d'écrire, un coup d'œil à la page
-        [Compatibilité et limites](https://nwasabi.org/fr/reference/compatibility) : ce qui n'est pas encore émulé y est listé.
+        Thank you for taking the time to report a problem. Before writing, have a look at the page
+        [Compatibility and limits](https://nwasabi.org/en/reference/compatibility): what is not emulated yet is listed there.
   - type: textarea
     id: what
     attributes:
-      label: Ce qui se passe
-      description: Ce que vous avez fait, ce que vous attendiez, ce qui s'est passé à la place.
+      label: What happens
+      description: What you did, what you expected, what happened instead.
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
-      label: Pour le reproduire
+      label: How to reproduce it
       description: |
-        Les étapes, l'application (`.nwa`, avec un lien si elle est publique) et les fichiers utiles (`.nmk`, `.nfs`, `.nds`…).
-        Un enregistrement `.nrp` (`nwasabi-cli run … --record fichier.nrp`) ou un état `.nds` aide beaucoup.
-      placeholder: "1. Ouvrir …\n2. Appuyer sur …\n3. …"
+        The steps, the app (`.nwa`, with a link if it is public) and the useful files (`.nmk`, `.nfs`, `.nds`…).
+        A `.nrp` recording (`nwasabi-cli run … --record file.nrp`) or a `.nds` state helps a lot.
+      placeholder: "1. Open …\n2. Press …\n3. …"
     validations:
       required: true
   - type: dropdown
     id: host
     attributes:
-      label: Où
+      label: Where
       multiple: true
       options:
-        - Émulateur web (nwasabi.org ou autre site)
-        - Serveur local nwasabi
+        - Web emulator (nwasabi.org or another site)
+        - Local nwasabi server
         - nwasabi-cli
-        - Bibliothèque @nwasabi/js ou @nwasabi/wasm
-        - Crate Rust nwasabi
+        - "@nwasabi/js or @nwasabi/wasm library"
+        - nwasabi Rust crate
         - Documentation
     validations:
       required: true
@@ -42,24 +42,24 @@ body:
     id: version
     attributes:
       label: Version
-      description: Version de nwasabi (`nwasabi --version`, `nwasabi-cli --version`, version du paquet), ou date si c'est le site en ligne.
+      description: nwasabi version (`nwasabi --version`, `nwasabi-cli --version`, package version), or date if it is the online site.
     validations:
       required: true
   - type: input
     id: system
     attributes:
-      label: Système et navigateur
+      label: System and browser
       placeholder: "Linux x86_64, Firefox 140 / Windows 11 / macOS 15, Safari…"
   - type: dropdown
     id: device
     attributes:
-      label: Et sur une vraie calculatrice ?
+      label: And on a real calculator?
       options:
-        - L'application fonctionne correctement sur la calculatrice
-        - Le même problème existe sur la calculatrice
-        - Je n'ai pas pu essayer
+        - The app works correctly on the calculator
+        - The same problem happens on the calculator
+        - I could not try
   - type: textarea
     id: more
     attributes:
-      label: Autres informations
-      description: Messages d'erreur, captures d'écran, sortie de la console, registres de faute…
+      label: Other information
+      description: Error messages, screenshots, console output, fault registers…

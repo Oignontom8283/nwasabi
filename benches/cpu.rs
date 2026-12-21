@@ -1,8 +1,8 @@
-//! La vitesse réelle du processeur émulé, en millions d'instructions par seconde (MIPS) : `cargo bench --bench cpu`.
+//! The real speed of the emulated processor, in millions of instructions per second (MIPS): `cargo bench --bench cpu`.
 //!
-//! Ce n'est pas un test : `cargo test` ne le lance jamais. Il sert à comparer avant et après un changement du code du
-//! processeur, du bus ou du noyau simulé. Chaque mesure exécute une boucle d'une application installée dans un vrai
-//! appareil ; le temps par instruction se lit en divisant la durée par `INSTRUCTIONS`.
+//! This is not a test: `cargo test` never runs it. It is used to compare before and after a change to the code of the
+//! processor, the bus or the simulated kernel. Each measurement runs a loop of an app installed in a real
+//! device; the time per instruction is the duration divided by `INSTRUCTIONS`.
 
 use divan::counter::ItemsCount;
 use divan::{Bencher, black_box};
@@ -17,10 +17,10 @@ fn main() {
     divan::main();
 }
 
-/// Instructions exécutées par mesure.
+/// Instructions run per measurement.
 const INSTRUCTIONS: u64 = 2_000_000;
 
-/// Une application dont `main` est le code Thumb donné (comme les tests, sans appel système).
+/// An app whose `main` is the given Thumb code (like the tests, without system calls).
 fn app(code: &[u16]) -> Vec<u8> {
     let bytes: Vec<u8> = code.iter().flat_map(|hw| hw.to_le_bytes()).collect();
     let mut w = ObjectWriter::new();
@@ -46,12 +46,12 @@ fn app(code: &[u16]) -> Vec<u8> {
 
 fn measure(bencher: Bencher, code: &[u16]) {
     let nwa = app(code);
-    // La boucle doit tourner jusqu'au bout du budget : sinon on mesurerait une application qui s'arrête ou plante.
+    // The loop must run to the end of the budget: otherwise we would measure an app that stops or crashes.
     let mut check = Emulator::new(Model::N0110).unwrap();
     check.install_nwa(&nwa, None).unwrap();
     assert!(
         matches!(check.run(INSTRUCTIONS), RunStop::Budget),
-        "la boucle s'arrête avant la fin du budget"
+        "the loop stops before the end of the budget"
     );
     bencher
         .counter(ItemsCount::new(INSTRUCTIONS as usize))
@@ -63,14 +63,14 @@ fn measure(bencher: Bencher, code: &[u16]) {
         .bench_local_values(|mut emu| black_box(emu.run(INSTRUCTIONS)));
 }
 
-/// Arithmétique et branchement : `adds`, `eors`, `lsls`, `subs`, `bne` (instructions de 16 bits).
+/// Arithmetic and branching: `adds`, `eors`, `lsls`, `subs`, `bne` (16-bit instructions).
 #[divan::bench]
 fn integer_loop(bencher: Bencher) {
     // movs r1, #0 ; loop: adds r0, #1 ; eors r1, r0 ; lsls r3, r1, #3 ; subs r2, r0, r1 ; b loop
     measure(bencher, &[0x2100, 0x3001, 0x4041, 0x00cb, 0x1a42, 0xe7fa]);
 }
 
-/// Lectures et écritures de la pile : `ldr`, `str`, `ldrb`, `strb`.
+/// Stack reads and writes: `ldr`, `str`, `ldrb`, `strb`.
 #[divan::bench]
 fn memory_loop(bencher: Bencher) {
     // mov r4, sp ; loop: ldr r2, [sp, #0] ; adds r2, #1 ; str r2, [sp, #0] ; ldrb r3, [r4, #4] ; strb r2, [r4, #5] ; b loop
@@ -80,7 +80,7 @@ fn memory_loop(bencher: Bencher) {
     );
 }
 
-/// Instructions de 32 bits : `mul`, `add.w`, `ldr.w`.
+/// 32-bit instructions: `mul`, `add.w`, `ldr.w`.
 #[divan::bench]
 fn thumb2_loop(bencher: Bencher) {
     // loop: mul r1, r0, r0 ; add.w r0, r1, r0 ; ldr.w r2, [sp, #8] ; b loop
@@ -90,7 +90,7 @@ fn thumb2_loop(bencher: Bencher) {
     );
 }
 
-/// Virgule flottante simple précision : `vadd.f32`, `vmul.f32`.
+/// Single-precision floating point: `vadd.f32`, `vmul.f32`.
 #[divan::bench]
 fn float_loop(bencher: Bencher) {
     // loop: vadd.f32 s0, s0, s1 ; vmul.f32 s1, s1, s0 ; b loop

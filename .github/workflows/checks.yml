@@ -1,21 +1,21 @@
-# Les vérifications du projet, appelées par ci.yml (à chaque push et pull request) et par release.yml.
+# The project checks, called by ci.yml (on every push and pull request) and by release.yml.
 #
-#   full       formatage, cohérence des versions, tous les tests (Rust, WebAssembly sous Node.js, interface web)
-#   packaging  en plus : les fichiers d'une release et le paquet crates.io, construits sans rien publier
+#   full       formatting, version consistency, all the tests (Rust, WebAssembly under Node.js, web interface)
+#   packaging  in addition: the files of a release and the crates.io package, built without publishing anything
 #
-# clippy tourne toujours.
+# clippy always runs.
 
-name: Vérifications
+name: Checks
 
 on:
   workflow_call:
     inputs:
       full:
-        description: Formatage, versions et tous les tests.
+        description: Formatting, versions and all the tests.
         type: boolean
         default: true
       packaging:
-        description: Fichiers de release et paquet crates.io, sans rien publier.
+        description: Release files and crates.io package, without publishing anything.
         type: boolean
         default: false
 
@@ -38,13 +38,13 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: just
-      # Le serveur n'a pas besoin de son interface pour être analysé : NWASABI_NO_WEB évite de la construire.
+      # The server does not need its interface to be analyzed: NWASABI_NO_WEB avoids building it.
       - run: just clippy
         env:
           NWASABI_NO_WEB: "1"
 
   format:
-    name: formatage et versions
+    name: formatting and versions
     if: inputs.full
     runs-on: ubuntu-latest
     steps:
@@ -59,7 +59,7 @@ jobs:
       - run: node tools/version.mjs check
 
   rust:
-    name: tests Rust
+    name: Rust tests
     if: inputs.full
     runs-on: ubuntu-latest
     steps:
@@ -75,13 +75,13 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: just
-      # Le test avec un vrai GDB (tests/gdb_real.rs) est ignoré sans lui.
+      # The test with a real GDB (tests/gdb_real.rs) is skipped without it.
       - run: sudo apt-get update && sudo apt-get install -y gdb-multiarch
-      # Les tests qui demandent des applications .nwa de tiers (dossier local/nwa, absent du dépôt) sont ignorés.
+      # The tests that need third-party .nwa apps (local/nwa folder, absent from the repository) are skipped.
       - run: just test
 
   web:
-    name: tests WebAssembly et interface web
+    name: WebAssembly and web interface tests
     if: inputs.full
     runs-on: ubuntu-latest
     steps:
@@ -102,7 +102,7 @@ jobs:
       - run: just test-wasm
 
   packaging:
-    name: fichiers de release et paquet crates.io
+    name: release files and crates.io package
     if: inputs.packaging
     runs-on: ubuntu-latest
     steps:
@@ -119,7 +119,7 @@ jobs:
         with:
           tool: just
       - run: just release-files
-      # Le paquet crates.io est compilé à part de l'arbre source : il reprend l'émulateur déjà construit.
+      # The crates.io package is built apart from the source tree: it reuses the already built emulator.
       - run: cargo publish --dry-run --locked
         env:
           NWASABI_WEB_DIR: ${{ github.workspace }}/web/dist

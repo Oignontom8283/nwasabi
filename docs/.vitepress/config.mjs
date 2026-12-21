@@ -2,24 +2,24 @@ import { defineConfig } from "vitepress";
 import { withMermaid } from "vitepress-plugin-mermaid";
 import { codeLinks } from "./codeLinks.mjs";
 
-// Site vitrine de nwasabi : documentation et tutoriels (pour l'instant, seulement l'accueil), avec
-// l'émulateur dans le même site statique, à l'adresse /emulator/.
+// The nwasabi showcase site: documentation and tutorials (for now, only the home page), with
+// the emulator in the same static site, at /emulator/.
 //
-// L'émulateur n'est pas une page VitePress : c'est le site de `web/`, construit par `just site` dans
-// `docs/public/emulator/` (VitePress recopie `public/` tel quel à la racine du site construit).
-// Les liens qui y mènent portent `target: "_self"` pour que VitePress les laisse au navigateur
-// au lieu de les traiter comme une page de son routeur.
+// The emulator is not a VitePress page: it is the `web/` site, built by `just site` into
+// `docs/public/emulator/` (VitePress copies `public/` as is to the root of the built site).
+// The links that lead to it carry `target: "_self"` so that VitePress leaves them to the browser
+// instead of treating them as a page of its router.
 //
-// `SITE_BASE` règle le chemin de publication quand le site n'est pas à la racine du domaine
-// (le site officiel, nwasabi.org, l'est : la CI pousse le site construit sur la branche `gh-pages`, que Cloudflare Pages publie).
+// `SITE_BASE` sets the publication path when the site is not at the root of the domain
+// (the official site, nwasabi.org, is: the CI pushes the built site to the `gh-pages` branch, which Cloudflare Pages publishes).
 const base = process.env.SITE_BASE ?? "/";
 
-// Les paramètres d'adresse qui désignent un fichier à ouvrir dans l'émulateur (voir docs/fr/guide/web-emulator.md). `lang` n'en fait pas partie : sur une page de la documentation, il appartiendra à la langue de la documentation.
+// The address parameters that name a file to open in the emulator (see docs/fr/guide/web-emulator.md). `lang` is not one of them: on a documentation page, it will belong to the language of the documentation.
 const EMULATOR_PARAMS = ["nwa", "data", "nmk", "nfs", "nds", "flash", "model", "firmware"];
 
-// En développement, le serveur de VitePress répond à `/emulator/` avec sa propre application (donc sa
-// page 404) : il ne sert que les fichiers exacts de `public/`, pas l'`index.html` d'un dossier. Ce plugin
-// (inutile dans le site construit, où le serveur statique s'en charge) renvoie la page de l'émulateur.
+// In development, the VitePress server answers `/emulator/` with its own application (so its
+// 404 page): it only serves the exact files of `public/`, not the `index.html` of a folder. This plugin
+// (useless in the built site, where the static server takes care of it) returns the emulator page.
 const emulatorIndex = {
   name: "nwasabi-emulator-index",
   configureServer(server) {
@@ -34,28 +34,28 @@ const emulatorIndex = {
   },
 };
 
-// `withMermaid` rend les blocs ```mermaid des pages en schémas.
+// `withMermaid` renders the ```mermaid blocks of the pages as diagrams.
 export default withMermaid(defineConfig({
   lang: "fr",
   title: "Nwasabi",
   description: "Émulateur d'applications externes NumWorks (.nwa) en Rust et WebAssembly",
   base,
   cleanUrls: true,
-  // Les liens `code:chemin#symbole` des pages pointent vers les lignes du code (voir codeLinks.mjs) ; un symbole disparu fait échouer la construction.
+  // The `code:path#symbol` links of the pages point to the lines of the code (see codeLinks.mjs); a symbol that disappeared makes the build fail.
   markdown: { config: (md) => md.use(codeLinks) },
   lastUpdated: true,
-  // Le titre de chaque page vient de son en-tête (`title`) : « Page | Nwasabi » dans l'onglet.
+  // The title of each page comes from its header (`title`): "Page | Nwasabi" in the tab.
   titleTemplate: ":title | Nwasabi",
-  // Étiquettes en SVG et police de repli : en HTML, les styles de VitePress (interligne des paragraphes) font couper le texte des nœuds.
+  // SVG labels and a fallback font: in HTML, the VitePress styles (paragraph line height) make the text of the nodes get cut.
   mermaid: { fontFamily: "sans-serif", htmlLabels: false, flowchart: { htmlLabels: false, padding: 16, nodeSpacing: 40, rankSpacing: 60 } },
-  // Mermaid et ses dépendances (CommonJS) doivent être préparées par Vite en développement, sinon la page reste blanche.
-  // Les schémas de Mermaid sont chargés à la demande, page par page : leurs gros fichiers ne pèsent pas sur les autres pages.
-  // `allowedHosts: true` : le serveur de dev répond quel que soit le nom de domaine utilisé (tunnel, nom local…).
+  // Mermaid and its dependencies (CommonJS) must be prepared by Vite in development, otherwise the page stays blank.
+  // The Mermaid diagrams are loaded on demand, page by page: their big files do not weigh on the other pages.
+  // `allowedHosts: true`: the dev server answers whatever domain name is used (tunnel, local name…).
   vite: { plugins: [emulatorIndex], server: { allowedHosts: true }, optimizeDeps: { include: ["mermaid"] }, build: { chunkSizeWarningLimit: 1000 } },
-  // Les logos sont ceux de `assets/logo/` : `just docs-emulator` les copie dans `public/` (VitePress ne sert que ce dossier).
-  // L'icône de l'onglet est la version à fond arrondi ; le logo de la barre et de l'accueil, la version sans fond.
-  // Une page de documentation ouverte avec un paramètre de l'émulateur (`?nwa=…`, `?flash=…`) est envoyée vers l'émulateur, paramètres
-  // et ancre conservés. Le script est le même pour toutes les pages : le chemin de l'émulateur vient de `base`.
+  // The logos are those of `assets/logo/`: `just docs-emulator` copies them into `public/` (VitePress only serves that folder).
+  // The tab icon is the rounded-background version; the logo of the bar and of the home page is the version without background.
+  // A documentation page opened with an emulator parameter (`?nwa=…`, `?flash=…`) is sent to the emulator, with its parameters
+  // and anchor kept. The script is the same for all the pages: the emulator path comes from `base`.
   head: [
     ["link", { rel: "icon", type: "image/svg+xml", href: `${base}logo-bordered.svg` }],
     ["meta", { name: "author", content: "Oignontom8283" }],
@@ -70,9 +70,9 @@ export default withMermaid(defineConfig({
       `(() => { const p = new URLSearchParams(location.search); if (${JSON.stringify(EMULATOR_PARAMS)}.some((k) => p.has(k))) location.replace(${JSON.stringify(`${base}emulator/`)} + location.search + location.hash); })()`,
     ],
   ],
-  // Une langue par dossier : `docs/fr/` donne `/fr/…`, `docs/en/` donne `/en/…`, avec les mêmes chemins. Les adresses ont toutes un
-  // préfixe de langue, pour qu'un lien écrit aujourd'hui reste valable quand une langue s'ajoute ; `/` choisit la langue du
-  // navigateur (docs/index.md). L'émulateur, à `/emulator/`, est commun aux langues.
+  // One language per folder: `docs/fr/` gives `/fr/…`, `docs/en/` gives `/en/…`, with the same paths. All the addresses have a
+  // language prefix, so that a link written today stays valid when a language is added; `/` picks the language of the
+  // browser (docs/index.md). The emulator, at `/emulator/`, is shared by the languages.
   locales: {
     fr: {
       label: "Français",
@@ -408,12 +408,12 @@ export default withMermaid(defineConfig({
   },
   themeConfig: {
     logo: "/logo.svg",
-    // Le sélecteur de langue mène à la même page dans l'autre langue : les deux langues ont les mêmes chemins.
+    // The language selector leads to the same page in the other language: both languages have the same paths.
     i18nRouting: true,
     search: { provider: "local" },
     socialLinks: [{ icon: "github", link: "https://github.com/Oignontom8283/nwasabi" }],
   },
-  // Chaque page reprend son titre et sa description dans les balises sociales (`og:`, `twitter:`).
+  // Each page reuses its title and description in the social tags (`og:`, `twitter:`).
   transformPageData(pageData) {
     const locale = { fr: "fr_FR", en: "en_US" }[pageData.relativePath.split("/")[0]];
     if (locale) (pageData.frontmatter.head ??= []).push(["meta", { property: "og:locale", content: locale }]);

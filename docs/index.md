@@ -3,9 +3,9 @@ layout: false
 title: Nwasabi
 titleTemplate: false
 description: "NumWorks emulator for .nwa apps"
-# L'adresse nue du site envoie vers la langue du navigateur si le site l'a, sinon vers l'anglais (la première de la liste),
-# comme l'émulateur. À compléter quand une langue s'ajoute. Les paramètres de l'émulateur (`?nwa=…`) sont traités avant,
-# par le script commun de config.mjs.
+# The bare address of the site sends to the browser's language if the site has it, otherwise to English (the first in the list),
+# like the emulator. To be completed when a language is added. The emulator parameters (`?nwa=…`) are handled before,
+# by the common script of config.mjs.
 head:
   - - script
     - {}
