@@ -1,15 +1,15 @@
 # tests/wasm
 
-Tests de la version WebAssembly de nwasabi. Ils s'exécutent avec Node.js : aucun navigateur
-n'est nécessaire.
+Tests of the WebAssembly version of nwasabi. They run with Node.js: no browser
+is needed.
 
-Principe : la même application `.nwa` est exécutée une fois par la version native et une fois
-par la version WebAssembly. Les deux doivent produire exactement le même écran. Les empreintes de
-référence produites par la version native sont dans `tests/golden/screens.tsv`.
+Principle: the same `.nwa` application is run once by the native version and once
+by the WebAssembly version. Both must produce exactly the same screen. The reference
+fingerprints produced by the native version are in `tests/golden/screens.tsv`.
 
-Lancer : `just test-wasm` (protocole, fichiers, réglages) ou `just test-wasm <dossier de .nwa>`
-(avec la parité d'écran sur quelques applications). Le module est construit par
-`just build-wasm` ; `NWASABI_WASM` permet d'en indiquer un autre.
+Run: `just test-wasm` (protocol, files, settings) or `just test-wasm <folder of .nwa files>`
+(with screen parity on a few applications). The module is built by
+`just build-wasm`; `NWASABI_WASM` lets you point to another one.
 
-Cargo ne regarde pas dans ce dossier (il ne prend que `tests/*.rs`) : ces tests se lancent
-séparément de `cargo test`.
+Cargo does not look in this folder (it only takes `tests/*.rs`): these tests run
+separately from `cargo test`.

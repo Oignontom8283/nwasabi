@@ -1,4 +1,4 @@
-// Comparaison d'instantanés de la mémoire (web/src/snapshot.ts).
+// Comparison of memory snapshots (web/src/snapshot.ts).
 //
 //   node tests/web/snapshot.mjs
 
@@ -18,8 +18,8 @@ const { diffBytes, compare } = await import(pathToFileURL(out).href);
 
 const a = new Uint8Array(64);
 const b = a.slice();
-b[3] = 1; b[5] = 2; // proches : une seule plage
-b[40] = 9; // loin : une autre
+b[3] = 1; b[5] = 2; // close: a single range
+b[40] = 9; // far: another one
 const changes = diffBytes(0x2000_0000, a, b);
 assert.equal(changes.length, 2);
 assert.deepEqual([changes[0].address, changes[0].length], [0x2000_0003, 3]);
@@ -27,11 +27,11 @@ assert.deepEqual([...changes[0].before], [0, 0, 0]);
 assert.deepEqual([...changes[0].after], [1, 0, 2]);
 assert.deepEqual([changes[1].address, changes[1].length], [0x2000_0028, 1]);
 assert.deepEqual(diffBytes(0, a, a), []);
-// Dernier octet différent : la plage est bien refermée.
+// Last byte different: the range is properly closed.
 const c = a.slice(); c[63] = 7;
 assert.deepEqual(diffBytes(0, a, c).map((x) => [x.address, x.length]), [[63, 1]]);
-// Deux zones.
+// Two areas.
 const snap = { takenAt: 0, parts: [{ base: 0x100, bytes: a }, { base: 0x900, bytes: a }] };
 const all = compare(snap, [{ base: 0x100, bytes: a }, { base: 0x900, bytes: c }]);
 assert.deepEqual(all.map((x) => x.address), [0x900 + 63]);
-console.log("ok   instantanés : plages regroupées, zones multiples, dernier octet");
+console.log("ok   snapshots: grouped ranges, multiple areas, last byte");

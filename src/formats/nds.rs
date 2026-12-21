@@ -1,6 +1,6 @@
 //! `.nds` — Nwasabi Dump State: the state of a paused emulation, to resume it later.
 //!
-//! The document is a JSON object whose parts are optional (see `docs/fr/reference/formats/nds.md`):
+//! The document is a JSON object whose parts are optional (see `docs/en/reference/formats/nds.md`):
 //!
 //! - `device` (always): model, firmware layout and modified profile settings;
 //! - `app`: the `.nwa` and its external data;

@@ -1,18 +1,18 @@
 # @nwasabi/js
 
-Pilote le module WebAssembly de [nwasabi](https://github.com/Oignontom8283/nwasabi), un émulateur
-d'applications externes NumWorks (`.nwa`) : parler au module, lire son écran, envoyer les touches et
-faire tourner l'application image par image dans un navigateur.
+Drives the WebAssembly module of [nwasabi](https://github.com/Oignontom8283/nwasabi), an emulator
+for NumWorks external apps (`.nwa`): talk to the module, read its screen, send keys and
+run the application frame by frame in a browser.
 
-Ce paquet **n'embarque pas** le module `.wasm` : il faut le lui fournir. Le paquet
-[`@nwasabi/wasm`](https://www.npmjs.com/package/@nwasabi/wasm) contient celui de la même version, mais
-vous pouvez aussi donner le vôtre.
+This package **does not ship** the `.wasm` module: it must be provided. The package
+[`@nwasabi/wasm`](https://www.npmjs.com/package/@nwasabi/wasm) contains the one of the same version, but
+you can also give your own.
 
-Il fonctionne dans un navigateur comme dans Node.js : rien n'y suppose un canvas ni
-`requestAnimationFrame`. L'écran sort en pixels bruts (RGB565 ou RGBA), et le rythme peut venir de
-n'importe quel `Scheduler` (par défaut `requestAnimationFrame`, sinon des minuteries à 60 Hz).
+It works in a browser as well as in Node.js: nothing in it assumes a canvas or
+`requestAnimationFrame`. The screen comes out as raw pixels (RGB565 or RGBA), and the pace can come from
+any `Scheduler` (by default `requestAnimationFrame`, otherwise 60 Hz timers).
 
-Navigateur (avec dessin dans un canvas) :
+Browser (drawing into a canvas):
 
 ```ts
 import { Player } from "@nwasabi/js";
@@ -23,63 +23,63 @@ player.attach(document.querySelector("canvas")!);
 player.load(new Uint8Array(await file.arrayBuffer()), file.name);
 ```
 
-Node.js (pixels bruts, sans canvas) :
+Node.js (raw pixels, no canvas):
 
 ```ts
 import { readFileSync } from "node:fs";
 import { Player } from "@nwasabi/js";
 
 const player = await Player.create(readFileSync("nwasabi.wasm"), {
-  onFrame: (frame) => handle(frame.rgba()), // 320×240×4 octets, ou frame.rgb565
+  onFrame: (frame) => handle(frame.rgba()), // 320×240×4 bytes, or frame.rgb565
 });
 player.load(readFileSync("app.nwa"), "app.nwa");
 ```
 
-## Vitesse du processeur
+## Processor speed
 
-Par défaut, l'application s'exécute à la fréquence du modèle émulé (192 MHz sur N0110 et N0115, 540 MHz
-sur N0120). Trois modes, que l'on peut changer à tout moment sans relancer l'application :
+By default, the application runs at the frequency of the emulated model (192 MHz on N0110 and N0115, 540 MHz
+on N0120). Three modes, which can be changed at any time without restarting the application:
 
 ```ts
-player.setSpeed("custom"); // "model" (défaut), "custom" ou "max"
-player.setCustomMhz(96);   // la fréquence du mode "custom", en MHz (192 au départ, celle du N0110)
+player.setSpeed("custom"); // "model" (default), "custom" or "max"
+player.setCustomMhz(96);   // the "custom" mode frequency, in MHz (192 initially, that of the N0110)
 ```
 
-- `"model"` : la fréquence du modèle ;
-- `"custom"` : la fréquence donnée par `setCustomMhz` ; elle est **ignorée** dans les autres modes ;
-- `"max"` : aucune limite, l'application s'exécute au plus vite (elle reste rythmée par les 60 images
-  par seconde de l'écran).
+- `"model"`: the model's frequency;
+- `"custom"`: the frequency given by `setCustomMhz`; it is **ignored** in the other modes;
+- `"max"`: no limit, the application runs as fast as possible (it is still paced by the screen's 60 frames
+  per second).
 
-Le mode et la fréquence peuvent aussi être donnés à la création (`Player.create(wasm, { speed: "custom",
-customMhz: 96 })`). `player.state.limitMhz` donne la fréquence appliquée en ce moment (`null` sans limite).
-Ce que l'application exécute vraiment par seconde ne peut pas dépasser ce que l'ordinateur sait faire :
-une fréquence très élevée n'est atteinte que si la machine est assez puissante.
+The mode and the frequency can also be given at creation (`Player.create(wasm, { speed: "custom",
+customMhz: 96 })`). `player.state.limitMhz` gives the frequency currently applied (`null` with no limit).
+What the application really runs per second cannot exceed what the computer can do:
+a very high frequency is only reached if the machine is powerful enough.
 
-Documentation : <https://nwasabi.org>. Code source et suivi des problèmes : <https://github.com/Oignontom8283/nwasabi>.
+Documentation: <https://nwasabi.org>. Source code and issue tracker: <https://github.com/Oignontom8283/nwasabi>.
 
-## Touches : clavier et gestes tactiles (`.nmk`)
+## Keys: keyboard and touch gestures (`.nmk`)
 
-Un mapping décrit comment le clavier de l'ordinateur et les gestes tactiles deviennent des touches de la
-calculatrice (format `.nmk`, JSON : voir `docs/fr/reference/formats/nmk.md` dans le dépôt). Sans rien faire, le mapping par défaut
-s'applique : flèches, chiffres, Entrée = OK… et un balayage vers la gauche, la droite, le haut ou le bas
-appuie sur la flèche correspondante.
+A key mapping describes how the computer keyboard and touch gestures become calculator
+keys (`.nmk` format, JSON: see `docs/en/reference/formats/nmk.md` in the repository). With no setup, the default key mapping
+applies: arrows, digits, Enter = OK... and a swipe left, right, up or down
+presses the matching arrow.
 
 ```ts
 import { KeyMap, Player } from "@nwasabi/js";
 
 const player = await Player.create(fetch(wasmUrl));
-player.input.attachKeyboard(window);            // clavier de l'ordinateur
-player.input.attachPointer(canvas);             // gestes sur l'écran (CSS : touch-action: none)
+player.input.attachKeyboard(window);            // computer keyboard
+player.input.attachPointer(canvas);             // gestures on the screen (CSS: touch-action: none)
 
-// Un mapping de jeu, lu depuis un fichier .nmk (lève NmkError, avec le chemin de l'erreur, s'il est invalide).
-player.setKeyMap(KeyMap.parse(await (await fetch("jeu.nmk")).text()));
+// A game key mapping, read from an .nmk file (throws NmkError, with the error's path, if it is invalid).
+player.setKeyMap(KeyMap.parse(await (await fetch("game.nmk")).text()));
 ```
 
-`player.input` est un `InputMapper` : `hostKey(event, down)` (clavier) et `pointerDown/Move/Up/Cancel` (gestes)
-permettent de brancher soi-même les événements ; `KeyMap.default()` donne le mapping par défaut, et
-`player.state.keymapName` le nom du mapping en vigueur. Quand plusieurs entrées visent la même touche de la
-calculatrice, elle reste enfoncée tant qu'une d'elles est tenue.
+`player.input` is an `InputMapper`: `hostKey(event, down)` (keyboard) and `pointerDown/Move/Up/Cancel` (gestures)
+let you attach the events yourself; `KeyMap.default()` gives the default key mapping, and
+`player.state.keymapName` the name of the mapping in effect. When several inputs target the same
+calculator key, it stays pressed as long as one of them is held.
 
-## Licence
+## License
 
-MIT ou Apache-2.0, au choix (voir [LICENSE/MIT](./LICENSE/MIT) et [LICENSE/APACHE](./LICENSE/APACHE)).
+MIT or Apache-2.0, at your option (see [LICENSE/MIT](./LICENSE/MIT) et [LICENSE/APACHE](./LICENSE/APACHE)).

@@ -1,4 +1,4 @@
-// Lecture des registres de faute (web/src/faultRegs.ts).
+// Reading the fault registers (web/src/faultRegs.ts).
 //
 //   node tests/web/faultregs.mjs
 
@@ -23,4 +23,4 @@ assert.deepEqual(setBits(0, CFSR_BITS), []);
 assert.equal(hasFault({ cfsr: 0, hfsr: 0, dfsr: 0, mmfar: 0, bfar: 0 }), false);
 assert.equal(hasFault({ cfsr: 0, hfsr: 1 << 30, dfsr: 0, mmfar: 0, bfar: 0 }), true);
 assert.equal(SCB.CFSR, 0xe000ed28);
-console.log("ok   registres de faute : bits levés, absence de faute, adresses");
+console.log("ok   fault registers: set bits, no fault, addresses");

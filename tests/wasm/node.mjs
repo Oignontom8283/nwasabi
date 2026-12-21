@@ -1,10 +1,10 @@
-// @nwasabi/js dans Node.js « classique » : pas de navigateur, pas de canvas, pas de
-// `requestAnimationFrame`. Le lecteur se rythme tout seul avec des minuteries et rend l'écran en pixels
-// bruts.
+// @nwasabi/js in plain Node.js: no browser, no canvas, no
+// `requestAnimationFrame`. The player paces itself with timers and returns the screen as raw
+// pixels.
 //
-//   node tests/wasm/node.mjs <dossier de .nwa>
+//   node tests/wasm/node.mjs <folder of .nwa files>
 //
-// Ce test dure environ deux secondes réelles. Sans dossier (ou NWASABI_CORPUS), il est ignoré.
+// This test takes about two real seconds. Without a folder (or NWASABI_CORPUS), it is skipped.
 
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,7 +22,7 @@ if (!corpus) {
   process.exit(0);
 }
 for (const name of ["window", "document", "requestAnimationFrame", "ImageData", "HTMLCanvasElement"]) {
-  assert.equal(typeof globalThis[name], "undefined", `${name} ne doit pas exister ici`);
+  assert.equal(typeof globalThis[name], "undefined", `${name} must not exist here`);
 }
 
 const file = readdirSync(corpus).find((f) => f.startsWith("minesweeper-1.0.2"));
@@ -51,25 +51,25 @@ const check = (name, fn) => {
   }
 };
 
-check("le lecteur tourne seul à ~60 images par seconde avec les minuteries de Node", () => {
-  assert.ok(frames >= 60 && frames <= 110, `${frames} images en 1,5 s`);
+check("the player runs by itself at ~60 frames per second with Node's timers", () => {
+  assert.ok(frames >= 60 && frames <= 110, `${frames} frames in 1.5 s`);
 });
-check("l'écran sort en pixels bruts (RGB565 et RGBA)", () => {
+check("the screen comes out as raw pixels (RGB565 and RGBA)", () => {
   assert.deepEqual([lastFrame.width, lastFrame.height, lastFrame.pixels], [320, 240, 76800]);
   assert.equal(lastFrame.rgba.length, 320 * 240 * 4);
-  assert.ok(lastFrame.rgba.some((v, i) => i % 4 !== 3 && v !== 0), "des pixels sont allumés");
+  assert.ok(lastFrame.rgba.some((v, i) => i % 4 !== 3 && v !== 0), "some pixels are lit");
   assert.equal(player.rgba().length, 320 * 240 * 4);
   assert.equal(player.framebuffer().length, 76800);
 });
-check("le temps de simulation suit le temps réel", () => {
+check("simulation time follows real time", () => {
   assert.ok(Math.abs(player.time() - 1500) <= 250, `${player.time()} ms`);
 });
 const framesAtStop = frames;
 await new Promise((resolve) => setTimeout(resolve, 200));
-check("après stop(), plus aucune image (la minuterie est annulée)", () => {
+check("after stop(), no more frames (the timer is canceled)", () => {
   assert.equal(frames, framesAtStop);
 });
-check("la table des touches ne dépend pas du navigateur", () => {
+check("the key table does not depend on the browser", () => {
   assert.deepEqual(KeyMap.default().resolve("", "Enter"), ["ok"]);
 });
 

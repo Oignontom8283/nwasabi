@@ -1,8 +1,8 @@
-// Le débogage du code source sous WebAssembly : mêmes informations DWARF, même pile, mêmes valeurs que le programme natif.
+// Source-level debugging under WebAssembly: same DWARF information, same stack, same values as the native program.
 //
 //   node tests/wasm/debug.mjs
 //
-// Utilise l'application de test `debugme` du dépôt (compilée avec -g) : pas besoin de corpus.
+// Uses the repository's `debugme` test application (compiled with -g): no corpus needed.
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -35,9 +35,9 @@ assert.equal(ask({ cmd: "eval", expr: "n * 2" }).value, "10");
 const locals = ask({ cmd: "locals" });
 assert.equal(locals.params[0].name, "n");
 
-// Un pas à la ligne et l'ELF exporté.
+// A line step and the exported ELF.
 const step = ask({ cmd: "step_source", mode: "over" });
 assert.equal(step.function, "factorial");
 const elf = ask({ cmd: "export_elf" });
 assert.equal(Buffer.from(elf.elf, "base64").subarray(0, 4).toString("latin1"), "\x7fELF");
-console.log("debug : ok");
+console.log("debug: ok");

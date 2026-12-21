@@ -1,4 +1,4 @@
-// Les touches de la calculatrice (noms de l'API EADK, sans le préfixe `eadk_key_`).
+// The calculator's keys (names from the EADK API, without the `eadk_key_` prefix).
 
 export const KEYS = [
   "left", "up", "down", "right", "ok", "back", "home", "on_off", "shift", "alpha", "xnt", "var",
@@ -8,5 +8,5 @@ export const KEYS = [
   "plus", "minus", "zero", "dot", "ee", "ans", "exe",
 ] as const;
 
-/** Nom d'une touche de la calculatrice. */
+/** Name of a calculator key. */
 export type KeyName = (typeof KEYS)[number];

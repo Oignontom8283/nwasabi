@@ -1,4 +1,4 @@
-// La console de commandes à la GDB (web/src/gdbConsole.ts), contre un module simulé.
+// The GDB-style command console (web/src/gdbConsole.ts), against a simulated module.
 //
 //   node tests/web/gdbconsole.mjs
 
@@ -18,7 +18,7 @@ for (const name of ["util", "gdbConsole"]) {
 }
 const { runCommand } = await import(pathToFileURL(join(dir, "gdbConsole.mjs")).href);
 
-// Un module simulé : registres, quelques octets à 0x20000000, une fonction `main` à 0x90000100.
+// A simulated module: registers, a few bytes at 0x20000000, a `main` function at 0x90000100.
 const memory = new Uint8Array(64).map((_, i) => i);
 const state = { regs: { r: [1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0], sp: 0x20000000, lr: 0x90000201, pc: 0x90000100, xpsr: 0x01000000 }, breaks: [], watches: [], running: false, steps: 0 };
 const backend = {
@@ -81,10 +81,10 @@ assert.match((await run("info line"))[0], /informations de débogage/);
 assert.deepEqual(await run(""), []);
 state.running = true;
 assert.match((await run("stepi"))[0], /tapez « pause »/);
-console.log("ok   console GDB : points, mémoire, registres, pas-à-pas, erreurs");
+console.log("ok   GDB console: breakpoints, memory, registers, stepping, errors");
 
 state.running = false;
-// ---- avec les informations de débogage du code source ----------------------------------------------------------
+// ---- with the source-level debug information ----------------------------------------------------------
 const lines = ["#include <x.h>", "int add(int a, int b) {", "  int sum = a + b;", "  return sum;", "}", "int main(void) {", "  return add(2, 3);", "}"];
 const code = { frame: 0, steps: [], assigned: null, watches: [], stepped: false };
 const sourceBackend = {
@@ -102,9 +102,9 @@ const sourceBackend = {
         if (req.expr === "a + b") return { ok: true, type: "int", value: "5", size: 4 };
         return { ok: false, error: `unknown symbol: ${req.expr}` };
       case "break_line": return { ok: true, line: req.line < 2 ? 2 : req.line, addresses: [0x90000104] };
-      case "break_function": return req.name === "add" ? { ok: true, address: 0x90000108, line: 3, path: "src/app.c", function: "add" } : { ok: false, error: "fonction inconnue" };
+      case "break_function": return req.name === "add" ? { ok: true, address: 0x90000108, line: 3, path: "src/app.c", function: "add" } : { ok: false, error: "unknown function" };
       case "step_source": code.steps.push(req.mode); code.stepped = true; return { ok: true, function: "main", path: "src/app.c", line: 7, pc: 0x90000150 };
-      case "ptype": return req.expr === "Point" ? { ok: true, type: "struct Point {\n    int x;\n} /* 4 octets */" } : { ok: true, type: "int" };
+      case "ptype": return req.expr === "Point" ? { ok: true, type: "struct Point {\n    int x;\n} /* 4 bytes */" } : { ok: true, type: "int" };
       case "assign": code.assigned = req; return { ok: true };
       case "globals": return { ok: true, globals: [{ name: "counter", type: "int", value: "7" }] };
       case "watch": code.watches.push(req); return { ok: true, id: 9 };
@@ -114,12 +114,12 @@ const sourceBackend = {
 };
 const src = (line) => runCommand(line, sourceBackend);
 assert.deepEqual(await src("break src/app.c:3"), ["Point d'arrêt à src/app.c:3 (0x90000104)"]);
-assert.deepEqual(await src("b 1"), ["Point d'arrêt à src/app.c:2 (0x90000104)"], "une ligne sans code se pose sur la suivante");
+assert.deepEqual(await src("b 1"), ["Point d'arrêt à src/app.c:2 (0x90000104)"], "a line without code lands on the next one");
 assert.match((await src("break add"))[0], /Point d'arrêt à 0x90000108, src\/app.c:3 \(add\)/);
 assert.match((await src("break nowhere.c:3"))[0], /fichier inconnu/);
 const listing = await src("list");
 assert.equal(listing[0], "src/app.c :");
-assert.match(listing[3], /^=> {1}\s*3\t {2}int sum = a \+ b;$/, "la ligne en cours est marquée");
+assert.match(listing[3], /^=> {1}\s*3\t {2}int sum = a \+ b;$/, "the current line is marked");
 assert.deepEqual((await src("list 6")).slice(0, 2), ["src/app.c :", "      1\t#include <x.h>"]);
 assert.deepEqual(await src("step"), ["main () at src/app.c:7", "7\t  return add(2, 3);"]);
 assert.deepEqual(await src("next"), ["main () at src/app.c:7", "7\t  return add(2, 3);"]);
@@ -130,8 +130,8 @@ code.stepped = false;
 assert.deepEqual(await src("print sum"), ["$1 = 5"]);
 assert.deepEqual(await src("p a + b"), ["$2 = 5"]);
 assert.match((await src("print nothing"))[0], /symbole inconnu/);
-assert.deepEqual(await src("p $r0+4"), ["5 (0x5)"], "une expression de registre retombe sur l'évaluation d'adresse");
-assert.deepEqual(await src("ptype Point"), ["type = struct Point {\n    int x;\n} /* 4 octets */"]);
+assert.deepEqual(await src("p $r0+4"), ["5 (0x5)"], "a register expression falls back to address evaluation");
+assert.deepEqual(await src("ptype Point"), ["type = struct Point {\n    int x;\n} /* 4 bytes */"]);
 assert.deepEqual(await src("whatis sum"), ["type = int"]);
 assert.deepEqual(await src("info locals"), ["sum = 5"]);
 assert.deepEqual(await src("info args"), ["a = 2", "b = 3"]);
@@ -150,4 +150,4 @@ assert.equal(code.assigned.value, 9);
 assert.match((await src("watch sum"))[0], /Point d'observation 9 : sum \(0x2000ff00, 4 octets, write/);
 assert.deepEqual(code.watches[0], { cmd: "watch", address: 0x2000ff00, length: 4, kind: "write", stop: true });
 assert.deepEqual(await src("info variables"), ["int counter = 7"]);
-console.log("gdbconsole : ok");
+console.log("gdbconsole: ok");

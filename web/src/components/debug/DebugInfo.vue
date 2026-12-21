@@ -10,7 +10,7 @@ const emit = defineEmits<{ close: [] }>();
 const VIEWS = computed(() => (server.active ? ["code", "source", "points", "watch", "console", "profile", "calls", "gdb"] : ["code", "source", "points", "watch", "console", "profile", "calls"]));
 const { t, locale } = useI18n();
 
-// Sur le site de la documentation, l'émulateur est à `/emulator/` et la page à `/{langue}/guide/` ; sinon, la page du dépôt.
+// On the documentation site, the emulator is at `/emulator/` and the page at `/{lang}/guide/`; elsewhere, the repository's page.
 const docs = computed(() =>
   location.pathname.includes("/emulator/")
     ? new URL(`../${locale.value}/guide/debug-in-emulator`, location.href).href

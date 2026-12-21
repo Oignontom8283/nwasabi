@@ -1,5 +1,5 @@
 //! NMK mapping files: from the computer keyboard and touch gestures to the calculator
-//! keys. The format is described in `docs/fr/reference/formats/nmk.md`.
+//! keys. The format is described in `docs/en/reference/formats/nmk.md`.
 //!
 //! This module reads and validates a file and answers "which calculator key for this computer
 //! key?". Gesture recognition itself is done in `@nwasabi/js`, as close as possible to

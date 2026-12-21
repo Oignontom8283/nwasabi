@@ -1,5 +1,5 @@
-// Enregistrer et reprendre l'état d'une émulation depuis @nwasabi/js (formats .nds et .nfs), sans corpus :
-// l'application est tests/apps/bin/keys.nwa.
+// Saving and resuming an emulation's state from @nwasabi/js (.nds and .nfs formats), without a corpus:
+// the application is tests/apps/bin/keys.nwa.
 //
 //   node tests/wasm/state.mjs
 
@@ -50,7 +50,7 @@ const create = async () => {
 };
 const screen = (player) => Array.from(player.framebuffer()).join(",");
 
-await check("l'enregistrement exige la pause", async () => {
+await check("saving requires a pause", async () => {
   const player = await create();
   frames(3);
   assert.equal(player.dump(), null);
@@ -59,7 +59,7 @@ await check("l'enregistrement exige la pause", async () => {
   assert.equal(player.dump().nds, 1);
 });
 
-await check("une reprise redonne le même écran, le même temps, et se poursuit de la même façon", async () => {
+await check("a resume gives back the same screen, the same time, and continues the same way", async () => {
   const a = await create();
   frames(5);
   a.key("up", true);
@@ -74,7 +74,7 @@ await check("une reprise redonne le même écran, le même temps, et se poursuit
   assert.equal(screen(b), screen(a));
   assert.equal(b.state.timeMs, a.time());
 
-  // Les deux continuent, la touche reste tenue : même écran à la fin.
+  // Both continue, the key stays held: same screen at the end.
   a.start();
   b.start();
   frames(4);
@@ -83,7 +83,7 @@ await check("une reprise redonne le même écran, le même temps, et se poursuit
   assert.equal(screen(b), screen(a));
 });
 
-await check("un document invalide est refusé sans toucher l'appareil", async () => {
+await check("an invalid document is rejected without touching the device", async () => {
   const player = await create();
   frames(3);
   player.stop();
@@ -94,7 +94,7 @@ await check("un document invalide est refusé sans toucher l'appareil", async ()
   assert.equal(screen(player), before);
 });
 
-await check("sans la partie application, celle de l'appareil actuel est gardée", async () => {
+await check("without the application part, the current device's one is kept", async () => {
   const a = await create();
   frames(3);
   a.stop();
@@ -105,7 +105,7 @@ await check("sans la partie application, celle de l'appareil actuel est gardée"
   assert.equal(screen(b), screen(a));
 });
 
-await check("les fichiers de la calculatrice : export puis import (.nfs)", async () => {
+await check("the calculator's files: export then import (.nfs)", async () => {
   const a = await create();
   a.call({ cmd: "fs_write", name: "notes.py", text: "print(42)" });
   const exported = a.call({ cmd: "fs_export" });
@@ -119,6 +119,6 @@ await check("les fichiers de la calculatrice : export puis import (.nfs)", async
 });
 
 if (failures) {
-  console.log(`${failures} échec(s)`);
+  console.log(`${failures} failure(s)`);
   process.exit(1);
 }

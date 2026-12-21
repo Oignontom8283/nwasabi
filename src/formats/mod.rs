@@ -1,5 +1,5 @@
 //! Nwasabi file formats: the calculator files (`.nfs`) and the state of an
-//! emulation (`.nds`), the bytes to place in flash (`.nfd`). The public specifications are in `docs/fr/reference/formats/`. (The key mapping,
+//! emulation (`.nds`), the bytes to place in flash (`.nfd`). The public specifications are in `docs/en/reference/formats/`. (The key mapping,
 //! `.nmk`, is in `keymap`.)
 
 pub mod links;

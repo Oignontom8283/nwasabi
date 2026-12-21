@@ -194,7 +194,7 @@ fn the_nfs_fixture_loads_into_the_calculator_files() {
     let imported = call(&mut session, cmd("fs_import").with("nfs", doc));
     assert_eq!(imported["files"], 2);
     let script = call(&mut session, cmd("fs_read").with("name", "main.py"));
-    // The body of a script starts with the "imported automatically" byte, then the text (see docs/fr/reference/formats/nfs.md).
+    // The body of a script starts with the "imported automatically" byte, then the text (see docs/en/reference/formats/nfs.md).
     let body = json::base64_decode(script["content"].as_str().unwrap()).unwrap();
     assert!(
         String::from_utf8_lossy(&body).contains("bonjour"),

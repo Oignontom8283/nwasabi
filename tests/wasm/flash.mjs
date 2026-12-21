@@ -1,9 +1,9 @@
-// Les octets placés en flash (`.nfd`) passent par le lecteur : chargés avec l'application, gardés quand
-// on la relance, et rendus identiques par un état enregistré puis restauré.
+// Bytes placed in flash (`.nfd`) go through the player: loaded with the application, kept when
+// it is restarted, and brought back identical by a saved then restored state.
 //
 //   node tests/wasm/flash.mjs
 //
-// Utilise l'application de test `integer` du dépôt : pas besoin de corpus.
+// Uses the repository's `integer` test application: no corpus needed.
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -26,23 +26,23 @@ const nfd = {
 const read = (player, address) => player.nwasabi.request({ cmd: "memory_read", address, length: 4 }).hex;
 
 const player = await Player.create(readFileSync(wasmPath), { scheduler });
-assert.ok(player.load(nwa, "integer.nwa", null, nfd), "chargement avec des octets en flash");
+assert.ok(player.load(nwa, "integer.nwa", null, nfd), "loading with bytes in flash");
 assert.equal(read(player, 0x90400000), "01020304");
 
 player.restart();
-assert.equal(read(player, 0x90400000), "01020304", "gardés quand on relance");
+assert.equal(read(player, 0x90400000), "01020304", "kept on restart");
 
 player.changeModel("n0120");
-assert.equal(read(player, 0x90400000), "01020304", "gardés quand on change de modèle");
+assert.equal(read(player, 0x90400000), "01020304", "kept when the model changes");
 
 player.stop();
 const dump = player.dump();
-assert.ok(dump?.app?.flash, "l'état enregistré porte les octets");
+assert.ok(dump?.app?.flash, "the saved state carries the bytes");
 const other = await Player.create(readFileSync(wasmPath), { scheduler });
 assert.ok(other.restore(dump), "restauration");
-assert.equal(read(other, 0x90400000), "01020304", "rétablis par la restauration");
+assert.equal(read(other, 0x90400000), "01020304", "restored by the restore");
 
-// Un document invalide est refusé avec une explication et ne casse pas le lecteur.
+// An invalid document is rejected with an explanation and does not break the player.
 assert.equal(player.load(nwa, "integer.nwa", null, { nfd: 1, segments: [{ address: "0x20000000", content: "AQ==" }] }), false);
-assert.match(player.state.error ?? "", /flash externe/);
-console.log("flash : ok");
+assert.match(player.state.error ?? "", /external flash/);
+console.log("flash: ok");

@@ -1,12 +1,12 @@
-// Boucle d'exécution de l'émulateur, dans un navigateur comme dans Node.js.
+// The emulator's run loop, in a browser as well as in Node.js.
 //
-// Rien ici ne suppose le navigateur : le rythme vient d'un `Scheduler` (par défaut `requestAnimationFrame`
-// s'il existe, sinon des minuteries à 60 Hz) et l'écran sort sous forme de pixels bruts (`onFrame`,
-// `framebuffer()`, `rgba()`) ; dessiner dans un canvas (`attach`) n'est qu'un confort.
+// Nothing here assumes a browser: the pace comes from a `Scheduler` (by default `requestAnimationFrame`
+// if it exists, otherwise 60 Hz timers) and the screen comes out as raw pixels (`onFrame`,
+// `framebuffer()`, `rgba()`); drawing into a canvas (`attach`) is only a convenience.
 //
-// Le cœur ne dort jamais : c'est cette boucle qui fait passer le temps. À chaque image (~60 Hz), on exécute l'application jusqu'à sa prochaine image (`wait_for_vblank`) et on
-// dessine l'écran. Elle gère aussi les touches (un appui plus court qu'une image est prolongé) et la
-// reprise des applications qui attendent une touche.
+// The core never sleeps: this loop is what makes time pass. At each frame (~60 Hz), it runs the application until its next frame (`wait_for_vblank`) and
+// draws the screen. It also handles keys (a press shorter than a frame is extended) and
+// resuming applications that wait for a key.
 
 import { Nwasabi, fromBase64, toBase64, SCREEN_HEIGHT, SCREEN_WIDTH } from "./nwasabi.js";
 import type { Reply, Request, RgbaTarget, WasmSource } from "./nwasabi.js";
@@ -15,38 +15,38 @@ import { InputMapper } from "./input.js";
 import { KeyMap } from "./keymap.js";
 
 export type Model = "n0110" | "n0115" | "n0120";
-/** Disposition du firmware : `"24"` (appareils relevés, Epsilon 23–24) ou `"26.4.0"`. */
+/** Firmware layout: `"24"` (devices that were surveyed, Epsilon 23–24) or `"26.4.0"`. */
 export type Firmware = "24" | "26.4.0";
 
 /**
- * Vitesse du processeur émulé :
- * - `"model"` : la fréquence du modèle (192 MHz sur N0110 et N0115, 540 MHz sur N0120) ;
- * - `"custom"` : la fréquence `customMhz` ;
- * - `"max"` : aucune limite, l'application s'exécute au plus vite (elle reste rythmée par les images
- *   de l'écran : 60 par seconde).
+ * Speed of the emulated processor:
+ * - `"model"`: the model's frequency (192 MHz on N0110 and N0115, 540 MHz on N0120);
+ * - `"custom"`: the `customMhz` frequency;
+ * - `"max"`: no limit, the application runs as fast as possible (it is still paced by the screen
+ *   frames: 60 per second).
  */
 export type SpeedMode = "model" | "custom" | "max";
 
-/** Fréquence personnalisée de départ, en MHz : celle du N0110. */
+/** Initial custom frequency, in MHz: that of the N0110. */
 export const DEFAULT_CUSTOM_MHZ = 192;
 
-/** Pourquoi l'exécution s'est arrêtée la dernière fois (champ `stop` de la réponse `run`). */
+/** Why execution stopped last time (`stop` field of the `run` reply). */
 export interface StopInfo {
   kind: string;
   [field: string]: unknown;
 }
 
-/** L'état que lit l'interface. Il peut être « réactif » (Vue, Svelte…) : le lecteur le modifie en place. */
+/** The state read by the UI. It can be "reactive" (Vue, Svelte...): the player modifies it in place. */
 export interface PlayerState {
   loaded: boolean;
   running: boolean;
   model: Model;
   firmware: Firmware;
-  /** Vitesse du processeur (voir `SpeedMode`). */
+  /** Processor speed (see `SpeedMode`). */
   speed: SpeedMode;
-  /** Fréquence en MHz du mode `"custom"` ; ignorée dans les autres modes. */
+  /** Frequency in MHz of the `"custom"` mode; ignored in the other modes. */
   customMhz: number;
-  /** Fréquence appliquée en ce moment, en MHz ; `null` quand la vitesse n'est pas limitée. Donnée par le module. */
+  /** Frequency currently applied, in MHz; `null` when speed is not limited. Given by the module. */
   limitMhz: number | null;
   appName: string;
   stop: StopInfo | null;
@@ -54,35 +54,35 @@ export interface PlayerState {
   instructions: number;
   error: string;
   stdout: string;
-  /** Temps de simulation écoulé depuis le début de l'application, en millisecondes (mis à jour à chaque image). */
+  /** Simulation time elapsed since the application started, in milliseconds (updated at each frame). */
   timeMs: number;
-  /** Nom du mapping des touches en vigueur (`null` : sans nom, ou celui par défaut). */
+  /** Name of the key mapping in effect (`null`: unnamed, or the default one). */
   keymapName: string | null;
-  /** L'application demande des données externes qu'on ne lui a pas données (elle n'est pas lancée). */
+  /** The application asks for external data that was not given (it is not started). */
   needsData: boolean;
-  /** Augmente quand les vues dérivées (fichiers, mémoire…) doivent se rafraîchir. */
+  /** Increases when derived views (files, memory...) must refresh. */
   revision: number;
   /**
-   * Combien de fois l'émulation n'a pas pu suivre le processeur émulé : le temps réel de l'image est épuisé alors que l'application
-   * avait encore des instructions à exécuter (elle tourne alors plus lentement que sur la vraie calculatrice). Sans limite de
-   * vitesse, il ne bouge pas.
+   * How many times the emulation could not keep up with the emulated processor: the frame's real time ran out while the application
+   * still had instructions to run (it then runs slower than on the real calculator). With no speed
+   * limit, it does not change.
    */
   capHits: number;
 }
 
-/** Ce qui rythme le lecteur : l'heure, et « rappelle-moi à la prochaine image ». */
+/** What paces the player: the time, and "call me back at the next frame". */
 export interface Scheduler {
-  /** Heure actuelle en millisecondes (n'importe quelle origine, mais croissante). */
+  /** Current time in milliseconds (any origin, but increasing). */
   now(): number;
-  /** Demande un appel de `callback(heure)` à la prochaine image. */
+  /** Asks for a call of `callback(time)` at the next frame. */
   request(callback: (time: number) => void): unknown;
-  /** Annule une demande faite par `request`. */
+  /** Cancels a request made by `request`. */
   cancel(handle: unknown): void;
 }
 
 /**
- * Le planificateur par défaut : `requestAnimationFrame` quand il existe (navigateur), sinon des
- * minuteries (`setTimeout`) à environ 60 Hz, par exemple dans Node.js.
+ * The default scheduler: `requestAnimationFrame` when it exists (browser), otherwise
+ * timers (`setTimeout`) at about 60 Hz, for example in Node.js.
  */
 export function defaultScheduler(): Scheduler {
   const g = globalThis as unknown as {
@@ -105,7 +105,7 @@ export function defaultScheduler(): Scheduler {
   };
 }
 
-/** Un canvas 2D, ou tout ce qui lui ressemble (`HTMLCanvasElement`, `OffscreenCanvas`, `node-canvas`…). */
+/** A 2D canvas, or anything that looks like one (`HTMLCanvasElement`, `OffscreenCanvas`, `node-canvas`...). */
 export interface CanvasLike {
   getContext(type: "2d"): {
     createImageData(width: number, height: number): RgbaTarget;
@@ -113,57 +113,57 @@ export interface CanvasLike {
   } | null;
 }
 
-/** Une image de l'écran, brute. Les tableaux ne sont valables que pendant l'appel de l'écouteur. */
+/** A raw screen frame. The arrays are only valid during the listener call. */
 export interface Frame {
   width: number;
   height: number;
-  /** Pixels en RGB565 (16 bits : 5 rouge, 6 vert, 5 bleu), ligne par ligne, tels que l'appareil les a. */
+  /** Pixels in RGB565 (16 bits: 5 red, 6 green, 5 blue), row by row, as the device has them. */
   rgb565: Uint16Array;
-  /** Les mêmes pixels en RGBA 8 bits (nouveau tampon à chaque appel). */
+  /** The same pixels as 8-bit RGBA (a new buffer at each call). */
   rgba(): Uint8ClampedArray;
-  /** Temps de simulation écoulé, en millisecondes. */
+  /** Simulation time elapsed, in milliseconds. */
   timeMs: number;
 }
 
 export interface PlayerOptions {
-  /** Ce qui rythme la boucle ; par défaut `defaultScheduler()`. Utile pour les tests ou un autre moteur d'images. */
+  /** What paces the loop; `defaultScheduler()` by default. Useful for tests or another frame engine. */
   scheduler?: Scheduler;
-  /** Appelé à chaque image avec les pixels bruts de l'écran (voir aussi `Player.onFrame`). */
+  /** Called at each frame with the raw screen pixels (see also `Player.onFrame`). */
   onFrame?: (frame: Frame) => void;
-  /** État à utiliser (par exemple un objet réactif) ; sinon un objet ordinaire. */
+  /** State to use (for example a reactive object); otherwise a plain object. */
   state?: PlayerState;
-  /** Vitesse du processeur au départ (défaut : `"model"`). */
+  /** Initial processor speed (default: `"model"`). */
   speed?: SpeedMode;
-  /** Fréquence du mode `"custom"` au départ, en MHz (défaut : `DEFAULT_CUSTOM_MHZ`). */
+  /** Initial frequency of the `"custom"` mode, in MHz (default: `DEFAULT_CUSTOM_MHZ`). */
   customMhz?: number;
-  /** Mapping des touches au départ (défaut : `KeyMap.default()`). */
+  /** Initial key mapping (default: `KeyMap.default()`). */
   keymap?: KeyMap;
   /**
-   * Temps réel au plus passé à émuler par image, en millisecondes (défaut : 12). Sur le fil de la page, on laisse le reste
-   * de l'image à l'interface ; dans un Worker, on peut donner toute l'image à l'émulation.
+   * Most real time spent emulating per frame, in milliseconds (default: 12). On the page's thread, the rest
+   * of the frame is left to the UI; in a Worker, the whole frame can be given to the emulation.
    */
   maxWallMs?: number;
-  /** Instructions au plus par image du navigateur (défaut : 2 millions). */
+  /** Most instructions per browser frame (default: 2 million). */
   slice?: number;
   /**
-   * Temps réel maximal donné à l'application pour une seule image, en millisecondes (défaut : 250).
-   * Une image très en retard (machine surchargée, débogueur…) est ramenée à cette valeur : ce n'est
-   * qu'un garde-fou. La pause (onglet caché, bouton…) est l'affaire de l'application hôte, qui appelle
-   * `stop()` et `start()`.
+   * Maximum real time given to the application for a single frame, in milliseconds (default: 250).
+   * A very late frame (overloaded machine, debugger...) is brought down to this value: it is only
+   * a safeguard. Pausing (hidden tab, button...) is up to the host application, which calls
+   * `stop()` and `start()`.
    */
   maxElapsedMs?: number;
 }
 
-/** Durée d'une image de la calculatrice (60 Hz), en millisecondes. */
+/** Duration of a calculator frame (60 Hz), in milliseconds. */
 const FRAME_MS = 1000 / 60;
-/** Garde-fou par défaut contre une image très en retard (voir `PlayerOptions.maxElapsedMs`). */
+/** Default safeguard against a very late frame (see `PlayerOptions.maxElapsedMs`). */
 const DEFAULT_MAX_ELAPSED_MS = 250;
-/** Garde-fou : nombre maximal d'exécutions successives dans une même image du navigateur. */
+/** Safeguard: maximum number of successive runs within one browser frame. */
 const MAX_RUNS_PER_TICK = 1000;
-/** Temps réel au plus passé à exécuter l'application dans une image du navigateur (ms), pour ne pas figer la page. */
+/** Most real time spent running the application in one browser frame (ms), so as not to freeze the page. */
 const MAX_SPEED_WALL_MS = 12;
 
-/** Instructions au plus par image du navigateur (au-delà, on rend la main pour ne pas figer la page). */
+/** Most instructions per browser frame (beyond that, we yield so as not to freeze the page). */
 const DEFAULT_SLICE = 2_000_000;
 
 export class Player {
@@ -178,21 +178,21 @@ export class Player {
   private image: RgbaTarget | null = null;
   private last = 0;
   private frame: unknown = null;
-  /** Images du navigateur passées à exécuter : rythme la relecture de la sortie standard (une fois sur dix). */
+  /** Browser frames spent running: paces re-reading the standard output (one time in ten). */
   private ticks = 0;
   private nwa: Uint8Array | null = null;
   private data: Uint8Array | null = null;
-  /** Document `.nfd` : des octets à placer en flash à côté de l'application (voir `docs/fr/reference/formats/nfd.md`). */
+  /** `.nfd` document: bytes to place in flash next to the application (see `docs/en/reference/formats/nfd.md`). */
   private flash: unknown = null;
   private readonly pressed = new Set<KeyName>();
-  // Une touche relâchée avant que l'application ait pu la lire (un appui plus court qu'une image)
-  // reste enfoncée jusqu'à l'image suivante.
+  // A key released before the application could read it (a press shorter than a frame)
+  // stays pressed until the next frame.
   private readonly sampled = new Set<KeyName>();
   private readonly deferred = new Set<KeyName>();
-  /** Clavier de l'ordinateur et gestes tactiles → touches de la calculatrice (voir `KeyMap`). */
+  /** Computer keyboard and touch gestures, mapped to calculator keys (see `KeyMap`). */
   readonly input: InputMapper;
 
-  /** L'état de départ d'un lecteur (à rendre réactif avant de le donner à `create`, si besoin). */
+  /** The initial state of a player (make it reactive before passing it to `create`, if needed). */
   static initialState(): PlayerState {
     return {
       loaded: false,
@@ -230,24 +230,24 @@ export class Player {
     this.maxElapsedMs = options.maxElapsedMs ?? DEFAULT_MAX_ELAPSED_MS;
   }
 
-  /** Charge le module WebAssembly (à fournir, voir `Nwasabi.load`) et crée un appareil vide. */
+  /** Loads the WebAssembly module (to be provided, see `Nwasabi.load`) and creates an empty device. */
   static async create(wasm: WasmSource, options: PlayerOptions = {}): Promise<Player> {
     const player = new Player(await Nwasabi.load(wasm), options);
     player.newDevice();
     return player;
   }
 
-  /** Les champs de vitesse à joindre aux requêtes qui créent l'appareil. */
+  /** The speed fields to attach to the requests that create the device. */
   private speedFields(): { speed: SpeedMode; mhz: number } {
     return { speed: this.state.speed, mhz: this.state.customMhz };
   }
 
-  /** Retient la fréquence appliquée que le module annonce dans sa réponse. */
+  /** Remembers the applied frequency that the module reports in its reply. */
   private readSpeed(reply: Reply): void {
     if (reply.ok && "limit_mhz" in reply) this.state.limitMhz = (reply.limit_mhz as number | null) ?? null;
   }
 
-  /** Crée un appareil vide du modèle et de la vitesse choisis. */
+  /** Creates an empty device of the chosen model and speed. */
   private newDevice(): Reply {
     const reply = this.nwasabi.request({
       cmd: "new",
@@ -260,14 +260,14 @@ export class Player {
     return reply;
   }
 
-  /** Choisit la vitesse du processeur ; elle s'applique tout de suite, sans relancer l'application. */
+  /** Chooses the processor speed; it applies immediately, without restarting the application. */
   setSpeed(speed: SpeedMode): void {
     const previous = this.state.speed;
     this.state.speed = speed;
     if (!this.pushSpeed()) this.state.speed = previous;
   }
 
-  /** Change la fréquence du mode `"custom"` (en MHz) ; sans effet tant qu'un autre mode est choisi. Une valeur refusée par le module (hors de 1 à 100 000) est ignorée. */
+  /** Changes the frequency of the `"custom"` mode (in MHz); no effect while another mode is chosen. A value rejected by the module (outside 1 to 100,000) is ignored. */
   setCustomMhz(mhz: number): void {
     const previous = this.state.customMhz;
     this.state.customMhz = mhz;
@@ -277,25 +277,25 @@ export class Player {
   private pushSpeed(): boolean {
     const reply = this.nwasabi.request({ cmd: "speed", ...this.speedFields() });
     if (reply.ok) this.readSpeed(reply);
-    else this.state.error = reply.error ?? "vitesse refusée";
+    else this.state.error = reply.error ?? "speed rejected";
     return reply.ok;
   }
 
-  /** Envoie une requête au module ; les erreurs sont gardées dans `state.error`. */
+  /** Sends a request to the module; errors are kept in `state.error`. */
   call(request: Request): Reply {
     const reply = this.nwasabi.request(request);
-    if (!reply.ok) this.state.error = reply.error ?? "erreur inconnue";
+    if (!reply.ok) this.state.error = reply.error ?? "unknown error";
     return reply;
   }
 
-  /** Dessine l'écran dans ce canvas (320×240) à chaque image. Facultatif : les pixels bruts sont disponibles sans canvas. */
+  /** Draws the screen into this canvas (320×240) at each frame. Optional: the raw pixels are available without a canvas. */
   attach(canvas: CanvasLike): void {
     this.canvas = canvas;
     this.image = canvas.getContext("2d")?.createImageData(SCREEN_WIDTH, SCREEN_HEIGHT) ?? null;
     this.draw();
   }
 
-  /** Recopie l'écran de l'appareil dans le canvas attaché, s'il y en a un. */
+  /** Copies the device's screen into the attached canvas, if there is one. */
   draw(): void {
     const context = this.canvas?.getContext("2d");
     if (context && this.image && this.nwasabi.drawTo(this.image)) {
@@ -303,19 +303,19 @@ export class Player {
     }
   }
 
-  /** Pixels de l'écran en RGB565 (320×240), valables jusqu'à la prochaine requête au module ; `null` sans appareil. */
+  /** Screen pixels in RGB565 (320×240), valid until the next request to the module; `null` without a device. */
   framebuffer(): Uint16Array | null {
     return this.nwasabi.framebuffer();
   }
 
-  /** Copie de l'écran en RGBA 8 bits (320×240×4 octets) ; `null` sans appareil. */
+  /** Copy of the screen as 8-bit RGBA (320×240×4 bytes); `null` without a device. */
   rgba(): Uint8ClampedArray | null {
     return this.nwasabi.rgba();
   }
 
   /**
-   * Reçoit chaque image de l'écran, brute, au rythme de la simulation (à la fin de chaque pas de la boucle).
-   * Rend la fonction qui retire l'écouteur.
+   * Receives each raw screen frame, at the simulation's pace (at the end of each loop step).
+   * Returns the function that removes the listener.
    */
   onFrame(listener: (frame: Frame) => void): () => void {
     this.listeners.add(listener);
@@ -337,21 +337,21 @@ export class Player {
   }
 
   /**
-   * Temps de simulation écoulé depuis le début de l'application, en millisecondes, à l'instant de
-   * l'appel. C'est le temps que voit l'application elle-même (`timing_millis`). Il continue de
-   * défiler pendant qu'elle dort et reste figé tant que le lecteur est en pause.
+   * Simulation time elapsed since the application started, in milliseconds, at the moment of
+   * the call. This is the time the application itself sees (`timing_millis`). It keeps
+   * running while the application sleeps and stays frozen while the player is paused.
    */
   time(): number {
     const reply = this.nwasabi.request({ cmd: "time" });
     return reply.ok ? (reply.time_us as number) / 1000 : this.state.timeMs;
   }
 
-  /** Signale que les vues dérivées doivent se rafraîchir. */
+  /** Signals that derived views must refresh. */
   bump(): void {
     this.state.revision++;
   }
 
-  /** Charge une application (avec ses données externes et ses octets en flash éventuels) puis la lance. */
+  /** Loads an application (with its external data and any flash bytes) then starts it. */
   load(nwa: Uint8Array, name: string, data: Uint8Array | null = null, flash: unknown = null): boolean {
     this.nwa = nwa;
     this.data = data;
@@ -360,7 +360,7 @@ export class Player {
     return this.restart();
   }
 
-  /** Relance l'application chargée depuis le début. */
+  /** Restarts the loaded application from the beginning. */
   restart(): boolean {
     if (!this.nwa) return false;
     this.stop();
@@ -376,7 +376,7 @@ export class Player {
       cmd: "load",
       model: state.model,
       firmware: state.firmware,
-      clock: "host", // le temps de l'application est celui que ce lecteur lui donne, jamais plus
+      clock: "host", // the application's time is the one this player gives it, never more
       ...this.speedFields(),
       nwa: toBase64(this.nwa),
     };
@@ -385,7 +385,7 @@ export class Player {
     state.needsData = false;
     const reply = this.call(request);
     if (!reply.ok && !this.data && /external data/i.test(reply.error ?? "")) {
-      // L'application réclame des données externes : on les attend (voir `runWithoutData` pour s'en passer).
+      // The application asks for external data: we wait for it (see `runWithoutData` to go without).
       state.error = "";
       state.needsData = true;
       state.loaded = false;
@@ -401,30 +401,30 @@ export class Player {
     return reply.ok;
   }
 
-  /** Les parties que l'on peut enregistrer d'un état (voir `dump`). */
+  /** The parts of a state that can be saved (see `dump`). */
   static readonly DUMP_PARTS = ["app", "memory", "fs", "state"] as const;
 
   /**
-   * Enregistre l'état de l'appareil (document `.nds`, voir `docs/fr/reference/formats/nds.md`). L'émulation doit être en pause :
-   * l'état est pris entre deux instructions. Rend `null` (et `state.error`) sinon, ou si le module refuse.
+   * Saves the device's state (`.nds` document, see `docs/en/reference/formats/nds.md`). The emulation must be paused:
+   * the state is taken between two instructions. Returns `null` (and sets `state.error`) otherwise, or if the module refuses.
    */
   dump(parts: readonly string[] = Player.DUMP_PARTS): unknown | null {
     if (!this.state.loaded) return null;
     if (this.state.running) {
-      this.state.error = "pause requise pour enregistrer l'état";
+      this.state.error = "pause required to save the state";
       return null;
     }
     const reply = this.call({ cmd: "dump", parts: [...parts] });
     if (!reply.ok) return null;
-    // Le nom du fichier est celui que connaît l'hôte, pas le cœur : on l'ajoute (champ informatif).
+    // The file name is the one the host knows, not the core: we add it (informational field).
     const document = reply.nds as { app?: { file_name?: string } };
     if (document.app && this.state.appName) document.app.file_name = this.state.appName;
     return document;
   }
 
   /**
-   * Remplace l'appareil par l'état d'un document `.nds`. L'émulation reste **en pause** : c'est à l'appelant de la
-   * reprendre (`start()`). Rend `false` (et `state.error`) si le document est refusé : l'appareil n'est alors pas touché.
+   * Replaces the device with the state of an `.nds` document. The emulation stays **paused**: it is up to the caller to
+   * resume it (`start()`). Returns `false` (and sets `state.error`) if the document is rejected: the device is then untouched.
    */
   restore(document: unknown): boolean {
     this.stop();
@@ -464,13 +464,13 @@ export class Player {
     return true;
   }
 
-  /** Lance l'application qui réclame des données externes avec un jeu vide. */
+  /** Starts the application that asks for external data with an empty set. */
   runWithoutData(): boolean {
     if (!this.nwa) return false;
     return this.load(this.nwa, this.state.appName, new Uint8Array(), this.flash);
   }
 
-  /** Change le modèle (et le firmware) ; relance l'application chargée, s'il y en a une. */
+  /** Changes the model (and the firmware); restarts the loaded application, if there is one. */
   changeModel(model: Model, firmware: Firmware = this.state.firmware): void {
     this.state.model = model;
     this.state.firmware = firmware;
@@ -483,8 +483,8 @@ export class Player {
   }
 
   /**
-   * Avance d'une image en pause : exécute l'application jusqu'à la prochaine fin d'image (ou jusqu'à une attente) et lui fait
-   * passer 1/60 s. Sans effet si la simulation tourne ou si rien n'est chargé. Rend `true` si l'application a avancé.
+   * Advances one frame while paused: runs the application until the next end of frame (or until a wait) and makes
+   * 1/60 s pass for it. No effect if the simulation is running or nothing is loaded. Returns `true` if the application advanced.
    */
   stepFrame(): boolean {
     const state = this.state;
@@ -536,15 +536,15 @@ export class Player {
   }
 
   /**
-   * Une image du navigateur. L'application ne voit passer que le temps réellement écoulé depuis la
-   * dernière image, jamais plus : ce temps est un « budget » qu'elle consomme en dormant ou en
-   * attendant une touche, et dont le reste lui est donné à la fin. En pause (`stop()`), aucun temps ne
-   * lui est donné : pour elle, le temps s'arrête.
+   * One browser frame. The application only sees the time actually elapsed since the
+   * last frame, never more: this time is a "budget" that it consumes by sleeping or by
+   * waiting for a key, and whatever is left is given to it at the end. When paused (`stop()`), no time is
+   * given to it: for the application, time stops.
    */
   private tick(now: number): void {
     const state = this.state;
     if (!state.running) return;
-    // Un écran plus rapide que 60 Hz : on saute des images pour garder la cadence de la calculatrice.
+    // A display faster than 60 Hz: we skip frames to keep the calculator's pace.
     if (now - this.last < FRAME_MS - 1) {
       this.frame = this.scheduler.request((time) => this.tick(time));
       return;
@@ -554,8 +554,8 @@ export class Player {
     const mhz = state.limitMhz;
     const wallStart = this.scheduler.now();
     for (let runs = 0; runs < MAX_RUNS_PER_TICK && state.running; runs++) {
-      // Avec une fréquence, l'application ne peut exécuter que ce que le processeur fait pendant le temps
-      // qui lui reste (MHz × microsecondes) ; sans limite, ce qu'une tranche permet.
+      // With a frequency, the application can only run what the processor does in the time
+      // it has left (MHz × microseconds); with no limit, what one slice allows.
       const room = mhz === null ? Infinity : Math.floor(mhz * budget * 1000);
       if (room < 1) {
         this.advance(budget);
@@ -573,14 +573,14 @@ export class Player {
       const executed = reply.instructions as number;
       state.instructions += executed;
       state.frames += reply.frames as number;
-      // Le temps que le processeur a mis à exécuter ces instructions passe pour l'application.
+      // The time the processor took to run these instructions passes for the application.
       if (mhz !== null && executed > 0) {
         const spent = Math.min(budget, executed / (mhz * 1000));
         this.advance(spent);
         budget -= spent;
       }
       if (stop.kind === "sleep") {
-        // L'application dort : le temps passe pour elle, dans la limite du budget.
+        // The application sleeps: time passes for it, within the budget.
         const wanted = (stop.ms as number) ?? 0;
         const step = Math.min(wanted, budget);
         this.advance(step);
@@ -588,8 +588,8 @@ export class Player {
         if (budget > 0) continue;
         break;
       }
-      // Une application occupée sans fin d'image continue tant qu'il lui reste du temps de processeur (ou
-      // sans limite de vitesse) et qu'on ne fige pas la page.
+      // A busy application with no end of frame keeps going as long as it has processor time left (or
+      // with no speed limit) and as long as the page is not frozen.
       if (stop.kind === "budget" && (mhz === null || budget > 0) && this.scheduler.now() - wallStart < this.maxWallMs) {
         continue;
       }
@@ -597,15 +597,15 @@ export class Player {
       this.advance(budget);
       budget = 0;
       if (!["frame", "wait_event", "budget"].includes(stop.kind)) {
-        state.running = false; // fin, faute, point d'observation, Home…
+        state.running = false; // end, fault, watchpoint, Home...
       }
       break;
     }
     state.timeMs = this.time();
     this.draw();
     this.emitFrame();
-    // Compter les images du lecteur, pas celles de l'application : une application qui écrit sans jamais finir d'image doit
-    // voir sa sortie rafraîchie elle aussi.
+    // Count the player's frames, not the application's: an application that writes without ever finishing a frame must
+    // have its output refreshed too.
     if (++this.ticks % 10 === 0 || !state.running) {
       const out = this.call({ cmd: "stdout" });
       state.stdout = (out.text as string | undefined) ?? state.stdout;
@@ -620,13 +620,13 @@ export class Player {
     this.call({ cmd: "key", key: name, action: "release" });
   }
 
-  /** Remplace le mapping des touches (clavier de l'ordinateur et gestes) ; ce qui était tenu est relâché. */
+  /** Replaces the key mapping (computer keyboard and gestures); whatever was held is released. */
   setKeyMap(map: KeyMap): void {
     this.input.setKeyMap(map);
     this.state.keymapName = map.name;
   }
 
-  /** Appuie sur une touche (`down`) ou la relâche. */
+  /** Presses a key (`down`) or releases it. */
   key(name: KeyName, down: boolean): void {
     if (!this.state.loaded) return;
     if (down === this.pressed.has(name)) return;
