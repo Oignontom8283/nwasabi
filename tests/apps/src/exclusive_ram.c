@@ -1,5 +1,5 @@
-// ldrex sur une variable de la pile : BusFault sur la calculatrice (SRAM partageable, pas de
-// moniteur d'exclusivité global). L'application ne doit jamais atteindre le « return 0 ».
+// ldrex on a stack variable: BusFault on the calculator (shareable SRAM, no global
+// exclusive monitor). The application must never reach the "return 0".
 #include "app.h"
 TEST_APP("ExclusiveRam");
 

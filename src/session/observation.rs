@@ -1,4 +1,4 @@
-//! Regarder l'appareil : processeur, mémoire, zones, points d'observation, appels système, symboles, désassemblage.
+//! Looking at the device: processor, memory, regions, watchpoints, system calls, symbols, disassembly.
 
 use super::{MAX_TRANSFER, Reply, Session, debug, number, text, views};
 use crate::elf::SymbolKind;
@@ -9,7 +9,7 @@ use crate::json::ValueExt;
 use crate::memory::WatchKind;
 
 impl Session {
-    /// La commande `cpu`.
+    /// The `cpu` command.
     pub(super) fn cpu(&mut self) -> Reply {
         let emu = self.emu()?;
         let r = &emu.cpu.regs;
@@ -24,7 +24,7 @@ impl Session {
             .with("instructions", emu.cpu.cycles))
     }
 
-    /// La commande `inspect`.
+    /// The `inspect` command.
     pub(super) fn inspect(&mut self) -> Reply {
         let emu = self.emu()?;
         let exam = emu.device.exam_mode;
@@ -36,24 +36,24 @@ impl Session {
         Ok(out)
     }
 
-    /// La commande `regions`.
+    /// The `regions` command.
     pub(super) fn regions(&mut self) -> Reply {
         let emu = self.emu()?;
         Ok(Value::object().with("regions", views::regions(&emu.device.memory.regions())))
     }
 
-    /// La commande `usage`.
+    /// The `usage` command.
     pub(super) fn usage(&mut self) -> Reply {
         let emu = self.emu()?;
-        let usage = emu.usage().ok_or("aucune application installée")?;
+        let usage = emu.usage().ok_or("no application installed")?;
         Ok(views::usage(&usage))
     }
 
-    /// La commande `memory_read`.
+    /// The `memory_read` command.
     pub(super) fn memory_read(&mut self, req: &Value) -> Reply {
         let (address, length) = (number(req, "address")?, number(req, "length")?);
         if length > MAX_TRANSFER {
-            return Err(format!("lecture limitée à {MAX_TRANSFER} octets"));
+            return Err(format!("read limited to {MAX_TRANSFER} bytes"));
         }
         let bytes = self
             .emu()?
@@ -64,12 +64,12 @@ impl Session {
         Ok(Value::object().with("hex", json::hex_encode(&bytes)))
     }
 
-    /// La commande `memory_write`.
+    /// The `memory_write` command.
     pub(super) fn memory_write(&mut self, req: &Value) -> Reply {
         let address = number(req, "address")?;
-        let bytes = json::hex_decode(text(req, "hex")?).ok_or("hexadécimal invalide")?;
+        let bytes = json::hex_decode(text(req, "hex")?).ok_or("invalid hexadecimal")?;
         if bytes.len() as u32 > MAX_TRANSFER {
-            return Err(format!("écriture limitée à {MAX_TRANSFER} octets"));
+            return Err(format!("write limited to {MAX_TRANSFER} bytes"));
         }
         self.emu()?
             .device
@@ -79,7 +79,7 @@ impl Session {
         Ok(Value::object().with("written", bytes.len()))
     }
 
-    /// La commande `changes`.
+    /// The `changes` command.
     pub(super) fn changes(&mut self, req: &Value) -> Reply {
         let memory = &self.emu()?.device.memory;
         let since = req
@@ -97,7 +97,7 @@ impl Session {
             .with("cursor", memory.change_cursor()))
     }
 
-    /// La commande `watch`.
+    /// The `watch` command.
     pub(super) fn watch(&mut self, req: &Value) -> Reply {
         let (start, len) = (number(req, "address")?, number(req, "length")?);
         let kind = match req.get("kind").and_then(Value::as_str).unwrap_or("write") {
@@ -105,7 +105,7 @@ impl Session {
             "write" => WatchKind::Write,
             "readwrite" => WatchKind::ReadWrite,
             other => {
-                return Err(format!("sorte inconnue : {other} (read, write, readwrite)"));
+                return Err(format!("unknown kind: {other} (read, write, readwrite)"));
             }
         };
         let stop = req.get("stop").and_then(Value::as_bool).unwrap_or(false);
@@ -113,14 +113,14 @@ impl Session {
         Ok(Value::object().with("id", id.0))
     }
 
-    /// La commande `unwatch`.
+    /// The `unwatch` command.
     pub(super) fn unwatch(&mut self, req: &Value) -> Reply {
         let id = crate::memory::WatchId(number(req, "id")?);
         let removed = self.emu()?.device.memory.unwatch(id);
         Ok(Value::object().with("removed", removed))
     }
 
-    /// La commande `watch_list`.
+    /// The `watch_list` command.
     pub(super) fn watch_list(&mut self) -> Reply {
         let list = self.emu()?.device.memory.watch_list();
         Ok(Value::object().with(
@@ -145,7 +145,7 @@ impl Session {
         ))
     }
 
-    /// La commande `watch_hits`.
+    /// The `watch_hits` command.
     pub(super) fn watch_hits(&mut self) -> Reply {
         let hits = self.emu()?.device.memory.take_watch_hits();
         Ok(Value::object().with(
@@ -164,7 +164,7 @@ impl Session {
         ))
     }
 
-    /// La commande `svc_log`.
+    /// The `svc_log` command.
     pub(super) fn svc_log(&mut self, req: &Value) -> Reply {
         let action = req.get("action").and_then(Value::as_str).unwrap_or("get");
         let since = req
@@ -182,9 +182,7 @@ impl Session {
             }
             "get" => {}
             other => {
-                return Err(format!(
-                    "action inconnue : {other} (start, stop, clear, get)"
-                ));
+                return Err(format!("unknown action: {other} (start, stop, clear, get)"));
             }
         }
         let (running, total, calls) = match &kernel.svc_log {
@@ -216,7 +214,7 @@ impl Session {
             .with("calls", calls))
     }
 
-    /// La commande `svc_stats`.
+    /// The `svc_stats` command.
     pub(super) fn svc_stats(&mut self) -> Reply {
         let emu = self.emu()?;
         let counts = emu
@@ -232,7 +230,7 @@ impl Session {
             .with("frames", emu.kernel.frames))
     }
 
-    /// La commande `symbols`.
+    /// The `symbols` command.
     pub(super) fn symbols(&mut self, req: &Value) -> Reply {
         let query = req
             .get("query")
@@ -269,7 +267,7 @@ impl Session {
         Ok(Value::object().with("symbols", found))
     }
 
-    /// La commande `symbol`.
+    /// The `symbol` command.
     pub(super) fn symbol(&mut self, req: &Value) -> Reply {
         let address = number(req, "address")?;
         let emu = self.emu()?;
@@ -289,7 +287,7 @@ impl Session {
         }
     }
 
-    /// La commande `disasm`.
+    /// The `disasm` command.
     pub(super) fn disasm(&mut self, req: &Value) -> Reply {
         let address = number(req, "address")? & !1;
         let count = req
@@ -307,8 +305,8 @@ impl Session {
             let bytes = memory.read_bytes(a, 2).ok()?;
             Some(u16::from_le_bytes([bytes[0], bytes[1]]))
         };
-        // Les instructions Thumb ont 2 ou 4 octets : pour montrer ce qui précède, on part de plus loin et l'on
-        // garde le plus long départ dont la lecture tombe exactement sur `address`.
+        // Thumb instructions are 2 or 4 bytes long: to show what comes before, we start from further back and
+        // keep the longest start whose reading lands exactly on `address`.
         let mut lines = Vec::new();
         let mut index = 0;
         for back in (0..=2 * before).rev() {

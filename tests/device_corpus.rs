@@ -1,4 +1,4 @@
-//! Installation des applications du corpus dans un appareil fabriqué (si le corpus est présent : `NWASABI_CORPUS` ou `local/nwa`).
+//! Installation of the corpus applications into a built device (if the corpus is present: `NWASABI_CORPUS` or `local/nwa`).
 
 mod support;
 
@@ -48,7 +48,7 @@ fn the_corpus_fills_the_apps_area_in_order() {
     let blob = external_data();
     let mut device = fresh();
     let mut installed = Vec::new();
-    let mut hidden_after: Option<usize> = None; // première application dont la suivante est perdue
+    let mut hidden_after: Option<usize> = None; // first application whose next one is lost
     for (file, bytes) in &files {
         let Ok(app) = link(
             bytes,
@@ -56,7 +56,7 @@ fn the_corpus_fills_the_apps_area_in_order() {
             &device.app_layout(),
             &LinkOptions::default(),
         ) else {
-            continue; // elle ne tient plus : on essaie la suivante, plus petite peut-être
+            continue; // it no longer fits: try the next one, maybe a smaller one
         };
         let mismatch = app
             .warnings
@@ -70,11 +70,11 @@ fn the_corpus_fills_the_apps_area_in_order() {
     }
     assert!(
         installed.len() >= 5,
-        "seulement {} applications installées",
+        "only {} applications installed",
         installed.len()
     );
-    // Le système voit toutes les applications installées, sauf celles qui suivent une taille d'en-tête
-    // incohérente (particularité du format reproduite par nwasabi).
+    // The system sees all the installed applications, except those that follow an inconsistent
+    // header size (a format quirk reproduced by nwasabi).
     let expected = hidden_after.unwrap_or(installed.len());
     let listed = device.apps();
     assert_eq!(listed.len(), expected, "{installed:?}");

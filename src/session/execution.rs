@@ -1,4 +1,4 @@
-//! L'exécution : lancer, avancer le temps, appuyer sur une touche, pas à pas, points d'arrêt, registres écrits, profil et pile.
+//! Execution: launch, advance time, press a key, step by step, breakpoints, written registers, profile and stack.
 
 use super::{
     CHUNK, Reply, Session, apply_speed, debug, key_of, number, register_name, register_number,
@@ -11,11 +11,11 @@ use crate::json::Value;
 use crate::json::ValueExt;
 use crate::kernel::ClockMode;
 
-/// Budget d'instructions par défaut d'une commande `run`.
+/// Default instruction budget of a `run` command.
 const DEFAULT_INSTRUCTIONS: u64 = 10_000_000;
 
 impl Session {
-    /// Exécute jusqu'à un arrêt qui demande l'hôte, `frames` images ou `instructions` instructions.
+    /// Runs until a stop that needs the host, `frames` frames or `instructions` instructions.
     pub(super) fn run(&mut self, req: &Value) -> Reply {
         let budget = req
             .get("instructions")
@@ -25,21 +25,18 @@ impl Session {
             .get("frames")
             .and_then(Value::as_i64)
             .map(|n| n.max(0) as u64);
-        let emu = self
-            .emu
-            .as_mut()
-            .ok_or("aucun appareil : utiliser « new » ou « load »")?;
+        let emu = self.emu.as_mut().ok_or("no device: use `new` or `load`")?;
         if emu.app().is_none() {
-            return Err("aucune application installée".to_owned());
+            return Err("no application installed".to_owned());
         }
         let start_cycles = emu.cpu.cycles;
         let host_clock = emu.kernel.config.clock == ClockMode::Host;
         self.history_fork();
         let mut seen = 0u64;
         let stop = loop {
-            // Avec un historique, les tranches sont assez courtes pour ne pas manquer l'heure d'un point de reprise.
+            // With a history, the slices are short enough not to miss the time of a restore point.
             let chunk = CHUNK.min(self.history_slice().unwrap_or(CHUNK));
-            let emu = self.emu.as_mut().ok_or("aucun appareil")?;
+            let emu = self.emu.as_mut().ok_or("no device")?;
             let used = emu.cpu.cycles - start_cycles;
             if used >= budget {
                 break RunStop::Budget;
@@ -53,8 +50,8 @@ impl Session {
                         break stop;
                     }
                 }
-                // Avec l'horloge de l'hôte une attente ne finit que si l'hôte fait passer du temps :
-                // inutile d'insister, on lui rend la main.
+                // With the host clock, a wait only ends if the host lets time pass:
+                // no point insisting, control goes back to it.
                 RunStop::Sleep { .. } if host_clock => break stop,
                 RunStop::Sleep { .. } | RunStop::Budget => {}
                 other => break other,
@@ -85,7 +82,7 @@ impl Session {
                 emu.run(hold.max(0) as u64);
                 emu.kernel.keyboard.release(key);
             }
-            other => return Err(format!("action inconnue : {other} (press, release, tap)")),
+            other => return Err(format!("unknown action: {other} (press, release, tap)")),
         }
         Ok(Value::object().with("state", emu.kernel.keyboard.state()))
     }
@@ -108,7 +105,7 @@ impl Session {
             );
         if req.get("png").is_some() {
             return Err(
-                "l'encodage PNG se fait côté hôte : demander « rgba » (pixels RGBA bruts)"
+                "PNG encoding is done on the host side: ask for `rgba` (raw RGBA pixels)"
                     .to_owned(),
             );
         }
@@ -121,18 +118,18 @@ impl Session {
         Ok(out)
     }
 
-    /// La commande `step`.
+    /// The `step` command.
     pub(super) fn step(&mut self) -> Reply {
         let emu = self.emu()?;
         if emu.app().is_none() {
-            return Err("aucune application installée".to_owned());
+            return Err("no application installed".to_owned());
         }
         let start = emu.cpu.cycles;
         self.history_fork();
         let emu = self.emu()?;
         let mut stop = emu.step();
-        // Une instruction qui endort l'application (`usleep`…) se refait tant que le temps n'a pas passé :
-        // pour qu'un pas la fasse vraiment avancer, on laisse passer le temps demandé et on la refait.
+        // An instruction that puts the application to sleep (`usleep`...) is redone until the time has passed:
+        // so that a step really makes it advance, the requested time is let pass and it is redone.
         let mut advanced = Vec::new();
         for _ in 0..8 {
             let RunStop::Sleep { ms } = stop else { break };
@@ -144,7 +141,7 @@ impl Session {
             .with("stop", debug::stop_json(emu, &stop))
             .with("instructions", emu.cpu.cycles - start)
             .with("time_ms", emu.time_us() / 1000);
-        // Le temps passé ainsi est une décision de l'hôte : l'historique le garde pour le rejeu.
+        // The time passed this way is a decision of the host: the history keeps it for replay.
         for ms in advanced {
             self.history_record(&Value::object().with("cmd", "advance").with("ms", ms));
         }
@@ -152,19 +149,18 @@ impl Session {
         Ok(reply)
     }
 
-    /// La commande `break`.
+    /// The `break` command.
     pub(super) fn break_at(&mut self, req: &Value) -> Reply {
         let address = number(req, "address")?;
-        // Condition facultative : { "register": "r0", "op": "==", "value": 5 }.
+        // Optional condition: { "register": "r0", "op": "==", "value": 5 }.
         let condition = match req.get("condition") {
             Some(c) if !matches!(c, Value::Null) => {
                 let name = text(c, "register")?.to_ascii_lowercase();
                 let register =
-                    register_number(&name).ok_or_else(|| format!("registre inconnu : {name}"))?;
+                    register_number(&name).ok_or_else(|| format!("unknown register: {name}"))?;
                 let op = text(c, "op")?;
-                let compare = crate::emulator::Compare::parse(op).ok_or_else(|| {
-                    format!("comparaison inconnue : {op} (==, !=, <, <=, >, >=, &)")
-                })?;
+                let compare = crate::emulator::Compare::parse(op)
+                    .ok_or_else(|| format!("unknown comparison: {op} (==, !=, <, <=, >, >=, &)"))?;
                 Some(crate::emulator::Condition {
                     register,
                     compare,
@@ -177,14 +173,14 @@ impl Session {
         Ok(Value::object())
     }
 
-    /// La commande `unbreak`.
+    /// The `unbreak` command.
     pub(super) fn unbreak(&mut self, req: &Value) -> Reply {
         let address = number(req, "address")?;
         let removed = self.emu()?.remove_breakpoint(address);
         Ok(Value::object().with("removed", removed))
     }
 
-    /// La commande `breaks`.
+    /// The `breaks` command.
     pub(super) fn breaks(&mut self) -> Reply {
         Ok(Value::object()
             .with(
@@ -217,7 +213,7 @@ impl Session {
             ))
     }
 
-    /// La commande `cpu_set`.
+    /// The `cpu_set` command.
     pub(super) fn cpu_set(&mut self, req: &Value) -> Reply {
         let name = text(req, "register")?.to_ascii_lowercase();
         let value = number(req, "value")?;
@@ -233,7 +229,7 @@ impl Session {
                     .and_then(|n| n.parse::<usize>().ok())
                     .filter(|&n| n < r.r.len())
                     .ok_or_else(|| {
-                        format!("registre inconnu : {other} (r0 à r12, sp, lr, pc, xpsr)")
+                        format!("unknown register: {other} (r0 to r12, sp, lr, pc, xpsr)")
                     })?;
                 r.r[index] = value;
             }
@@ -241,9 +237,9 @@ impl Session {
         Ok(Value::object())
     }
 
-    /// La commande `advance`.
+    /// The `advance` command.
     pub(super) fn advance(&mut self, req: &Value) -> Reply {
-        // `us` (microsecondes) ou `ms` : le temps à faire passer pour l'application.
+        // `us` (microseconds) or `ms`: the time to let pass for the application.
         let us = match req.get("us") {
             Some(_) => u64::from(number(req, "us")?),
             None => u64::from(number(req, "ms")?) * 1000,
@@ -252,24 +248,24 @@ impl Session {
         Ok(Value::object().with("time_ms", self.time_ms()?))
     }
 
-    /// La commande `speed`.
+    /// The `speed` command.
     pub(super) fn speed(&mut self, req: &Value) -> Reply {
-        // Change la vitesse du processeur (et/ou la fréquence personnalisée) ; sans champ, la rend.
+        // Changes the processor speed (and/or the custom frequency); without a field, returns it.
         let emu = self.emu()?;
         apply_speed(req, &mut emu.kernel.config)?;
         Ok(with_speed(Value::object(), &emu.kernel))
     }
 
-    /// La commande `time`.
+    /// The `time` command.
     pub(super) fn time(&mut self) -> Reply {
-        // Temps de simulation depuis le début : celui de l'application, lisible à tout moment.
+        // Simulation time since the start: the application's, readable at any time.
         let us = self.emu()?.time_us();
         Ok(Value::object()
             .with("time_us", us)
             .with("time_ms", us / 1000))
     }
 
-    /// La commande `stdout`.
+    /// The `stdout` command.
     pub(super) fn stdout(&mut self, req: &Value) -> Reply {
         let emu = self.emu()?;
         let out = String::from_utf8_lossy(&emu.kernel.stdout).into_owned();
@@ -279,7 +275,7 @@ impl Session {
         Ok(Value::object().with("text", out))
     }
 
-    /// La commande `profile`.
+    /// The `profile` command.
     pub(super) fn profile(&mut self, req: &Value) -> Reply {
         let action = req.get("action").and_then(Value::as_str).unwrap_or("get");
         let top = req
@@ -302,11 +298,11 @@ impl Session {
                 let samples = emu.profile_samples().unwrap_or_default();
                 Ok(debug::profile_report(emu, &samples, top).with("running", running))
             }
-            other => Err(format!("action inconnue : {other} (start, stop, get)")),
+            other => Err(format!("unknown action: {other} (start, stop, get)")),
         }
     }
 
-    /// La commande `backtrace`.
+    /// The `backtrace` command.
     pub(super) fn backtrace(&mut self, req: &Value) -> Reply {
         let max = req
             .get("max")

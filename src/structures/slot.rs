@@ -1,16 +1,16 @@
-//! Le `SlotInfo` : 16 octets au tout début de la SRAM qui désignent les en-têtes du slot actif.
+//! The `SlotInfo`: 16 bytes at the very start of SRAM that point to the headers of the active slot.
 
 use super::bytes::{put_word, word};
 
-/// Magic du `SlotInfo` (en tête et en queue).
+/// Magic of the `SlotInfo` (at the start and at the end).
 pub const SLOT_INFO_MAGIC: u32 = 0xefee_dbba;
-/// Taille du `SlotInfo`.
+/// Size of the `SlotInfo`.
 pub const SLOT_INFO_SIZE: usize = 16;
 
-/// Pointe vers le `KernelHeader` et le `UserlandHeader` du slot en cours d'exécution.
+/// Points to the `KernelHeader` and the `UserlandHeader` of the slot that is running.
 ///
-/// C'est le point d'entrée des applications qui cherchent des informations sur l'OS : il est
-/// toujours à la première adresse de la SRAM, qui dépend du modèle (`0x2000_0000` ou
+/// It is the entry point for apps that look for information about the OS: it is
+/// always at the first address of SRAM, which depends on the model (`0x2000_0000` or
 /// `0x2400_0000`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SlotInfo {
@@ -68,7 +68,7 @@ mod tests {
     fn slot_info_layout_matches_the_firmware() {
         let info = SlotInfo::new(0x9000_0008, 0x9002_0000);
         let bytes = info.encode();
-        // Magic en little-endian : ba db ee ef.
+        // Magic in little-endian: ba db ee ef.
         assert_eq!(&bytes[..4], [0xba, 0xdb, 0xee, 0xef]);
         assert_eq!(SlotInfo::decode(&bytes), info);
         assert!(info.is_valid());

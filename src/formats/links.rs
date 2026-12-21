@@ -1,25 +1,25 @@
-//! Liens à la place des contenus binaires. Partout où un format JSON attend des octets en base64 (`content` d'un
-//! `.nfs` ou d'un `.nfd`, `nwa` et `data` de la partie `app` d'un `.nds`…), le document peut donner à la place un
-//! texte `"link:…"` : l'adresse ou le chemin d'un fichier qui contient ces octets tels quels. (Le préfixe `base64:`,
-//! facultatif, dit l'inverse : les octets eux-mêmes ; voir [`crate::json::base64_decode`].) Un `:` n'existe pas en
-//! base64 : un lien ne peut pas être pris pour des octets.
+//! Links in place of binary contents. Wherever a JSON format expects bytes in base64 (`content` of a
+//! `.nfs` or a `.nfd`, `nwa` and `data` of the `app` part of a `.nds`...), the document can give instead a
+//! `"link:..."` text: the address or path of a file that contains these bytes as they are. (The optional
+//! `base64:` prefix says the opposite: the bytes themselves; see [`crate::json::base64_decode`].) A `:` does not exist in
+//! base64: a link cannot be mistaken for bytes.
 //!
-//! Le cœur ne télécharge rien et ne lit aucun fichier : c'est l'hôte qui suit les liens avant de lui donner le
-//! document (l'émulateur web avec `fetch`, le serveur et la CLI avec `resolve_from`, présente avec les features `serve` et `cli`). [`resolve`] remplace chaque
-//! lien par les octets en base64 ; un lien qui arrive quand même jusqu'au cœur donne un message clair (voir
+//! The core downloads nothing and reads no file: it is the host that follows the links before giving it the
+//! document (the web emulator with `fetch`, the server and the CLI with `resolve_from`, available with the `serve` and `cli` features). [`resolve`] replaces each
+//! link with the bytes in base64; a link that still reaches the core gives a clear message (see
 //! [`link`]).
 
 use crate::json::{self, Value};
 
-/// Le préfixe d'un lien.
+/// The prefix of a link.
 pub const LINK: &str = "link:";
 
-/// L'adresse d'un lien : un texte qui commence par `link:`.
+/// The address of a link: a text that starts with `link:`.
 pub fn link(value: &Value) -> Option<&str> {
     value.as_str()?.strip_prefix(LINK)
 }
 
-/// Remplace chaque lien du document par le contenu que `fetch` donne pour son adresse, encodé en base64.
+/// Replaces each link of the document with the content that `fetch` gives for its address, encoded in base64.
 pub fn resolve(
     document: &mut Value,
     fetch: &mut dyn FnMut(&str) -> Result<Vec<u8>, String>,
@@ -36,7 +36,7 @@ pub fn resolve(
     }
 }
 
-/// Vrai si le document contient au moins un lien.
+/// True if the document contains at least one link.
 pub fn has_links(document: &Value) -> bool {
     link(document).is_some()
         || match document {
@@ -46,8 +46,8 @@ pub fn has_links(document: &Value) -> bool {
         }
 }
 
-/// Suit les liens d'un document lu sur le disque : une adresse `http://` ou `https://` est téléchargée, tout autre
-/// lien est un chemin, relatif au dossier `base` (celui du fichier JSON).
+/// Follows the links of a document read from disk: an `http://` or `https://` address is downloaded, any other
+/// link is a path, relative to the folder `base` (that of the JSON file).
 #[cfg(any(feature = "serve", feature = "cli"))]
 pub fn resolve_from(document: &mut Value, base: &std::path::Path) -> Result<(), String> {
     resolve(document, &mut |url| {
@@ -55,14 +55,14 @@ pub fn resolve_from(document: &mut Value, base: &std::path::Path) -> Result<(), 
             download(url)
         } else {
             let path = base.join(url);
-            std::fs::read(&path).map_err(|e| format!("lien {} : {e}", path.display()))
+            std::fs::read(&path).map_err(|e| format!("link {}: {e}", path.display()))
         }
     })
 }
 
 #[cfg(any(feature = "serve", feature = "cli"))]
 fn download(url: &str) -> Result<Vec<u8>, String> {
-    let fail = |e: ureq::Error| format!("lien {url} : {e}");
+    let fail = |e: ureq::Error| format!("link {url}: {e}");
     ureq::get(url)
         .call()
         .map_err(fail)?
@@ -114,9 +114,8 @@ mod tests {
     #[test]
     fn a_failed_link_stops_with_its_message() {
         let mut d = doc(r#"{"content":"link:absent.bin"}"#);
-        let error =
-            resolve(&mut d, &mut |url| Err(format!("lien {url} : introuvable"))).unwrap_err();
-        assert_eq!(error, "lien absent.bin : introuvable");
+        let error = resolve(&mut d, &mut |url| Err(format!("link {url}: not found"))).unwrap_err();
+        assert_eq!(error, "link absent.bin: not found");
     }
 
     #[cfg(any(feature = "serve", feature = "cli"))]
@@ -124,15 +123,15 @@ mod tests {
     fn paths_are_relative_to_the_json_file() {
         let dir = std::env::temp_dir().join(format!("nwasabi-links-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("corps.bin"), [7, 8]).unwrap();
-        let mut d = doc(r#"{"content":"link:corps.bin"}"#);
+        std::fs::write(dir.join("body.bin"), [7, 8]).unwrap();
+        let mut d = doc(r#"{"content":"link:body.bin"}"#);
         resolve_from(&mut d, &dir).unwrap();
         assert_eq!(d["content"], json::base64_encode(&[7, 8]));
         let mut missing = doc(r#"{"content":"link:absent.bin"}"#);
         assert!(
             resolve_from(&mut missing, &dir)
                 .unwrap_err()
-                .starts_with("lien ")
+                .starts_with("link ")
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }

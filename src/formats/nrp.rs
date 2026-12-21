@@ -1,27 +1,27 @@
-//! `.nrp` — Nwasabi RePlay : l'enregistrement d'une session (touches, temps qui passe, exécutions), à rejouer plus tard.
+//! `.nrp` — Nwasabi RePlay: the recording of a session (keys, passing time, runs), to replay later.
 //!
 //! ```json
 //! { "nrp": 1,
 //!   "device": { "model": "n0110", "firmware": "24" },
-//!   "app": { "name": "jeu.nwa", "crc32": "1e46165e" },
+//!   "app": { "name": "game.nwa", "crc32": "1e46165e" },
 //!   "entries": [
 //!     { "request": { "cmd": "key", "key": "ok", "action": "press" } },
 //!     { "request": { "cmd": "run", "frames": 30 }, "expect": { "stop": "frame", "instructions": 1520301 } },
 //!     { "request": { "cmd": "screen" }, "expect": { "crc32": "50862fc7" } } ] }
 //! ```
 //!
-//! L'émulation est déterministe : les mêmes requêtes, rejouées sur un appareil neuf avec la même application, redonnent les mêmes
-//! arrêts, le même nombre d'instructions et le même écran. Ce que l'on avait observé à l'enregistrement (`expect`) sert à vérifier
-//! que c'est bien le cas : c'est un test de non-régression sans image de référence à garder.
+//! Emulation is deterministic: the same requests, replayed on a new device with the same app, give the same
+//! stops, the same instruction count and the same screen. What was observed at recording time (`expect`) is used to check
+//! that this is indeed the case: it is a regression test without a reference image to keep.
 
 use crate::checksum::crc32;
 use crate::json::{self, Value, ValueExt};
 use crate::session::Session;
 
-/// Version du format.
+/// Version of the format.
 pub const VERSION: u64 = 1;
 
-/// Les commandes qui changent ce que l'application voit ou fait : seules elles sont rejouées.
+/// The commands that change what the app sees or does: only they are replayed.
 const REPLAYED: &[&str] = &[
     "key",
     "advance",
@@ -52,14 +52,14 @@ const REPLAYED: &[&str] = &[
     "history",
 ];
 
-/// Les observations qui deviennent des vérifications.
+/// The observations that become checks.
 const CHECKED: &[&str] = &["screen", "stdout"];
 
 fn crc_text(bytes: &[u8]) -> String {
     format!("{:08x}", crc32(bytes))
 }
 
-/// Construit un enregistrement au fil des requêtes d'une session.
+/// Builds a recording as the requests of a session go by.
 #[derive(Debug, Default)]
 pub struct Recorder {
     device: Option<Value>,
@@ -72,7 +72,7 @@ impl Recorder {
         Self::default()
     }
 
-    /// Note une requête et sa réponse (à appeler après chaque requête de la session).
+    /// Notes a request and its response (to be called after each request of the session).
     pub fn note(&mut self, request: &Value, reply: &Value) {
         let Some(cmd) = request.get("cmd").and_then(Value::as_str) else {
             return;
@@ -88,7 +88,7 @@ impl Recorder {
                         device.set(key, v.clone());
                     }
                 }
-                // Un nouvel appareil : ce qui précède n'a plus d'effet.
+                // A new device: what came before no longer has any effect.
                 self.entries.clear();
                 self.device = Some(device);
                 if cmd == "load" {
@@ -136,7 +136,7 @@ impl Recorder {
                     expect.set("text_crc32", crc_text(text.as_bytes()));
                 }
                 if expect.as_object().is_some_and(|o| !o.is_empty()) {
-                    // Sans les pixels : l'écran se compare par son CRC.
+                    // Without the pixels: the screen is compared by its CRC.
                     let mut r = request.clone();
                     if cmd == "screen" {
                         for key in ["rgba", "rgb565"] {
@@ -151,7 +151,7 @@ impl Recorder {
         }
     }
 
-    /// Le document `.nrp`.
+    /// The `.nrp` document.
     pub fn finish(&self, app_name: Option<&str>) -> Value {
         let mut app = self.app.clone().unwrap_or_else(Value::object);
         if let Some(name) = app_name {
@@ -169,18 +169,18 @@ impl Recorder {
     }
 }
 
-/// Ce que l'on fournit pour rejouer : l'application, et ce qui l'accompagnait à l'enregistrement.
+/// What is supplied for replay: the app, and what accompanied it at recording time.
 pub struct Material<'a> {
     pub nwa: &'a [u8],
     pub data: Option<&'a [u8]>,
-    /// Document `.nfd`.
+    /// `.nfd` document.
     pub flash: Option<&'a Value>,
 }
 
-/// Une différence entre l'enregistrement et la rediffusion.
+/// A difference between the recording and the replay.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mismatch {
-    /// Rang de l'entrée (à partir de 1).
+    /// Rank of the entry (starting at 1).
     pub entry: usize,
     pub what: String,
     pub recorded: String,
@@ -192,25 +192,25 @@ pub struct Report {
     pub entries: usize,
     pub checks: usize,
     pub mismatches: Vec<Mismatch>,
-    /// Les avertissements : application ou données différentes de l'enregistrement.
+    /// The warnings: app or data different from the recording.
     pub warnings: Vec<String>,
 }
 
-/// Vérifie qu'un document est un `.nrp` lisible et rend ses entrées.
+/// Checks that a document is a readable `.nrp` and returns its entries.
 pub fn parse(document: &Value) -> Result<&Vec<Value>, String> {
     let version = document
         .get("nrp")
         .and_then(Value::as_u64)
-        .ok_or("ce n'est pas un fichier .nrp (champ « nrp » manquant)")?;
+        .ok_or("this is not a .nrp file (missing `nrp` field)")?;
     if version != VERSION {
         return Err(format!(
-            "version {version} non prise en charge (seule {VERSION} l'est)"
+            "version {version} is not supported (only {VERSION} is)"
         ));
     }
     let entries = document
         .get("entries")
         .and_then(Value::as_array)
-        .ok_or("« entries » : une liste est attendue")?;
+        .ok_or("`entries`: a list is expected")?;
     for (i, entry) in entries.iter().enumerate() {
         if entry
             .get("request")
@@ -218,16 +218,13 @@ pub fn parse(document: &Value) -> Result<&Vec<Value>, String> {
             .and_then(Value::as_str)
             .is_none()
         {
-            return Err(format!(
-                "entries[{}] : « request » avec « cmd » attendu",
-                i + 1
-            ));
+            return Err(format!("entries[{}]: `request` with `cmd` expected", i + 1));
         }
     }
     Ok(entries)
 }
 
-/// Rejoue un enregistrement sur une session neuve.
+/// Replays a recording on a new session.
 pub fn replay(
     document: &Value,
     material: &Material<'_>,
@@ -240,7 +237,7 @@ pub fn replay(
         && crc != crc_text(material.nwa)
     {
         warnings.push(format!(
-            "l'application n'est pas celle de l'enregistrement (CRC {} au lieu de {crc})",
+            "the app is not the one that was recorded (CRC {} instead of {crc})",
             crc_text(material.nwa)
         ));
     }
@@ -250,18 +247,14 @@ pub fn replay(
     {
         match material.data {
             Some(d) if crc_text(d) == crc => {}
-            Some(_) => warnings
-                .push("les données externes ne sont pas celles de l'enregistrement".to_owned()),
-            None => {
-                warnings.push("l'enregistrement avait des données externes : les donner".to_owned())
+            Some(_) => {
+                warnings.push("the external data is not the one that was recorded".to_owned())
             }
+            None => warnings.push("the recording had external data: supply it".to_owned()),
         }
     }
     if app.and_then(|a| a.get("flash")) == Some(&Value::Bool(true)) && material.flash.is_none() {
-        warnings.push(
-            "l'enregistrement avait des données auxiliaires en flash (.nfd) : les donner"
-                .to_owned(),
-        );
+        warnings.push("the recording had auxiliary flash data (.nfd): supply it".to_owned());
     }
     let mut load = Value::object()
         .with("cmd", "load")
@@ -280,29 +273,29 @@ pub fn replay(
     let reply = session.handle(&load);
     if reply.get("ok") != Some(&Value::Bool(true)) {
         return Err(format!(
-            "chargement impossible : {}",
+            "cannot load: {}",
             reply
                 .get("error")
                 .and_then(Value::as_str)
-                .unwrap_or("erreur inconnue")
+                .unwrap_or("unknown error")
         ));
     }
     let (mut checks, mut mismatches) = (0, Vec::new());
     for (i, entry) in entries.iter().enumerate() {
-        let request = entry.get("request").expect("vérifié par parse");
+        let request = entry.get("request").expect("checked by parse");
         let reply = session.handle(request);
         if reply.get("ok") != Some(&Value::Bool(true)) {
             mismatches.push(Mismatch {
                 entry: i + 1,
                 what: format!(
-                    "{} : la requête échoue",
+                    "{}: the request fails",
                     request.get("cmd").and_then(Value::as_str).unwrap_or("?")
                 ),
-                recorded: "succès".into(),
+                recorded: "success".into(),
                 replayed: reply
                     .get("error")
                     .and_then(Value::as_str)
-                    .unwrap_or("erreur")
+                    .unwrap_or("error")
                     .into(),
             });
             continue;
@@ -324,7 +317,7 @@ pub fn replay(
                 mismatches.push(Mismatch {
                     entry: i + 1,
                     what: format!(
-                        "{} : {key}",
+                        "{}: {key}",
                         request.get("cmd").and_then(Value::as_str).unwrap_or("?")
                     ),
                     recorded: wanted.to_string(),

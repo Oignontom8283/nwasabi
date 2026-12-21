@@ -1,61 +1,61 @@
-# Applications de test en C
+# Test applications in C
 
-De minuscules applications `.nwa`, écrites en C, qui ne font rien d'utile : elles servent à vérifier
-qu'un **vrai fichier produit par un compilateur** traverse toute la chaîne de l'émulateur (lecture,
-édition de liens, exécution) et que les instructions que GCC choisit donnent les bons résultats.
-Elles sont lancées par `tests/emulator_apps.rs`.
+Tiny `.nwa` applications, written in C, that do nothing useful: they check that a **real file produced
+by a compiler** goes through the whole emulator chain (reading, linking, execution) and that the
+instructions GCC picks give the right results.
+They are run by `tests/emulator_apps.rs`.
 
-| Source | Ce qu'elle vérifie |
+| Source | What it checks |
 |---|---|
-| `src/integer.c` | division, multiplications longues, champs de bits, rotations, `rev`, `clz`, table de branchement |
-| `src/float.c` | simple précision : `vadd`, `vmul`, `vdiv`, `vsqrt`, `vfma`, conversions, comparaisons non ordonnées |
-| `src/keys.c` | colore l'écran selon les touches enfoncées (flèches, OK) : sert aux essais de bout en bout du mapping des touches |
-| `src/exclusive_flash.c` | `ldrex` en flash : accepté |
-| `src/exclusive_ram.c` | `ldrex` sur la pile : BusFault, comme sur la calculatrice |
-| `src/debugme.c` | compilée en `-O0 -g` : fonctions, paramètres, locales, structure, tableau, énumération, récursion, bloc imbriqué ; sert aux tests du débogueur du code source (`tests/debugger.rs`) |
-| `src/aux_flash.c` | lit des données auxiliaires en flash (une table, un programme) et en exécute le code ; `tests/apps_flash.rs` les fournit par un `.nfd` |
-| `src/flash_rw.c` | efface et programme la flash comme KhiCAS (appels système 30 et 32), vérifie que le firmware est protégé |
-| `src/modifiers.c` | lit et écrit l'état de shift et d'alpha (appels système 26 et 28) |
+| `src/integer.c` | division, long multiplications, bit fields, rotations, `rev`, `clz`, branch table |
+| `src/float.c` | single precision: `vadd`, `vmul`, `vdiv`, `vsqrt`, `vfma`, conversions, unordered comparisons |
+| `src/keys.c` | colours the screen according to the pressed keys (arrows, OK): used for end-to-end tests of the key mapping |
+| `src/exclusive_flash.c` | `ldrex` in flash: accepted |
+| `src/exclusive_ram.c` | `ldrex` on the stack: BusFault, as on the calculator |
+| `src/debugme.c` | compiled with `-O0 -g`: functions, parameters, locals, structure, array, enumeration, recursion, nested block; used by the source code debugger tests (`tests/debugger.rs`) |
+| `src/aux_flash.c` | reads auxiliary data in flash (a table, a program) and runs its code; `tests/apps_flash.rs` provides them through a `.nfd` |
+| `src/flash_rw.c` | erases and programs the flash as KhiCAS does (system calls 30 and 32), checks that the firmware is protected |
+| `src/modifiers.c` | reads and writes the shift and alpha state (system calls 26 and 28) |
 
-Chaque application se vérifie elle-même (macro `CHECK`) et rend `0` si tout va bien, sinon le numéro de
-ligne de la première vérification ratée.
+Each application checks itself (`CHECK` macro) and returns `0` if all is well, otherwise the line number
+of the first failed check.
 
-## Les fichiers des autres formats
+## Files of the other formats
 
-`bin/` ne contient pas que des `.nwa` : `build.sh` fabrique aussi, avec `nwasabi-cli`, un fichier de chaque format de Nwasabi, que les
-tests chargent (`tests/fixtures.rs`, `tests/apps_flash.rs`). Ils sont versionnés comme les `.nwa`.
+`bin/` does not hold only `.nwa` files: `build.sh` also builds, with `nwasabi-cli`, one file of each Nwasabi format, which the
+tests load (`tests/fixtures.rs`, `tests/apps_flash.rs`). They are versioned like the `.nwa` files.
 
-| Fichier | Format | Ce qu'il sert à vérifier |
+| File | Format | What it checks |
 |---|---|---|
-| `aux_flash.nfd` | données auxiliaires en flash | `aux_flash.nwa` y lit une table et exécute du code |
-| `aux_flash.nds` | état | une exécution commencée, reprise avec ses données auxiliaires |
-| `keys.nds` | état | reprendre donne exactement la même chose que l'exécution continue |
-| `keys.nrp`, `flash_rw.nrp`, `debugme.nrp` | enregistrement | rejouer redonne les mêmes arrêts, instructions et écrans |
-| `files.nfs` | fichiers de la calculatrice | chargement, lecture, conservation dans un état |
+| `aux_flash.nfd` | auxiliary flash data | `aux_flash.nwa` reads a table there and runs code |
+| `aux_flash.nds` | state | a run in progress, resumed with its auxiliary data |
+| `keys.nds` | state | resuming gives exactly the same result as the continuous run |
+| `keys.nrp`, `flash_rw.nrp`, `debugme.nrp` | recording | replaying gives the same stops, instructions and screens |
+| `files.nfs` | calculator files | loading, reading, keeping in a state |
 
-Les mappings de touches (`.nmk`) ont leur propre dossier, `tests/nmk/`, avec le résultat attendu de chacun. `nwasabi-cli check bin/*` les
-contrôle tous (build.sh le fait à la fin).
+The key mappings (`.nmk`) have their own folder, `tests/nmk/`, with the expected result of each. `nwasabi-cli check bin/*` checks
+all of them (build.sh does it at the end).
 
-## Les fichiers `.nwa` sont versionnés
+## The `.nwa` files are versioned
 
-Les binaires de `bin/` sont dans le dépôt : **il n'est pas nécessaire de les recompiler** pour lancer
-les tests. On ne les refait qu'en modifiant une source.
+The binaries in `bin/` are in the repository: **there is no need to recompile them** to run
+the tests. They are only rebuilt when a source changes.
 
 ```sh
 just build-test-apps
 ```
 
-Cela demande d'installer soi-même :
+This requires installing yourself:
 
-- un compilateur C pour Cortex-M7, `arm-none-eabi-gcc` (variable `CC` pour en utiliser un autre) ;
-- [`nwlink`](https://www.npmjs.com/package/nwlink), que `npx` télécharge au besoin (variable `NWLINK`
-  pour pointer vers une installation locale).
+- a C compiler for Cortex-M7, `arm-none-eabi-gcc` (variable `CC` to use another one);
+- [`nwlink`](https://www.npmjs.com/package/nwlink), which `npx` downloads if needed (variable `NWLINK`
+  to point to a local installation).
 
-Les sources sont compilées en `-O2` (la première ligne d'une source peut ajouter ses options : `// CFLAGS: -O0 -g`), sans bibliothèque standard : une application de test ne doit pas
-dépendre d'une fonction extérieure (pas de double précision, pas de division 64 bits).
+The sources are compiled with `-O2` (the first line of a source can add its options: `// CFLAGS: -O0 -g`), without a standard library: a test application must not
+depend on an outside function (no double precision, no 64-bit division).
 
-## Ajouter une application
+## Adding an application
 
-1. Créer `src/nom.c` (inclure `app.h`, déclarer `TEST_APP("Nom");`, utiliser `CHECK`).
+1. Create `src/name.c` (include `app.h`, declare `TEST_APP("Name");`, use `CHECK`).
 2. `just build-test-apps`.
-3. Ajouter un test dans `tests/emulator_apps.rs` qui lance `run("nom")`.
+3. Add a test in `tests/emulator_apps.rs` that runs `run("name")`.

@@ -1,6 +1,6 @@
-//! L'appareil vu par `gdbstub` : la bibliothèque parle le protocole GDB (paquets, sommes, modes sans accusé, XML de la cible,
-//! marche arrière…) et appelle les fonctions de ce fichier, qui répondent par les commandes JSON de la session. Le débogueur voit
-//! ainsi exactement ce que voit l'interface web.
+//! The device as seen by `gdbstub`: the library speaks the GDB protocol (packets, checksums, no-ack mode, target XML,
+//! reverse execution...) and calls the functions of this file, which answer with the session's JSON commands. The debugger thus sees
+//! exactly what the web interface sees.
 
 use std::collections::HashMap;
 use std::net::TcpStream;
@@ -24,10 +24,10 @@ use super::Debuggee;
 use super::arch::{CoreRegister, CoreRegisters, CortexM, REGISTER_COUNT};
 use crate::json::{self, Value, ValueExt};
 
-/// Instructions exécutées entre deux vérifications d'une demande d'interruption (Ctrl+C).
+/// Instructions executed between two checks for an interrupt request (Ctrl+C).
 const SLICE: u64 = 200_000;
 
-/// Ce que le débogueur a demandé de faire au prochain arrêt de l'attente.
+/// What the debugger asked to do at the next stop of the wait.
 enum Action {
     Continue,
     Step,
@@ -35,10 +35,10 @@ enum Action {
     ReverseContinue,
 }
 
-/// L'appareil piloté par un débogueur.
+/// The device driven by a debugger.
 pub(super) struct GdbTarget<'a> {
     session: &'a mut dyn Debuggee,
-    /// Points d'observation posés : (genre, adresse, longueur) → identifiant dans la session.
+    /// Watchpoints set: (kind, address, length) -> identifier in the session.
     watches: HashMap<(u8, u32, u32), u32>,
     action: Option<Action>,
 }
@@ -60,7 +60,7 @@ impl<'a> GdbTarget<'a> {
         reply.get("ok") == Some(&Value::Bool(true))
     }
 
-    /// Les points posés par ce débogueur ne restent pas après lui.
+    /// The points set by this debugger do not outlive it.
     pub(super) fn forget_watches(&mut self) {
         for (_, id) in self.watches.drain().collect::<Vec<_>>() {
             self.ask(&format!(r#"{{"cmd":"unwatch","id":{id}}}"#));
@@ -102,7 +102,7 @@ impl<'a> GdbTarget<'a> {
         Self::ok(&reply)
     }
 
-    /// Traduit la raison d'arrêt de la session en raison d'arrêt GDB.
+    /// Translates the session's stop reason into a GDB stop reason.
     fn stop_reason(stop: &Value) -> SingleThreadStopReason<u32> {
         let kind = stop.get("kind").and_then(Value::as_str).unwrap_or("");
         match kind {
@@ -119,7 +119,7 @@ impl<'a> GdbTarget<'a> {
                 },
                 addr: stop.get("address").and_then(Value::as_u32).unwrap_or(0),
             },
-            // SIGSEGV pour un accès mémoire invalide, SIGILL pour une instruction interdite, SIGTRAP pour `bkpt`.
+            // SIGSEGV for an invalid memory access, SIGILL for a forbidden instruction, SIGTRAP for `bkpt`.
             "fault" => {
                 SingleThreadStopReason::Signal(match stop.get("fault").and_then(Value::as_str) {
                     Some("bus") => Signal::SIGSEGV,
@@ -132,15 +132,15 @@ impl<'a> GdbTarget<'a> {
         }
     }
 
-    /// Un pas. Une application qui dort ou attend est considérée comme ayant fini son pas.
+    /// One step. An application that sleeps or waits is considered to have finished its step.
     fn step_once(&mut self) -> SingleThreadStopReason<u32> {
         let reply = self.ask(r#"{"cmd":"step"}"#);
         let stop = reply.get("stop").cloned().unwrap_or_else(Value::object);
         Self::stop_reason(&stop)
     }
 
-    /// Marche arrière : une instruction, ou jusqu'au point d'arrêt ou d'observation précédent. Au début de l'historique, GDB reçoit
-    /// « on ne peut pas remonter plus loin ».
+    /// Reverse execution: one instruction, or up to the previous breakpoint or watchpoint. At the start of the history, GDB receives
+    /// "cannot go back any further".
     fn reverse(&mut self, request: &str) -> SingleThreadStopReason<u32> {
         let begin = SingleThreadStopReason::ReplayLog {
             tid: None,
@@ -151,7 +151,7 @@ impl<'a> GdbTarget<'a> {
             let at_start = reply
                 .get("error")
                 .and_then(Value::as_str)
-                .is_some_and(|e| e.contains("pas d'historique") || e.contains("déjà au début"));
+                .is_some_and(|e| e.contains("no history") || e.contains("already at the start"));
             return if at_start {
                 begin
             } else {
@@ -184,7 +184,7 @@ impl Target for GdbTarget<'_> {
         Some(self)
     }
 
-    /// Pas de compression des suites d'octets identiques : les réponses restent lisibles et acceptées par tout débogueur.
+    /// No compression of runs of identical bytes: replies stay readable and accepted by any debugger.
     fn use_rle(&self) -> bool {
         false
     }
@@ -246,7 +246,7 @@ impl SingleThreadBase for GdbTarget<'_> {
     }
 }
 
-/// Lire ou écrire un seul registre (paquets `p` et `P`), sans passer par les 17.
+/// Reads or writes a single register (packets `p` and `P`), without going through all 17.
 impl gdbstub::target::ext::base::single_register_access::SingleRegisterAccess<()>
     for GdbTarget<'_>
 {
@@ -351,7 +351,7 @@ impl GdbTarget<'_> {
     }
 }
 
-// Points d'arrêt logiciels et matériels : la session les traite pareil.
+// Software and hardware breakpoints: the session treats them the same.
 impl SwBreakpoint for GdbTarget<'_> {
     fn add_sw_breakpoint(&mut self, addr: u32, _kind: usize) -> TargetResult<bool, Self> {
         self.set_breakpoint(addr, true)
@@ -451,7 +451,7 @@ impl gdbstub::target::ext::monitor_cmd::MonitorCmd for GdbTarget<'_> {
     }
 }
 
-/// L'attente d'un arrêt : l'appareil avance par tranches, et la connexion est regardée entre deux tranches (Ctrl+C).
+/// Waiting for a stop: the device advances in slices, and the connection is checked between two slices (Ctrl+C).
 struct EventLoop<'a>(std::marker::PhantomData<&'a ()>);
 
 impl<'a> BlockingEventLoop for EventLoop<'a> {
@@ -485,7 +485,7 @@ impl<'a> BlockingEventLoop for EventLoop<'a> {
                 let stop = reply.get("stop").cloned().unwrap_or_else(Value::object);
                 match stop.get("kind").and_then(Value::as_str).unwrap_or("") {
                     "budget" | "frame" | "sleep" => {}
-                    // Une application qui attend une touche : le temps passe, sans occuper tout le processeur.
+                    // An application waiting for a key: time passes, without using the whole processor.
                     "wait_event" => {
                         target.ask(r#"{"cmd":"advance","ms":16}"#);
                         std::thread::sleep(Duration::from_millis(4));
@@ -501,10 +501,10 @@ impl<'a> BlockingEventLoop for EventLoop<'a> {
     }
 }
 
-/// Sert un débogueur sur `stream` jusqu'à sa déconnexion. La session garde son état (points d'arrêt compris) entre deux connexions.
+/// Serves a debugger on `stream` until it disconnects. The session keeps its state (breakpoints included) between two connections.
 pub fn serve_connection(session: &mut dyn Debuggee, stream: TcpStream) -> std::io::Result<()> {
     stream.set_nodelay(true)?;
-    // Le débogueur peut remonter le temps (reverse-step, reverse-continue) : l'historique tourne pendant la connexion.
+    // The debugger can go back in time (reverse-step, reverse-continue): the history runs during the connection.
     let recording = session
         .exchange(r#"{"cmd":"history"}"#)
         .contains(r#""recording":true"#);
@@ -519,7 +519,7 @@ pub fn serve_connection(session: &mut dyn Debuggee, stream: TcpStream) -> std::i
     target.forget_watches();
     match result {
         Ok(_) => Ok(()),
-        // Le débogueur qui ferme la connexion sans dire au revoir n'est pas une erreur.
+        // A debugger that closes the connection without saying goodbye is not an error.
         Err(e) if e.is_connection_error() => match e.into_connection_error() {
             Some((io, _)) if io.kind() != std::io::ErrorKind::UnexpectedEof => Err(io),
             _ => Ok(()),

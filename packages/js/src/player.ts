@@ -384,7 +384,7 @@ export class Player {
     if (this.flash) request.nfd = this.flash;
     state.needsData = false;
     const reply = this.call(request);
-    if (!reply.ok && !this.data && /données externes|external/i.test(reply.error ?? "")) {
+    if (!reply.ok && !this.data && /external data/i.test(reply.error ?? "")) {
       // L'application réclame des données externes : on les attend (voir `runWithoutData` pour s'en passer).
       state.error = "";
       state.needsData = true;

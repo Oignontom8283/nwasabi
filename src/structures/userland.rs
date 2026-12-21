@@ -1,37 +1,37 @@
-//! Le `UserlandHeader` et la table de vecteurs qui le suit.
+//! The `UserlandHeader` and the vector table that follows it.
 
 use super::bytes::{put_text8, put_word, text8, word};
 
-/// Magic du `UserlandHeader` (en tête et en queue).
+/// Magic of the `UserlandHeader` (at the start and at the end).
 pub const USERLAND_HEADER_MAGIC: u32 = 0xdec0_edfe;
-/// Taille du `UserlandHeader` (version avec nom d'appareil, Epsilon 22 et suivants).
+/// Size of the `UserlandHeader` (version with device name, Epsilon 22 and later).
 pub const USERLAND_HEADER_SIZE: usize = 48;
-/// Décalage, depuis le `UserlandHeader`, de la table de fonctions du userland (la « trampoline » :
-/// l'outil de flashage lit `drawString` à cet endroit pour les applications).
+/// Offset, from the `UserlandHeader`, of the userland function table (the "trampoline":
+/// the flashing tool reads `drawString` at this place for apps).
 pub const TRAMPOLINE_TABLE_OFFSET: u32 = USERLAND_HEADER_SIZE as u32 + 8;
 
-/// Ce que le userland publie pour les applications : où sont le système de fichiers, la zone
-/// des applications externes et le nom de l'appareil.
+/// What the userland publishes for apps: where the filesystem, the region
+/// of external apps and the device name are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserlandHeader {
     pub header: u32,
-    /// Version du noyau attendue par ce userland.
+    /// Kernel version expected by this userland.
     pub expected_software_version: String,
-    /// Adresse en RAM du système de fichiers et taille de son tampon.
+    /// Address in RAM of the filesystem and size of its buffer.
     pub storage_address: u32,
     pub storage_size: u32,
-    /// Zone de flash des applications externes `[début, fin)`.
+    /// Flash region of external apps `[start, end)`.
     pub external_apps_flash: (u32, u32),
-    /// Zone de RAM des applications externes `[début, fin)`.
+    /// RAM region of external apps `[start, end)`.
     pub external_apps_ram: (u32, u32),
-    /// Zone de flash du nom de l'appareil `[début, fin)`.
+    /// Flash region of the device name `[start, end)`.
     pub device_name: (u32, u32),
     pub footer: u32,
 }
 
 impl UserlandHeader {
     pub fn is_valid(&self) -> bool {
-        // Même contrôle que le userland : magics en place et aucun pointeur nul.
+        // Same check as the userland: magics in place and no null pointer.
         self.header == USERLAND_HEADER_MAGIC
             && self.footer == USERLAND_HEADER_MAGIC
             && self.storage_address != 0
@@ -79,14 +79,14 @@ impl UserlandHeader {
     }
 }
 
-/// Les trois mots qui suivent le `UserlandHeader` : début de la table des vecteurs du userland.
+/// The three words that follow the `UserlandHeader`: start of the userland vector table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VectorTable {
-    /// Valeur initiale du pointeur de pile.
+    /// Initial value of the stack pointer.
     pub initial_stack: u32,
-    /// Point d'entrée du userland (bit 0 à 1 : Thumb).
+    /// Userland entry point (bit 0 set: Thumb).
     pub start: u32,
-    /// `Ion::Display::drawString`, appelée par `eadk_display_draw_string` (bit 0 à 1).
+    /// `Ion::Display::drawString`, called by `eadk_display_draw_string` (bit 0 set).
     pub draw_string: u32,
 }
 
@@ -112,7 +112,7 @@ impl VectorTable {
 mod tests {
     use super::*;
 
-    /// Mots lus à 0x9002_0000 dans le firmware officiel 26.4.0 du N0110.
+    /// Words read at 0x9002_0000 in the official firmware 26.4.0 of the N0110.
     fn official_header() -> UserlandHeader {
         UserlandHeader {
             header: USERLAND_HEADER_MAGIC,

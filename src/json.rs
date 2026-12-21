@@ -1,8 +1,8 @@
-//! JSON : `serde_json` pour l'analyse et l'écriture, plus quelques aides pour construire et lire
-//! les requêtes et les réponses du protocole de session, ainsi que base64 et hexadécimal.
+//! JSON: `serde_json` for parsing and writing, plus a few helpers to build and read
+//! the requests and responses of the session protocol, as well as base64 and hexadecimal.
 //!
-//! Les objets sont écrits avec leurs clés triées : la sortie est déterministe, pour que les
-//! résultats puissent être comparés tels quels.
+//! Objects are written with their keys sorted: the output is deterministic, so that
+//! results can be compared as they are.
 
 use base64::Engine as _;
 use base64::alphabet;
@@ -10,23 +10,23 @@ use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig, ge
 
 pub use serde_json::Value;
 
-/// Erreur d'analyse (position et description de `serde_json`).
+/// Parse error (position and description from `serde_json`).
 pub type ParseError = serde_json::Error;
 
-/// Analyse un document JSON complet.
+/// Parses a complete JSON document.
 pub fn parse(text: &str) -> Result<Value, ParseError> {
     serde_json::from_str(text)
 }
 
-/// Aides pour manipuler les valeurs du protocole.
+/// Helpers to handle protocol values.
 pub trait ValueExt {
-    /// Un objet vide.
+    /// An empty object.
     fn object() -> Value;
-    /// Ajoute (ou remplace) une clé d'un objet et rend l'objet ; sans effet sur une autre valeur.
+    /// Adds (or replaces) a key of an object and returns the object; no effect on another value.
     fn with(self, key: &str, value: impl Into<Value>) -> Value;
-    /// Ajoute (ou remplace) une clé d'un objet ; sans effet sur une autre valeur.
+    /// Adds (or replaces) a key of an object; no effect on another value.
     fn set(&mut self, key: &str, value: impl Into<Value>);
-    /// Un entier non signé de 32 bits, écrit en nombre ou en chaîne (`"0x20000000"`).
+    /// A 32-bit unsigned integer, written as a number or as a string (`"0x20000000"`).
     fn as_u32(&self) -> Option<u32>;
 }
 
@@ -60,9 +60,9 @@ impl ValueExt for Value {
     }
 }
 
-// ---- base64 et hexadécimal ----------------------------------------------------------------------
+// ---- base64 and hexadecimal ---------------------------------------------------------------------
 
-/// Le décodeur de base64 : sans remplissage obligatoire, et des bits de fin non nuls acceptés (comme les anciens fichiers).
+/// The base64 decoder: padding is not required, and non-zero trailing bits are accepted (as in the old files).
 const LENIENT: GeneralPurpose = GeneralPurpose::new(
     &alphabet::STANDARD,
     GeneralPurposeConfig::new()
@@ -74,7 +74,7 @@ pub fn base64_encode(data: &[u8]) -> String {
     general_purpose::STANDARD.encode(data)
 }
 
-/// Décode du base64 (avec ou sans remplissage, espaces ignorés, précédé ou non du préfixe `base64:`).
+/// Decodes base64 (with or without padding, whitespace ignored, with or without the `base64:` prefix).
 pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
     let text = text.strip_prefix("base64:").unwrap_or(text);
     let digits: Vec<u8> = text
@@ -88,7 +88,7 @@ pub fn hex_encode(data: &[u8]) -> String {
     hex::encode(data)
 }
 
-/// Décode de l'hexadécimal (majuscules ou minuscules, espaces ignorés).
+/// Decodes hexadecimal (upper or lower case, whitespace ignored).
 pub fn hex_decode(text: &str) -> Option<Vec<u8>> {
     let digits: Vec<u8> = text.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
     hex::decode(digits).ok()
@@ -134,7 +134,7 @@ mod tests {
             assert!(parse(bad).is_err(), "{bad:?}");
         }
         let deep = "[".repeat(1000) + &"]".repeat(1000);
-        assert!(parse(&deep).is_err(), "l'imbrication est limitée");
+        assert!(parse(&deep).is_err(), "nesting is limited");
     }
 
     #[test]
@@ -163,7 +163,7 @@ mod tests {
         assert!(hex_decode("zz").is_none());
         assert!(
             hex_decode("+a").is_none(),
-            "un signe n'est pas un chiffre hexadécimal"
+            "a sign is not a hexadecimal digit"
         );
     }
 }

@@ -1,11 +1,11 @@
-//! L'écran : 320×240 pixels en RGB565, comme celui de la calculatrice.
+//! The screen: 320×240 pixels in RGB565, like the calculator's.
 
 use super::font::{self, Cell, MAX_LEVEL};
 
 pub const WIDTH: u32 = 320;
 pub const HEIGHT: u32 = 240;
 
-/// Rectangle en pixels, comme `eadk_rect_t`.
+/// Rectangle in pixels, like `eadk_rect_t`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
     pub x: u32,
@@ -15,7 +15,7 @@ pub struct Rect {
 }
 
 impl Rect {
-    /// Décode un rectangle passé dans deux registres : `r0 = x | y << 16`, `r1 = largeur | hauteur << 16`.
+    /// Decodes a rectangle passed in two registers: `r0 = x | y << 16`, `r1 = width | height << 16`.
     pub fn from_registers(r0: u32, r1: u32) -> Self {
         Self {
             x: r0 & 0xffff,
@@ -25,13 +25,13 @@ impl Rect {
         }
     }
 
-    /// Nombre de pixels (la source ou la destination d'un transfert en contient autant).
+    /// Number of pixels (the source or the destination of a transfer holds as many).
     pub fn area(self) -> u32 {
         self.width * self.height
     }
 }
 
-/// Mélange deux couleurs RGB565 : `bg` pour le niveau 0, `fg` pour le niveau [`MAX_LEVEL`].
+/// Blends two RGB565 colors: `bg` for level 0, `fg` for level [`MAX_LEVEL`].
 fn blend(bg: u16, fg: u16, level: u8) -> u16 {
     if level >= MAX_LEVEL {
         return fg;
@@ -46,7 +46,7 @@ fn blend(bg: u16, fg: u16, level: u8) -> u16 {
     mix(11, 5) << 11 | mix(5, 6) << 5 | mix(0, 5)
 }
 
-/// Le contenu de l'écran.
+/// The screen contents.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Display {
     pixels: Vec<u16>,
@@ -59,14 +59,14 @@ impl Default for Display {
 }
 
 impl Display {
-    /// Écran noir.
+    /// Black screen.
     pub fn new() -> Self {
         Self {
             pixels: vec![0; (WIDTH * HEIGHT) as usize],
         }
     }
 
-    /// Les pixels, ligne par ligne, en RGB565.
+    /// The pixels, line by line, in RGB565.
     pub fn pixels(&self) -> &[u16] {
         &self.pixels
     }
@@ -85,8 +85,8 @@ impl Display {
         }
     }
 
-    /// Recopie `source` (ligne par ligne, `rect.width` pixels par ligne) dans le rectangle ; ce
-    /// qui dépasse de l'écran est ignoré.
+    /// Copies `source` (line by line, `rect.width` pixels per line) into the rectangle; whatever
+    /// goes past the screen is ignored.
     pub fn push(&mut self, rect: Rect, source: &[u16]) {
         for row in 0..rect.height {
             for col in 0..rect.width {
@@ -97,8 +97,8 @@ impl Display {
         }
     }
 
-    /// Comme [`Display::push`], mais depuis des octets (pixels de 16 bits little-endian), ligne par
-    /// ligne : la partie visible de chaque ligne est recopiée d'un seul bloc.
+    /// Like [`Display::push`], but from bytes (16-bit little-endian pixels), line by
+    /// line: the visible part of each line is copied in one block.
     pub fn push_bytes(&mut self, rect: Rect, source: &[u8]) {
         let stride = rect.width as usize * 2;
         let visible = (WIDTH.saturating_sub(rect.x).min(rect.width)) as usize;
@@ -123,8 +123,8 @@ impl Display {
         }
     }
 
-    /// Comme [`Display::pull`], mais en octets (pixels de 16 bits little-endian) ; ce qui est hors
-    /// de l'écran vaut 0.
+    /// Like [`Display::pull`], but in bytes (16-bit little-endian pixels); whatever is off
+    /// the screen is 0.
     pub fn pull_bytes(&self, rect: Rect) -> Vec<u8> {
         let mut out = vec![0u8; rect.area() as usize * 2];
         let visible = (WIDTH.saturating_sub(rect.x).min(rect.width)) as usize;
@@ -158,7 +158,7 @@ impl Display {
         }
     }
 
-    /// Lit le rectangle ; les pixels hors de l'écran valent 0.
+    /// Reads the rectangle; pixels off the screen are 0.
     pub fn pull(&self, rect: Rect) -> Vec<u16> {
         let mut out = Vec::with_capacity(rect.area() as usize);
         for row in 0..rect.height {
@@ -169,9 +169,9 @@ impl Display {
         out
     }
 
-    /// Écrit du texte (UTF-8) à partir du point `(x, y)` : une cellule par caractère, sans retour à la
-    /// ligne. Le fond de chaque cellule prend la couleur `bg` ; les glyphes, en 16 niveaux de gris,
-    /// sont mélangés entre `bg` et `fg`.
+    /// Writes text (UTF-8) from the point `(x, y)`: one cell per character, without line
+    /// wrapping. The background of each cell takes the color `bg`; the glyphs, in 16 gray levels,
+    /// are blended between `bg` and `fg`.
     pub fn draw_text(&mut self, text: &[u8], x: u32, y: u32, large: bool, fg: u16, bg: u16) {
         let cell = Cell::of(large);
         for (i, code_point) in font::code_points(text).enumerate() {
@@ -191,7 +191,7 @@ impl Display {
         }
     }
 
-    /// L'écran en RGBA 8 bits par composante (pour l'afficher ou l'enregistrer).
+    /// The screen in RGBA, 8 bits per component (to display or save it).
     pub fn to_rgba(&self) -> Vec<u8> {
         let expand = |value: u16, bits: u32| {
             let v = u32::from(value);
@@ -270,7 +270,7 @@ mod tests {
         a.draw_text("é".as_bytes(), 0, 0, true, 0xffff, 0);
         b.draw_text(&[0xc3, 0xa9], 0, 0, true, 0xffff, 0);
         assert_eq!(a, b);
-        // Un seul caractère : la cellule suivante (x = 10) est intacte.
+        // A single character: the next cell (x = 10) is untouched.
         a.draw_text("é".as_bytes(), 0, 20, true, 0xffff, 0);
         assert!((0..18).all(|y| a.get(10, 20 + y) == Some(0)));
     }
@@ -284,7 +284,7 @@ mod tests {
         assert_eq!(
             blend(0x1234, 0x1234, 7),
             0x1234,
-            "même couleur : rien ne change"
+            "same color: nothing changes"
         );
     }
 
@@ -292,7 +292,7 @@ mod tests {
     fn byte_transfers_match_pixel_transfers() {
         let mut a = Display::new();
         let mut b = Display::new();
-        let rect = rect(315, 237, 10, 5); // dépasse à droite et en bas
+        let rect = rect(315, 237, 10, 5); // goes past the right and the bottom
         let pixels: Vec<u16> = (0..rect.area() as u16).map(|i| i * 3 + 1).collect();
         let bytes: Vec<u8> = pixels.iter().flat_map(|p| p.to_le_bytes()).collect();
         a.push(rect, &pixels);
@@ -304,7 +304,7 @@ mod tests {
             .flat_map(u16::to_le_bytes)
             .collect();
         assert_eq!(b.pull_bytes(rect), pulled);
-        // Rectangle entièrement hors de l'écran.
+        // Rectangle entirely off the screen.
         let far = Rect {
             x: 400,
             y: 0,

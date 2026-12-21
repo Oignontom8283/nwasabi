@@ -1,5 +1,5 @@
-//! Les réglages modifiés sont réécrits là où l'appareil les garde : on les relit par l'inspection
-//! de la mémoire (comme le ferait une application) ou par les appels système.
+//! Modified settings are written back where the device keeps them: they are read again through memory
+//! inspection (as an application would) or through system calls.
 
 mod support;
 
@@ -13,7 +13,7 @@ fn emulator() -> Emulator {
     Emulator::new(Model::N0110).unwrap()
 }
 
-/// Appelle un appel système du noyau avec `r0` pour argument et rend `r0`.
+/// Calls a kernel system call with `r0` as argument and returns `r0`.
 fn svc(emu: &mut Emulator, number: u8, r0: u32) -> u32 {
     let mut cpu = Cpu::new();
     cpu.regs.r[0] = r0;
@@ -32,7 +32,7 @@ fn versions_are_rewritten_in_the_headers() {
         "27.1.0"
     );
 
-    // Les deux versions peuvent différer.
+    // The two versions can differ.
     emu.settings()
         .set_expected_userland_version("26.4.0")
         .unwrap();
@@ -121,7 +121,7 @@ fn battery_usb_and_flags_are_answered_live() {
     assert_eq!(svc(&mut emu, 0, 0), 2);
     assert_eq!(svc(&mut emu, 56, 0), 0x8008);
     assert_eq!(svc(&mut emu, 59, 0), 1);
-    // La luminosité de l'appareil va par pas de 16 : 99 est lu 96.
+    // The device brightness goes by steps of 16: 99 reads as 96.
     assert_eq!(svc(&mut emu, 1, 0), 96);
     assert_eq!(emu.settings().status().battery_voltage, 3.6);
 }

@@ -1,13 +1,13 @@
-//! nwasabi — cœur d'émulation des applications externes (fichiers `.nwa`) des calculatrices NumWorks.
+//! nwasabi — emulation core for external apps (`.nwa` files) of NumWorks calculators.
 //!
-//! Le cœur est une bibliothèque pure : pas de threads, pas d'horloge système, pas d'entrées/sorties.
-//! L'hôte (un outil en ligne de commande, une page web…) lui fournit les entrées et lit ses sorties.
+//! The core is a pure library: no threads, no system clock, no input/output.
+//! The host (a command-line tool, a web page...) gives it the inputs and reads its outputs.
 //!
-//! Le module [`cpu`] est autonome (il n'utilise jamais le reste de ce crate) pour pouvoir être
-//! déplacé plus tard dans un crate séparé.
+//! The [`cpu`] module is self-contained (it never uses the rest of this crate) so that it can
+//! be moved later into a separate crate.
 
-// Le cœur n'a pas de code `unsafe`, sauf les quelques fonctions d'échange avec JavaScript du module
-// `wasm` (feature du même nom) : la mémoire d'un module WebAssembly ne se partage que par pointeurs.
+// The core has no `unsafe` code, except the few functions that exchange data with JavaScript in the
+// `wasm` module (feature of the same name): the memory of a WebAssembly module is only shared through pointers.
 #![cfg_attr(not(feature = "wasm"), forbid(unsafe_code))]
 #![cfg_attr(feature = "wasm", deny(unsafe_code))]
 

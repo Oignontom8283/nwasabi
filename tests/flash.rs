@@ -1,5 +1,5 @@
-//! Les octets placés en flash (`.nfd`), vus par la session : chargés avec l'application ou après, vérifiés,
-//! gardés par un état enregistré (`.nds`).
+//! The bytes placed in flash (`.nfd`), as seen by the session: loaded with the application or after, checked,
+//! kept by a saved state (`.nds`).
 
 use nwasabi::json::{self, Value, ValueExt};
 use nwasabi::session::Session;
@@ -21,7 +21,7 @@ fn call(session: &mut Session, request: Value) -> Value {
 
 fn segment(address: &str, bytes: &[u8]) -> Value {
     Value::object()
-        .with("name", "morceau")
+        .with("name", "chunk")
         .with("address", address)
         .with("content", json::base64_encode(bytes))
 }
@@ -49,7 +49,7 @@ fn load(document: Value) -> Value {
     )
 }
 
-/// Un document `.nfd` qui demande le slot A, où le firmware n'occupe pas le slot B.
+/// A `.nfd` document that asks for slot A, where the firmware does not occupy slot B.
 fn slot_a(segments: Vec<Value>) -> Value {
     nfd(segments).with("active_slot", "a")
 }
@@ -72,7 +72,7 @@ fn bytes_are_placed_with_the_application() {
     );
     assert_eq!(read(&mut session, 0x9040_0000, 4), "01020304");
     assert_eq!(read(&mut session, 0x9026_0000, 3), "0908ff");
-    // Les segments sont exécutables comme n'importe quelle flash et l'application tourne toujours.
+    // The segments are executable like any flash and the application still runs.
     call(&mut session, cmd("run").with("instructions", 1000u64));
 }
 
@@ -92,28 +92,28 @@ fn a_document_asking_for_slot_a_moves_the_firmware() {
         .unwrap();
     assert!(
         slot < 0x9040_0000,
-        "le firmware doit être dans le slot A : {slot:#x}"
+        "the firmware must be in slot A: {slot:#x}"
     );
 }
 
 #[test]
 fn bytes_over_the_firmware_are_refused() {
-    // Le N0110 relevé exécute le slot B : le segment à 0x90400000 recouvre le firmware.
+    // The recorded N0110 runs slot B: the segment at 0x90400000 covers the firmware.
     let reply = load(nfd(vec![segment("0x90400000", &[1])]));
     assert_eq!(reply["ok"], false);
     assert!(
-        reply["error"].as_str().unwrap().contains("recouvre"),
+        reply["error"].as_str().unwrap().contains("overlaps"),
         "{reply}"
     );
 }
 
 #[test]
 fn bytes_over_the_application_are_refused() {
-    // Avec le slot A, les applications commencent à 0x90170000 sur N0110.
+    // With slot A, applications start at 0x90170000 on N0110.
     let reply = load(slot_a(vec![segment("0x90170000", &[1])]));
     assert_eq!(reply["ok"], false);
     assert!(
-        reply["error"].as_str().unwrap().contains("recouvre"),
+        reply["error"].as_str().unwrap().contains("overlaps"),
         "{reply}"
     );
 }
@@ -122,15 +122,15 @@ fn bytes_over_the_application_are_refused() {
 fn invalid_documents_are_explained() {
     for (document, expected) in [
         (Value::object().with("nfs", 1u64), ".nfd"),
-        (nfd(vec![segment("0x20000000", &[1])]), "flash externe"),
+        (nfd(vec![segment("0x20000000", &[1])]), "external flash"),
         (
             nfd(vec![
                 segment("0x90400000", &[1, 2]),
                 segment("0x90400001", &[3]),
             ]),
-            "recouvre",
+            "overlaps",
         ),
-        (nfd(vec![segment("pas une adresse", &[1])]), "adresse"),
+        (nfd(vec![segment("not an address", &[1])]), "address"),
         (nfd(vec![]).with("active_slot", "c"), "active_slot"),
     ] {
         let reply = load(document.clone());

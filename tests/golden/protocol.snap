@@ -4,17 +4,17 @@ source: tests/support/mod.rs
 > {"cmd":"help"}
 < {"commands":["new","load","launch","run","key","advance","speed","time","screen","stdout","cpu","inspect","regions","usage","memory_read","memory_write","changes","watch","unwatch","history","step_back","reverse_continue","history_goto","profile","backtrace","symbol","symbols","step","break","unbreak","breaks","cpu_set","disasm","watch_list","watch_hits","svc_stats","svc_log","fs_list","fs_stats","fs_read","fs_write","fs_remove","fs_rename","fs_export","fs_import","flash_load","flash_export","dump","restore","settings_get","settings_set","debug_info","line_at","source_lines","break_line","unbreak_line","break_function","frames","locals","eval","assign","globals","ptype","step_source","export_elf"],"ok":true}
 > {"cmd":"cpu"}
-< {"error":"aucun appareil : utiliser « new » ou « load »","ok":false}
-> {"cmd":"inconnue"}
-< {"error":"commande inconnue : inconnue (voir « help »)","ok":false}
+< {"error":"no device: use `new` or `load`","ok":false}
+> {"cmd":"unknown"}
+< {"error":"unknown command: unknown (see `help`)","ok":false}
 > {"nocmd":1}
-< {"error":"champ « cmd » (texte) manquant","ok":false}
+< {"error":"missing field `cmd` (string)","ok":false}
 > {"cmd":"new","model":"n0110"}
 < {"cpu_mhz":192,"limit_mhz":192,"mhz":192,"model":"N0110","ok":true,"speed":"model"}
 > {"cmd":"regions"}
 < {"ok":true,"regions":[{"base":2415919104,"kind":"flash","name":"flash_ext","perms":"r-x","size":8388608},{"base":536870912,"kind":"ram","name":"sram","perms":"rwx","size":258048},{"base":537128960,"kind":"reserved","name":"sram_kernel","perms":"---","size":4096},{"base":3758153728,"kind":"reserved","name":"scs","perms":"r--","size":4096},{"base":134217728,"kind":"flash","name":"internal_flash","perms":"r-x","size":65536},{"base":2097152,"kind":"flash","name":"bootloader_itcm","perms":"r-x","size":65536}]}
-> {"cmd":"load","nwa":"<application>","id":"un"}
-< {"app":{"api_level":0,"app_end":2421622108,"bss":{"end":536946764,"start":536946764},"data":{"end":536946764,"start":536946696},"entry":2421622001,"flash_size":1440,"flash_start":2421620736,"heap":{"end":537096192,"start":536946764},"name":"Debug","warnings":[]},"cpu_mhz":192,"id":"un","limit_mhz":192,"mhz":192,"model":"N0110","ok":true,"speed":"model"}
+> {"cmd":"load","nwa":"<application>","id":"one"}
+< {"app":{"api_level":0,"app_end":2421622108,"bss":{"end":536946764,"start":536946764},"data":{"end":536946764,"start":536946696},"entry":2421622001,"flash_size":1440,"flash_start":2421620736,"heap":{"end":537096192,"start":536946764},"name":"Debug","warnings":[]},"cpu_mhz":192,"id":"one","limit_mhz":192,"mhz":192,"model":"N0110","ok":true,"speed":"model"}
 > {"cmd":"inspect"}
 < {"app":{"api_level":0,"app_end":2421622108,"bss":{"end":536946764,"start":536946764},"data":{"end":536946764,"start":536946696},"entry":2421622001,"flash_size":1440,"flash_start":2421620736,"heap":{"end":537096192,"start":536946764},"name":"Debug","warnings":[]},"ok":true,"structures":{"apps":[{"address":2421620736,"api_level":0,"name":"Debug","size":1372}],"device_name":"","kernel_header":{"address":2420113416,"commit_hash":"a58aaa0","software_version":"24.11.0","valid":true},"model_class":"n0110_ou_n0115","slot_header":{"address":2420113408,"payload_length":1610080,"security_level":2,"valid":true},"slot_info":{"address":536870912,"kernel_header":2420113416,"userland_header":2420178944,"valid":true},"sram_base":536870912,"storage":{"address":536896892,"first_record_size":0,"footer_magic_ok":true,"header_magic_ok":true,"size":43008},"userland_header":{"address":2420178944,"device_name_area":{"end":2424243200,"start":2424242176},"expected_software_version":"24.11.0","external_apps_flash":{"end":2424242176,"start":2421620736},"external_apps_ram":{"end":537096192,"start":536946692},"storage_address":536896892,"storage_size":43008,"valid":true},"vector_table":{"address":2420178992,"draw_string":2420179009,"initial_stack":537128952,"start":2420179013,"valid":true}}}
 > {"cmd":"regions"}
@@ -58,7 +58,7 @@ source: tests/support/mod.rs
 > {"cmd":"eval","expr":"factorial(4)"}
 < {"ok":true,"size":4,"type":"int","value":"24"}
 > {"cmd":"disasm","address":134217728}
-< <1557 octets, crc32 c6621fe4>
+< <1557 bytes, crc32 c6621fe4>
 > {"cmd":"step"}
 < {"instructions":1,"ok":true,"stop":{"kind":"budget"},"time_ms":0}
 > {"cmd":"cpu"}
@@ -90,9 +90,9 @@ source: tests/support/mod.rs
 > {"cmd":"locals"}
 < {"locals":[{"address":537128892,"name":"rest","param":false,"size":4,"type":"int","value":"5"}],"ok":true,"params":[{"address":537128884,"name":"n","param":true,"size":4,"type":"int","value":"5"}]}
 > {"cmd":"globals"}
-< <3676 octets, crc32 f74400d5>
+< <3676 bytes, crc32 f74400d5>
 > {"cmd":"ptype","expr":"origin"}
-< {"ok":true,"type":"struct  {\n    int x;  /* +0 */\n    int y;  /* +4 */\n} /* 8 octets */"}
+< {"ok":true,"type":"struct  {\n    int x;  /* +0 */\n    int y;  /* +4 */\n} /* 8 bytes */"}
 > {"cmd":"assign","expr":"global_counter","value":9}
 < {"address":536946696,"ok":true,"size":4,"value":"9"}
 > {"cmd":"step_source"}
@@ -104,7 +104,7 @@ source: tests/support/mod.rs
 > {"cmd":"reverse_continue"}
 < {"cycles":393,"ok":true,"stop":{"kind":"history_start"},"time_ms":0}
 > {"cmd":"history_goto","cycles":0}
-< {"error":"pas d'historique jusque-là : le plus ancien point de reprise est plus récent","ok":false}
+< {"error":"no history that far back: the oldest restore point is more recent","ok":false}
 > {"cmd":"memory_read","address":536870912,"length":32}
 < {"hex":"badbeeef0800409000004190badbeeef00000000000000000000000000000000","ok":true}
 > {"cmd":"memory_write","address":536870912,"hex":"deadbeef"}
@@ -160,15 +160,15 @@ source: tests/support/mod.rs
 > {"cmd":"settings_get"}
 < {"active_slot":"b","battery":{"charging":false,"level":4,"voltage":4.0},"bootloader_crc":0,"brightness":96,"clearance_level":1,"commit_hash":"a58aaa0","compilation_flags":8,"device_name":"","exam_mode":false,"expected_userland_version":"24.11.0","fcc_id":"2ALWP-N0110","last_reset_type":0,"model":"N0110","ok":true,"pcb_version":0,"security_level":2,"serial_number":"0000000000000000","software_version":"24.11.0","usb_plugged":false}
 > {"cmd":"export_elf"}
-< <7875 octets, crc32 951994b1>
+< <7875 bytes, crc32 951994b1>
 > {"cmd":"flash_load","nfd":{}}
-< {"error":"ce n'est pas un fichier .nfd (champ « nfd » manquant)","ok":false}
+< {"error":"this is not a .nfd file (missing `nfd` field)","ok":false}
 > {"cmd":"fs_import","nfs":{}}
-< {"error":"ce n'est pas un fichier .nfs (champ « nfs » manquant)","ok":false}
+< {"error":"this is not a .nfs file (missing `nfs` field)","ok":false}
 > {"cmd":"restore"}
-< {"error":"champ « nds » (document) manquant","ok":false}
+< {"error":"missing field `nds` (document)","ok":false}
 > {"cmd":"dump"}
-< <28896 octets, crc32 80144cda>
+< <28896 bytes, crc32 80144cda>
 > {"cmd":"launch"}
 < {"ok":true}
 > {"cmd":"run","instructions":1000}

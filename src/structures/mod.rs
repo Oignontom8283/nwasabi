@@ -1,8 +1,8 @@
-//! Les structures de données que l'OS laisse en mémoire et que les applications lisent.
+//! The data structures that the OS leaves in memory and that apps read.
 //!
-//! Chacune sait s'écrire en octets (pour fabriquer l'image d'un appareil) et se relire à partir
-//! d'octets (pour inspecter la mémoire telle que l'application la voit). Tous les entiers sont
-//! little-endian. Les noms des champs suivent la terminologie d'Epsilon.
+//! Each one can write itself as bytes (to build the image of a device) and be read back from
+//! bytes (to inspect memory as the app sees it). All integers are
+//! little-endian. Field names follow Epsilon's terminology.
 
 mod app;
 mod bytes;
@@ -20,5 +20,5 @@ pub use userland::{
     VectorTable,
 };
 
-/// Magic qui encadre le système de fichiers en RAM (avant et après son tampon).
+/// Magic that surrounds the filesystem in RAM (before and after its buffer).
 pub const STORAGE_MAGIC: u32 = 0xee0b_ddba;

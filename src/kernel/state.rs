@@ -1,8 +1,8 @@
-//! Enregistrement et restauration de l'état du noyau (voir `snapshot` pour le format `.nds`).
+//! Saving and restoring the kernel state (see `snapshot` for the `.nds` format).
 //!
-//! Tout ce qui fait l'état d'une exécution en pause y passe : écran, clavier (touches tenues, événements en
-//! attente, répétition), temps, compteurs, aléa, tas, attente en cours, réglages de l'appareil. Seul l'arrêt
-//! demandé au noyau (`stop`) n'y est pas : il est toujours consommé avant que l'hôte reprenne la main.
+//! Everything that makes up the state of a paused run goes through it: screen, keyboard (held keys, pending events,
+//! repeat), time, counters, randomness, heap, wait in progress, device settings. Only the stop
+//! requested from the kernel (`stop`) is not in it: it is always consumed before the host takes control back.
 
 use super::display::{HEIGHT, WIDTH};
 use super::{ClockMode, CpuSpeed, EventWait, Kernel};
@@ -11,27 +11,27 @@ use crate::json::{self, Value, ValueExt};
 fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, String> {
     value
         .get(name)
-        .ok_or_else(|| format!("champ « {name} » manquant"))
+        .ok_or_else(|| format!("missing field `{name}`"))
 }
 
 fn uint(value: &Value, name: &str) -> Result<u64, String> {
     field(value, name)?
         .as_u64()
-        .ok_or_else(|| format!("« {name} » : un entier positif est attendu"))
+        .ok_or_else(|| format!("`{name}`: a positive integer is expected"))
 }
 
 fn small(value: &Value, name: &str) -> Result<u32, String> {
-    u32::try_from(uint(value, name)?).map_err(|_| format!("« {name} » : valeur trop grande"))
+    u32::try_from(uint(value, name)?).map_err(|_| format!("`{name}`: value too large"))
 }
 
 fn flag(value: &Value, name: &str) -> Result<bool, String> {
     field(value, name)?
         .as_bool()
-        .ok_or_else(|| format!("« {name} » : vrai ou faux est attendu"))
+        .ok_or_else(|| format!("`{name}`: true or false is expected"))
 }
 
-/// Les pixels en deux octets chacun (`raw16`), ou en suites de pixels identiques (`rle16` : un nombre de
-/// répétitions sur deux octets puis le pixel, tous little-endian), le plus court des deux.
+/// The pixels as two bytes each (`raw16`), or as runs of identical pixels (`rle16`: a repeat
+/// count on two bytes then the pixel, all little-endian), whichever is shorter.
 fn encode_display(pixels: &[u16]) -> Value {
     let raw: Vec<u8> = pixels.iter().flat_map(|p| p.to_le_bytes()).collect();
     let mut rle = Vec::new();
@@ -60,9 +60,9 @@ fn decode_display(v: &Value) -> Result<Vec<u16>, String> {
     let bytes = json::base64_decode(
         field(v, "pixels")?
             .as_str()
-            .ok_or("« display.pixels » : texte attendu")?,
+            .ok_or("`display.pixels`: text expected")?,
     )
-    .ok_or("« display.pixels » : contenu invalide (base64 attendu)")?;
+    .ok_or("`display.pixels`: invalid content (base64 expected)")?;
     let expected = (WIDTH * HEIGHT) as usize;
     let pixels: Vec<u16> = match field(v, "encoding")?.as_str() {
         Some("raw16") => bytes
@@ -76,17 +76,17 @@ fn decode_display(v: &Value) -> Result<Vec<u16>, String> {
             for run in bytes.as_chunks::<4>().0 {
                 let count = usize::from(u16::from_le_bytes([run[0], run[1]]));
                 if out.len() + count > expected {
-                    return Err("« display » : trop de pixels".into());
+                    return Err("`display`: too many pixels".into());
                 }
                 out.resize(out.len() + count, u16::from_le_bytes([run[2], run[3]]));
             }
             out
         }
-        _ => return Err("« display.encoding » : raw16 ou rle16".into()),
+        _ => return Err("`display.encoding`: raw16 or rle16".into()),
     };
     if pixels.len() != expected {
         return Err(format!(
-            "« display » : {} pixels au lieu de {expected}",
+            "`display`: {} pixels instead of {expected}",
             pixels.len()
         ));
     }
@@ -94,7 +94,7 @@ fn decode_display(v: &Value) -> Result<Vec<u16>, String> {
 }
 
 impl Kernel {
-    /// L'état du noyau, en JSON.
+    /// The kernel state, as JSON.
     pub fn to_state(&self) -> Value {
         let c = &self.config;
         let s = &self.status;
@@ -167,20 +167,20 @@ impl Kernel {
             .with("wait", wait.unwrap_or(Value::Null))
     }
 
-    /// Remplace l'état du noyau par un état enregistré. En cas d'erreur, le noyau n'est pas modifié.
+    /// Replaces the kernel state with a saved state. On error, the kernel is not modified.
     pub fn restore_state(&mut self, v: &Value) -> Result<(), String> {
         let mut next = self.clone();
         let c = field(v, "config")?;
         next.config.clock = match field(c, "clock")?.as_str() {
             Some("virtual") => ClockMode::Virtual,
             Some("host") => ClockMode::Host,
-            _ => return Err("« config.clock » : virtual ou host".into()),
+            _ => return Err("`config.clock`: virtual or host".into()),
         };
         next.config.speed = match field(c, "speed")?.as_str() {
             Some("model") => CpuSpeed::Model,
             Some("custom") => CpuSpeed::Custom,
             Some("max") => CpuSpeed::Max,
-            _ => return Err("« config.speed » : model, custom ou max".into()),
+            _ => return Err("`config.speed`: model, custom or max".into()),
         };
         next.config.custom_mhz = small(c, "mhz")?.max(1);
         next.config.strict_svc = flag(c, "strict_svc")?;
@@ -193,7 +193,7 @@ impl Kernel {
             u8::try_from(small(s, "battery_level")?).map_err(|_| "battery_level")?;
         next.status.battery_voltage = field(s, "battery_voltage")?
             .as_f64()
-            .ok_or("« status.battery_voltage » : un nombre est attendu")?
+            .ok_or("`status.battery_voltage`: a number is expected")?
             as f32;
         next.status.battery_charging = flag(s, "battery_charging")?;
         next.status.usb_plugged = flag(s, "usb_plugged")?;
@@ -201,7 +201,7 @@ impl Kernel {
         next.status.pcb_version = small(s, "pcb_version")?;
         next.status.serial_number = field(s, "serial_number")?
             .as_str()
-            .ok_or("« status.serial_number » : texte attendu")?
+            .ok_or("`status.serial_number`: text expected")?
             .to_owned();
         next.status.fcc_id_address = small(s, "fcc_id_address")?;
         next.status.compilation_flags =
@@ -219,22 +219,22 @@ impl Kernel {
         next.stdout = json::base64_decode(
             field(v, "stdout")?
                 .as_str()
-                .ok_or("« stdout » : texte attendu")?,
+                .ok_or("`stdout`: text expected")?,
         )
-        .ok_or("« stdout » : contenu invalide (base64 attendu)")?;
+        .ok_or("`stdout`: invalid content (base64 expected)")?;
         next.frames = uint(v, "frames")?;
         next.unknown_svcs = small(v, "unknown_svcs")?;
         let counts = field(v, "svc_counts")?
             .as_array()
-            .ok_or("« svc_counts » : une liste est attendue")?;
+            .ok_or("`svc_counts`: a list is expected")?;
         if counts.len() != next.svc_counts.len() {
-            return Err("« svc_counts » : taille inattendue".into());
+            return Err("`svc_counts`: unexpected size".into());
         }
         for (slot, n) in next.svc_counts.iter_mut().zip(counts) {
             *slot = n
                 .as_u64()
                 .and_then(|n| u32::try_from(n).ok())
-                .ok_or("« svc_counts » : entier invalide")?;
+                .ok_or("`svc_counts`: invalid integer")?;
         }
         next.extra_us = uint(v, "extra_us")?;
         let opt = |name: &str| -> Result<Option<u64>, String> {
@@ -243,7 +243,7 @@ impl Kernel {
                 n => n
                     .as_u64()
                     .map(Some)
-                    .ok_or(format!("« {name} » : entier ou null")),
+                    .ok_or(format!("`{name}`: integer or null")),
             }
         };
         next.sleep_until_us = opt("sleep_until_us")?;
@@ -253,12 +253,12 @@ impl Kernel {
         let heap = field(v, "heap")?
             .as_array()
             .filter(|a| a.len() == 2)
-            .ok_or("« heap » : deux adresses attendues")?;
+            .ok_or("`heap`: two addresses expected")?;
         let addr = |i: usize| {
             heap[i]
                 .as_u64()
                 .and_then(|n| u32::try_from(n).ok())
-                .ok_or("« heap » : adresse invalide")
+                .ok_or("`heap`: invalid address")
         };
         next.heap = (addr(0)?, addr(1)?);
         next.brk = small(v, "brk")?;
@@ -269,9 +269,9 @@ impl Kernel {
                 timeout_ms: i32::try_from(
                     field(w, "timeout_ms")?
                         .as_i64()
-                        .ok_or("« wait.timeout_ms » : entier attendu")?,
+                        .ok_or("`wait.timeout_ms`: integer expected")?,
                 )
-                .map_err(|_| "« wait.timeout_ms » : valeur trop grande")?,
+                .map_err(|_| "`wait.timeout_ms`: value too large")?,
             }),
         };
         next.stop = None;

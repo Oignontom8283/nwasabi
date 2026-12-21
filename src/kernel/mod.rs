@@ -1,11 +1,11 @@
-//! Le noyau simulé : ce qui répond à la place d'Epsilon quand l'application exécute `svc`.
+//! The simulated kernel: what answers in place of Epsilon when the app runs `svc`.
 //!
-//! Aucun code d'Epsilon n'est utilisé : on reproduit seulement le comportement observable aux
-//! frontières (valeurs rendues, écran, clavier, temps).
+//! No Epsilon code is used: only the behavior observable at the boundaries is reproduced
+//! (returned values, screen, keyboard, time).
 //!
-//! Le noyau implémente [`Hooks`](crate::cpu::Hooks) : le processeur lui donne chaque `svc`. Quand
-//! l'appel doit rendre la main à l'hôte (image prête, attente, fin de l'application…), le noyau
-//! demande l'arrêt et l'hôte lit la raison avec [`Kernel::take_stop`].
+//! The kernel implements [`Hooks`](crate::cpu::Hooks): the processor gives it each `svc`. When
+//! the call must give control back to the host (frame ready, wait, end of the app...), the kernel
+//! requests a stop and the host reads the reason with [`Kernel::take_stop`].
 
 pub mod display;
 pub mod event_text;
@@ -23,78 +23,78 @@ use crate::profile::FirmwareProfile;
 pub use display::{Display, Rect};
 pub use keyboard::{HomeBehavior, Key, Keyboard};
 
-/// Durée d'une image de l'écran (60 Hz), en microsecondes.
+/// Duration of a screen frame (60 Hz), in microseconds.
 pub const FRAME_US: u64 = 16_667;
 
-/// Pourquoi le noyau a rendu la main à l'hôte.
+/// Why the kernel gave control back to the host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KernelStop {
-    /// L'application attend la fin de l'image (`eadk_display_wait_for_vblank`) : l'écran est prêt.
+    /// The app waits for the end of the frame (`eadk_display_wait_for_vblank`): the screen is ready.
     Frame,
-    /// L'application dort ; le temps virtuel a déjà avancé de `ms` millisecondes.
+    /// The app sleeps; virtual time has already advanced by `ms` milliseconds.
     Sleep { ms: u32 },
-    /// L'application attend un événement. `remaining_ms` est le délai restant (`None` : sans fin).
-    /// L'appel sera refait quand l'hôte relance l'exécution.
+    /// The app waits for an event. `remaining_ms` is the remaining delay (`None`: no end).
+    /// The call will be redone when the host resumes execution.
     WaitEvent { remaining_ms: Option<u32> },
-    /// L'application est terminée (retour de `main`) avec ce code.
+    /// The app has finished (return from `main`) with this code.
     Exited(i32),
-    /// Le noyau a repris la main : redémarrage demandé par l'application (`reset_core`).
+    /// The kernel took control back: restart requested by the app (`reset_core`).
     Reset,
-    /// L'utilisateur a quitté l'application (touche `Home`).
+    /// The user left the app (`Home` key).
     HomePressed,
-    /// Un pointeur donné par l'application sort de la mémoire.
+    /// A pointer given by the app is outside memory.
     BusFault(BusFault),
-    /// Appel système inconnu (avec [`KernelConfig::strict_svc`]).
+    /// Unknown system call (with [`KernelConfig::strict_svc`]).
     UnknownSvc(u8),
 }
 
-/// D'où vient le temps que voit l'application.
+/// Where the time that the app sees comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ClockMode {
-    /// Temps virtuel et déterministe : il avance avec les instructions exécutées (la fréquence du processeur) et
-    /// par les attentes de l'application (`msleep`, image). C'est le mode des tests et de la ligne de
-    /// commande : même exécution, même résultat, sans jamais attendre.
+    /// Virtual, deterministic time: it advances with the executed instructions (the processor frequency) and
+    /// with the app's waits (`msleep`, frame). This is the mode of tests and of the command
+    /// line: same run, same result, without ever waiting.
     #[default]
     Virtual,
-    /// Temps de l'hôte : le temps n'avance que par [`Kernel::advance_time`], que l'hôte appelle avec le
-    /// temps réellement écoulé. Les attentes de l'application (`msleep`, événements) durent donc le
-    /// temps demandé, et si l'hôte met la simulation en pause sans avancer l'horloge, l'application
-    /// ne voit pas le temps passer.
+    /// Host time: time only advances through [`Kernel::advance_time`], which the host calls with the
+    /// time actually elapsed. The app's waits (`msleep`, events) therefore last the
+    /// requested time, and if the host pauses the simulation without advancing the clock, the app
+    /// does not see time pass.
     Host,
 }
 
-/// Vitesse du processeur émulé.
+/// Speed of the emulated processor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CpuSpeed {
-    /// La fréquence du modèle émulé (192 MHz sur N0110 et N0115, 540 MHz sur N0120).
+    /// The frequency of the emulated model (192 MHz on N0110 and N0115, 540 MHz on N0120).
     #[default]
     Model,
-    /// La fréquence choisie par [`KernelConfig::custom_mhz`].
+    /// The frequency chosen by [`KernelConfig::custom_mhz`].
     Custom,
-    /// Aucune limite : l'hôte exécute l'application au plus vite. Le temps virtuel (horloge
-    /// [`ClockMode::Virtual`]) continue de suivre la fréquence du modèle.
+    /// No limit: the host runs the app as fast as it can. Virtual time ([`ClockMode::Virtual`]
+    /// clock) keeps following the model's frequency.
     Max,
 }
 
-/// Fréquence personnalisée par défaut : celle du N0110.
+/// Default custom frequency: that of the N0110.
 pub const DEFAULT_CUSTOM_MHZ: u32 = 192;
 
-/// Réglages du noyau simulé.
+/// Settings of the simulated kernel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KernelConfig {
-    /// Origine du temps (voir [`ClockMode`]).
+    /// Origin of time (see [`ClockMode`]).
     pub clock: ClockMode,
-    /// Vitesse du processeur : elle relie les instructions exécutées au temps virtuel, et c'est elle
-    /// que l'hôte applique pour limiter ce qu'une application exécute par seconde réelle.
+    /// Processor speed: it links executed instructions to virtual time, and it is what
+    /// the host applies to limit what an app runs per real second.
     pub speed: CpuSpeed,
-    /// Fréquence en MHz utilisée quand `speed` vaut [`CpuSpeed::Custom`] ; ignorée sinon. Elle vaut
-    /// au départ [`DEFAULT_CUSTOM_MHZ`] et peut être changée à tout moment.
+    /// Frequency in MHz used when `speed` is [`CpuSpeed::Custom`]; ignored otherwise. It starts
+    /// at [`DEFAULT_CUSTOM_MHZ`] and can be changed at any time.
     pub custom_mhz: u32,
-    /// Un appel système inconnu arrête l'application. Sinon il ne change rien et on continue.
+    /// An unknown system call stops the app. Otherwise it changes nothing and execution continues.
     pub strict_svc: bool,
-    /// `write` (sortie standard du C) dessine aussi le texte en haut de l'écran, comme l'appareil.
+    /// `write` (C standard output) also draws the text at the top of the screen, like the device.
     pub stdout_to_screen: bool,
-    /// Graine du générateur aléatoire (même graine, même suite : exécutions reproductibles).
+    /// Seed of the random generator (same seed, same sequence: reproducible runs).
     pub random_seed: u32,
 }
 
@@ -111,7 +111,7 @@ impl Default for KernelConfig {
     }
 }
 
-/// Ce que l'appareil répond sur lui-même (modifiable par l'hôte).
+/// What the device answers about itself (modifiable by the host).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceStatus {
     pub brightness: u8,
@@ -122,20 +122,20 @@ pub struct DeviceStatus {
     pub clearance_level: u32,
     pub pcb_version: u32,
     pub serial_number: String,
-    /// Adresse en mémoire de la chaîne de l'identifiant FCC.
+    /// Address in memory of the FCC ID string.
     pub fcc_id_address: u32,
     pub compilation_flags: u16,
     pub bootloader_crc: u32,
     pub last_reset_type: u8,
-    /// Fréquence du processeur en MHz (relie les instructions au temps virtuel).
+    /// Processor frequency in MHz (links instructions to virtual time).
     pub cpu_mhz: u32,
 }
 
-/// Valeur de `COMPILATION_FLAGS` relevée dans le noyau d'Epsilon 26.4.0 des trois modèles.
+/// Value of `COMPILATION_FLAGS` read from the Epsilon 26.4.0 kernel of the three models.
 const COMPILATION_FLAGS: u16 = 8;
 
 impl DeviceStatus {
-    /// Valeurs plausibles pour un appareil neuf, tirées du profil du firmware.
+    /// Plausible values for a new device, taken from the firmware profile.
     pub fn from_profile(profile: &FirmwareProfile) -> Self {
         Self {
             brightness: 240,
@@ -155,65 +155,65 @@ impl DeviceStatus {
     }
 }
 
-/// Attente d'un événement en cours (l'appel système est refait à chaque reprise).
+/// Event wait in progress (the system call is redone at each resume).
 #[derive(Debug, Clone, Copy)]
 struct EventWait {
     started_us: u64,
-    /// Délai demandé par l'application (millisecondes), négatif : sans limite.
+    /// Delay requested by the app (milliseconds), negative: no limit.
     timeout_ms: i32,
 }
 
-/// Le noyau simulé.
+/// The simulated kernel.
 #[derive(Debug, Clone)]
 pub struct Kernel {
     pub config: KernelConfig,
     pub display: Display,
     pub keyboard: Keyboard,
     pub status: DeviceStatus,
-    /// Texte écrit par l'application sur la sortie standard.
+    /// Text written by the app to standard output.
     pub stdout: Vec<u8>,
-    /// Nombre d'images terminées (`wait_for_vblank`).
+    /// Number of completed frames (`wait_for_vblank`).
     pub frames: u64,
-    /// Appels système inconnus rencontrés quand `strict_svc` est faux.
+    /// Unknown system calls encountered when `strict_svc` is false.
     pub unknown_svcs: u32,
-    /// Nombre d'appels de chaque appel système, par numéro (statistiques).
+    /// Number of calls of each system call, by number (statistics).
     pub svc_counts: Vec<u32>,
-    /// Journal des derniers appels système (arguments et retour), `None` tant qu'il n'est pas demandé.
+    /// Log of the latest system calls (arguments and return), `None` until requested.
     pub svc_log: Option<SvcLog>,
     extra_us: u64,
-    /// Fin de l'attente en cours (`msleep`, `usleep`) avec l'horloge de l'hôte.
+    /// End of the wait in progress (`msleep`, `usleep`) with the host clock.
     sleep_until_us: Option<u64>,
-    /// Instant du dernier événement donné à l'application pour la touche qui se répète.
+    /// Instant of the last event given to the app for the repeating key.
     repeat_since_us: Option<u64>,
-    /// Nombre de répétitions de l'événement depuis son premier envoi (`long_press_counter`).
+    /// Number of repeats of the event since it was first sent (`long_press_counter`).
     repeat_count: u32,
     random: u32,
     heap: (u32, u32),
     brk: u32,
-    /// Fin (exclue) de ce que l'application ne peut pas effacer ni écrire dans la flash externe : le
-    /// firmware et les applications installées. Au-delà, elle peut programmer la flash (voir `svc` 30 et 32).
+    /// End (exclusive) of what the app cannot erase or write in the external flash: the
+    /// firmware and the installed apps. Beyond it, it can program the flash (see `svc` 30 and 32).
     pub flash_protected_end: u32,
     stop: Option<KernelStop>,
     wait: Option<EventWait>,
 }
 
-/// Un appel système relevé par le journal.
+/// A system call recorded by the log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SvcCall {
-    /// Rang de l'appel depuis le début du journal.
+    /// Rank of the call since the start of the log.
     pub seq: u64,
     pub number: u8,
-    /// Adresse de l'instruction `svc`.
+    /// Address of the `svc` instruction.
     pub pc: u32,
-    /// r0 à r3 à l'entrée.
+    /// r0 to r3 on entry.
     pub args: [u32; 4],
-    /// r0 au retour.
+    /// r0 on return.
     pub ret: u32,
-    /// Image en cours (nombre d'images terminées).
+    /// Current frame (number of completed frames).
     pub frame: u64,
 }
 
-/// Les derniers appels système, les plus anciens écartés au-delà de `SvcLog::CAPACITY`.
+/// The latest system calls, the oldest being dropped beyond `SvcLog::CAPACITY`.
 #[derive(Debug, Clone, Default)]
 pub struct SvcLog {
     pub calls: std::collections::VecDeque<SvcCall>,
@@ -233,12 +233,12 @@ impl SvcLog {
     }
 }
 
-/// Délai avant la première répétition d'une touche, puis entre deux répétitions (millisecondes) :
-/// relevé dans le noyau d'Epsilon 26.4.0.
+/// Delay before the first repeat of a key, then between two repeats (milliseconds):
+/// read from the Epsilon 26.4.0 kernel.
 const REPEAT_FIRST_MS: u64 = 299;
 const REPEAT_NEXT_MS: u64 = 50;
 
-/// Taille maximale conservée de la sortie standard.
+/// Maximum kept size of the standard output.
 const MAX_STDOUT: usize = 1 << 20;
 
 impl Kernel {
@@ -266,19 +266,19 @@ impl Kernel {
         }
     }
 
-    /// Définit le tas de l'application `[start, end)` et y place la limite du programme.
+    /// Sets the app heap `[start, end)` and places the program break there.
     pub fn set_heap(&mut self, start: u32, end: u32) {
         self.heap = (start, end);
         self.brk = start;
     }
 
-    /// Limite actuelle du tas.
+    /// Current heap limit.
     pub fn program_break(&self) -> u32 {
         self.brk
     }
 
-    /// Cycles du processeur par microseconde, c'est-à-dire sa fréquence en MHz, d'après la vitesse
-    /// choisie (au moins 1). Pour [`CpuSpeed::Max`], la fréquence du modèle.
+    /// Processor cycles per microsecond, that is its frequency in MHz, according to the chosen
+    /// speed (at least 1). For [`CpuSpeed::Max`], the model's frequency.
     pub fn cycles_per_us(&self) -> u32 {
         match self.config.speed {
             CpuSpeed::Custom => self.config.custom_mhz,
@@ -287,13 +287,13 @@ impl Kernel {
         .max(1)
     }
 
-    /// La fréquence que l'hôte doit appliquer en MHz, ou `None` si la vitesse n'est pas limitée.
+    /// The frequency that the host must apply in MHz, or `None` if the speed is not limited.
     pub fn limit_mhz(&self) -> Option<u32> {
         (self.config.speed != CpuSpeed::Max).then(|| self.cycles_per_us())
     }
 
-    /// Temps écoulé depuis le démarrage, en microsecondes, pour `cycles` cycles de processeur déjà
-    /// exécutés. Avec l'horloge de l'hôte, les instructions n'y comptent pour rien.
+    /// Time elapsed since startup, in microseconds, for `cycles` processor cycles already
+    /// executed. With the host clock, instructions count for nothing in it.
     pub fn micros(&self, cycles: u64) -> u64 {
         match self.config.clock {
             ClockMode::Virtual => cycles / u64::from(self.cycles_per_us()) + self.extra_us,
@@ -301,15 +301,15 @@ impl Kernel {
         }
     }
 
-    /// Fait passer du temps sans exécuter d'instructions. Avec l'horloge de l'hôte, c'est la seule
-    /// façon de faire avancer le temps : l'hôte y met le temps réellement écoulé, et rien pendant une
+    /// Makes time pass without executing instructions. With the host clock, this is the only
+    /// way to advance time: the host passes the time actually elapsed, and nothing during a
     /// pause.
     pub fn advance_time(&mut self, us: u64) {
         self.extra_us = self.extra_us.saturating_add(us);
     }
 
-    /// Le prochain événement pour l'application à l'instant `now_us` : le plus ancien en attente, sinon
-    /// la répétition de la touche enfoncée quand son délai est écoulé.
+    /// The next event for the app at instant `now_us`: the oldest pending one, otherwise
+    /// the repeat of the held key when its delay has elapsed.
     fn next_event(&mut self, now_us: u64) -> Option<u16> {
         if let Some(event) = self.keyboard.pop_event() {
             self.repeat_since_us = (self.keyboard.repeating() == Some(event)).then_some(now_us);
@@ -338,14 +338,14 @@ impl Kernel {
         }
     }
 
-    /// Millisecondes avant la prochaine répétition (au moins 1), s'il y en a une à venir.
+    /// Milliseconds before the next repeat (at least 1), if one is coming.
     fn repeat_remaining_ms(&self, now_us: u64) -> Option<u32> {
         self.keyboard.repeating()?;
         let due = self.repeat_since_us? + self.repeat_delay_ms() * 1000;
         Some(due.saturating_sub(now_us).div_ceil(1000).max(1) as u32)
     }
 
-    /// Oublie les attentes en cours (événement, `msleep`) : à appeler quand l'application repart de zéro.
+    /// Forgets the waits in progress (event, `msleep`): to be called when the app restarts from scratch.
     pub fn reset_waits(&mut self) {
         self.wait = None;
         self.repeat_since_us = None;
@@ -354,7 +354,7 @@ impl Kernel {
         self.stop = None;
     }
 
-    /// Prend la raison pour laquelle le noyau a rendu la main, s'il y en a une.
+    /// Takes the reason why the kernel gave control back, if there is one.
     pub fn take_stop(&mut self) -> Option<KernelStop> {
         self.stop.take()
     }

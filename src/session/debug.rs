@@ -1,13 +1,13 @@
-//! Aides au débogage : noms de fonctions et pile d'appels.
+//! Debugging aids: function names and call stack.
 
 use crate::cpu::{Instr, decode16, decode32, is_32bit};
 use crate::emulator::{Emulator, RunStop};
 use crate::json::{Value, ValueExt};
 
-/// Nombre maximal de mots de pile examinés.
+/// Maximum number of stack words examined.
 const MAX_WORDS: u32 = 8192;
 
-/// La description d'un arrêt, avec l'adresse de l'instruction fautive (`pc`) pour une faute.
+/// The description of a stop, with the address of the faulting instruction (`pc`) for a fault.
 pub fn stop_json(emu: &Emulator, stop: &RunStop) -> Value {
     let mut v = super::views::stop(stop);
     if matches!(stop, RunStop::Fault(_)) && v.get("pc").is_none() {
@@ -16,7 +16,7 @@ pub fn stop_json(emu: &Emulator, stop: &RunStop) -> Value {
     v
 }
 
-/// « fonction+0x10 » pour une adresse du code, ou `None`.
+/// `function+0x10` for a code address, or `None`.
 pub fn symbol_text(emu: &Emulator, address: u32) -> Option<String> {
     let (name, _, offset) = emu.symbol_at(address)?;
     let name = crate::symbols::demangle(name);
@@ -27,8 +27,8 @@ pub fn symbol_text(emu: &Emulator, address: u32) -> Option<String> {
     })
 }
 
-/// Le profil d'exécution, regroupé par fonction (les adresses sans nom sont regroupées par bloc de 256 octets) et par
-/// adresse : les plus fréquentes d'abord.
+/// The execution profile, grouped by function (addresses without a name are grouped in blocks of 256 bytes) and by
+/// address: the most frequent first.
 pub fn profile_report(emu: &Emulator, samples: &[(u32, u64)], top: usize) -> Value {
     use std::collections::HashMap;
     let total: u64 = samples.iter().map(|(_, n)| n).sum();
@@ -75,7 +75,7 @@ pub fn profile_report(emu: &Emulator, samples: &[(u32, u64)], top: usize) -> Val
         )
 }
 
-/// L'instruction d'appel qui précède `ret` (adresse de retour, bit 0 retiré) : sa taille, et la cible d'un `bl`.
+/// The call instruction that precedes `ret` (return address, bit 0 cleared): its size, and the target of a `bl`.
 fn call_before(emu: &mut Emulator, ret: u32) -> Option<(u32, Option<u32>)> {
     let mut half = |a: u32| {
         let bytes = emu.device.memory.read_bytes(a, 2).ok()?;
@@ -95,9 +95,9 @@ fn call_before(emu: &mut Emulator, ret: u32) -> Option<(u32, Option<u32>)> {
     None
 }
 
-/// La pile d'appels, reconstituée : Thumb n'a pas de chaînage de cadres, alors on cherche dans la pile les adresses de retour
-/// plausibles (un mot qui suit une instruction d'appel `bl` ou `blx` du code de l'application). Le résultat est une
-/// estimation : une vieille adresse de retour restée dans la pile peut s'y glisser.
+/// The call stack, rebuilt: Thumb has no frame chaining, so we search the stack for plausible
+/// return addresses (a word that follows a `bl` or `blx` call instruction of the application's code). The result is an
+/// estimate: an old return address left in the stack can slip in.
 pub fn backtrace(emu: &mut Emulator, max: usize) -> Value {
     let regs = emu.cpu.regs.clone();
     let code = emu.app().map(|a| (a.flash_start, a.app_end));

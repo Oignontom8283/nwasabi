@@ -1,4 +1,4 @@
-//! Lecture des structures de l'OS dans la mémoire.
+//! Reading the OS structures from memory.
 
 use super::{Found, ModelClass, StorageView, Structures};
 use crate::device::list_apps;
@@ -9,7 +9,7 @@ use crate::structures::{
     SlotInfo, USERLAND_HEADER_SIZE, UserlandHeader, VectorTable,
 };
 
-/// Débuts possibles de la SRAM, et donc emplacements possibles du `SlotInfo`.
+/// Possible starts of SRAM, and so possible locations of the `SlotInfo`.
 const SRAM_CANDIDATES: [u32; 2] = [0x2000_0000, 0x2400_0000];
 
 fn flash_pointer(address: u32) -> bool {
@@ -26,17 +26,17 @@ fn slot_info_at(memory: &mut Memory, base: u32) -> Option<SlotInfo> {
         .then_some(info)
 }
 
-/// Cherche le début de la SRAM comme le ferait une application : le `SlotInfo` est à la première
-/// adresse de la SRAM, dont la position dépend du modèle. Renvoie le premier candidat où un
-/// `SlotInfo` valide, qui pointe vers la flash, est présent.
+/// Looks for the start of SRAM as an app would: the `SlotInfo` is at the first
+/// address of SRAM, whose position depends on the model. Returns the first candidate where a
+/// valid `SlotInfo`, pointing to flash, is present.
 pub fn detect_sram_base(memory: &mut Memory) -> Option<u32> {
     SRAM_CANDIDATES
         .into_iter()
         .find(|&base| slot_info_at(memory, base).is_some())
 }
 
-/// Relit toutes les structures de l'OS à partir du `SlotInfo`. Ce qui est absent ou illisible vaut
-/// `None` ; ce qui est présent mais abîmé est renvoyé avec `valid = false`.
+/// Reads back all the OS structures from the `SlotInfo`. What is absent or unreadable is
+/// `None`; what is present but damaged is returned with `valid = false`.
 pub fn read_structures(memory: &mut Memory, exam_mode: bool) -> Structures {
     let mut out = Structures {
         sram_base: None,
@@ -59,14 +59,14 @@ pub fn read_structures(memory: &mut Memory, exam_mode: bool) -> Structures {
     } else {
         ModelClass::N0110OrN0115
     });
-    let info = slot_info_at(memory, base).expect("détecté juste avant");
+    let info = slot_info_at(memory, base).expect("detected just before");
     out.slot_info = Some(Found {
         address: base,
         value: info,
         valid: true,
     });
 
-    // En-tête de sécurité (8 octets) puis KernelHeader juste après.
+    // Security header (8 bytes) then KernelHeader right after.
     let slot_header_at = info.kernel_header.wrapping_sub(SLOT_HEADER_SIZE as u32);
     if let Some(bytes) = read_array::<SLOT_HEADER_SIZE>(memory, slot_header_at) {
         out.slot_header = Some(Found {
@@ -107,7 +107,7 @@ pub fn read_structures(memory: &mut Memory, exam_mode: bool) -> Structures {
         return out;
     }
 
-    // Système de fichiers : un magic avant le tampon, un autre après.
+    // Filesystem: one magic before the buffer, another after.
     let (address, size) = (userland.storage_address, userland.storage_size);
     if let (Ok(head), Ok(foot), Ok(first)) = (
         memory.read_u32(address),
@@ -123,8 +123,8 @@ pub fn read_structures(memory: &mut Memory, exam_mode: bool) -> Structures {
         });
     }
 
-    // Nom de l'appareil : chaîne terminée par un zéro dans la zone dédiée ; une flash vierge (0xFF)
-    // signifie « pas de nom ».
+    // Device name: zero-terminated string in the dedicated region; a blank flash (0xFF)
+    // means "no name".
     let (name_start, name_end) = userland.device_name;
     if name_end > name_start
         && let Ok(bytes) = memory.read_bytes(name_start, (name_end - name_start).min(1024))

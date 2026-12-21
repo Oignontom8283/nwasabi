@@ -1,5 +1,5 @@
-//! L'aiguillage des commandes : le texte de `cmd` désigne la fonction qui la traite. Le code de chaque commande est dans le fichier de
-//! son domaine ; ici, seul le `match`.
+//! Command routing: the text of `cmd` names the function that handles it. The code of each command is in the file of
+//! its domain; only the `match` is here.
 
 use super::{Reply, Session, help, source, text};
 use crate::json::Value;
@@ -55,7 +55,7 @@ impl Session {
             c if source::COMMANDS.contains(&c) => self.source_command(c, req),
             c if c.starts_with("fs_") => self.fs(c, req),
             c if c.starts_with("settings_") => self.settings(c, req),
-            other => Err(format!("commande inconnue : {other} (voir « help »)")),
+            other => Err(format!("unknown command: {other} (see `help`)")),
         }
     }
 }

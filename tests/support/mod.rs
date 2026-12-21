@@ -1,15 +1,15 @@
-//! Outils partagés par les tests d'intégration.
+//! Tools shared by the integration tests.
 //!
-//! Chaque fichier de test n'en utilise qu'une partie.
+//! Each test file uses only part of them.
 
 #![allow(dead_code)]
 
 use std::path::PathBuf;
 
-/// Dossier des `.nwa` de tiers : `NWASABI_CORPUS`, sinon `local/nwa` s'il existe.
+/// Folder of third-party `.nwa` files: `NWASABI_CORPUS`, otherwise `local/nwa` if it exists.
 ///
-/// Ces applications ne sont pas distribuées avec le dépôt. Sans dossier, les tests qui en dépendent
-/// sont ignorés en silence et ne font pas échouer la suite.
+/// These applications are not distributed with the repository. Without a folder, the tests that depend on them
+/// are skipped silently and do not make the suite fail.
 pub fn corpus_dir() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("NWASABI_CORPUS").filter(|d| !d.is_empty()) {
         return Some(PathBuf::from(dir));
@@ -18,7 +18,7 @@ pub fn corpus_dir() -> Option<PathBuf> {
     fallback.is_dir().then_some(fallback)
 }
 
-/// Fichiers `.nwa` du corpus, s'il est présent.
+/// `.nwa` files of the corpus, if it is present.
 pub fn corpus() -> Option<Vec<(String, Vec<u8>)>> {
     let dir = corpus_dir()?;
     let mut files: Vec<_> = std::fs::read_dir(&dir)
@@ -39,19 +39,19 @@ pub fn corpus() -> Option<Vec<(String, Vec<u8>)>> {
     )
 }
 
-/// Mode strict (`NWASABI_REQUIRE_CORPUS=1`) : le corpus est obligatoire et une référence manquante est une erreur.
+/// Strict mode (`NWASABI_REQUIRE_CORPUS=1`): the corpus is required and a missing reference is an error.
 pub fn corpus_required() -> bool {
     std::env::var_os("NWASABI_REQUIRE_CORPUS").is_some_and(|v| !v.is_empty() && v != "0")
 }
 
-/// Appelée quand un test est ignoré faute de corpus. Le dire sur la sortie d'erreur (visible avec `--nocapture`) ; en mode strict,
-/// échouer : une validation qui disparaît sans signal ne doit pas passer pour un succès.
+/// Called when a test is skipped for lack of a corpus. Say so on the error output (visible with `--nocapture`); in strict mode,
+/// fail: a validation that disappears without a signal must not pass for a success.
 pub fn skip_without_corpus() {
     assert!(
         !corpus_required(),
-        "NWASABI_REQUIRE_CORPUS est demandé mais aucun corpus n'est disponible (NWASABI_CORPUS ou local/nwa)"
+        "NWASABI_REQUIRE_CORPUS is set but no corpus is available (NWASABI_CORPUS or local/nwa)"
     );
-    eprintln!("test ignoré : pas de corpus d'applications (NWASABI_CORPUS ou local/nwa)");
+    eprintln!("test skipped: no application corpus (NWASABI_CORPUS or local/nwa)");
 }
 
 use nwasabi::elf::{
@@ -60,8 +60,8 @@ use nwasabi::elf::{
 };
 use nwasabi::link::LayoutParams;
 
-/// Zones réservées aux applications sur un N0110 sous Epsilon 26.4.0 (valeurs lues dans le
-/// `UserlandHeader` de ce firmware).
+/// Areas reserved for applications on an N0110 under Epsilon 26.4.0 (values read from the
+/// `UserlandHeader` of this firmware).
 pub fn n0110_layout() -> LayoutParams {
     LayoutParams {
         flash_start: 0x9020_0000,
@@ -72,7 +72,7 @@ pub fn n0110_layout() -> LayoutParams {
     }
 }
 
-/// CRC-32 (polynôme IEEE 802.3, comme zlib) : sert à résumer une image dans les fichiers de référence.
+/// CRC-32 (IEEE 802.3 polynomial, as in zlib): used to summarize an image in the reference files.
 pub fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xffff_ffffu32;
     for &byte in data {
@@ -88,18 +88,18 @@ pub fn crc32(data: &[u8]) -> u32 {
     !crc
 }
 
-/// Nombre de références de chaque sorte que `main` peut contenir.
+/// Number of references of each kind that `main` can hold.
 const SLOTS: usize = 8;
-/// Décalage, dans `main`, du premier emplacement de mot (après `bx lr` et un remplissage).
+/// Offset, in `main`, of the first word slot (after `bx lr` and some padding).
 pub const WORD_SLOTS_AT: u32 = 4;
-/// Décalage, dans `main`, du premier emplacement d'appel (après les emplacements de mot).
+/// Offset, in `main`, of the first call slot (after the word slots).
 pub const CALL_SLOTS_AT: u32 = WORD_SLOTS_AT + 4 * SLOTS as u32;
 
-/// Une application minimale fabriquée à la main : `main`, le niveau d'API, un nom et une icône.
+/// A minimal application built by hand: `main`, the API level, a name and an icon.
 ///
-/// `main` est une fonction de `bx lr` suivie d'emplacements que les tests remplissent avec
-/// [`SyntheticApp::word_ref`] (un mot qui contiendra une adresse) et [`SyntheticApp::call`] (un
-/// `bl`). Tout ce que `main` référence reste dans l'image, le reste est supprimé.
+/// `main` is a `bx lr` function followed by slots that the tests fill with
+/// [`SyntheticApp::word_ref`] (a word that will hold an address) and [`SyntheticApp::call`] (a
+/// `bl`). Everything that `main` references stays in the image, the rest is removed.
 pub struct SyntheticApp {
     pub writer: ObjectWriter,
     pub main_section: SectionId,
@@ -108,7 +108,7 @@ pub struct SyntheticApp {
     calls: usize,
 }
 
-/// Sections obligatoires que l'on peut omettre pour tester les erreurs.
+/// Required sections that can be omitted to test errors.
 pub const API_LEVEL: &str = ".rodata.eadk_api_level";
 pub const NAME: &str = ".rodata.eadk_app_name";
 pub const ICON: &str = ".rodata.eadk_app_icon";
@@ -117,13 +117,13 @@ pub fn synthetic_app() -> SyntheticApp {
     synthetic_app_with(0u32.to_le_bytes().to_vec(), &[])
 }
 
-/// Comme [`synthetic_app`], avec un contenu de niveau d'API choisi et des sections omises.
+/// Like [`synthetic_app`], with a chosen API level content and omitted sections.
 pub fn synthetic_app_with(api_level: Vec<u8>, skip: &[&str]) -> SyntheticApp {
     let mut w = ObjectWriter::new();
     let mut code = vec![0x70, 0x47, 0x00, 0xbf]; // bx lr ; nop
-    code.extend(std::iter::repeat_n(0, 4 * SLOTS)); // emplacements de mots
+    code.extend(std::iter::repeat_n(0, 4 * SLOTS)); // word slots
     for _ in 0..SLOTS {
-        code.extend([0xff, 0xf7, 0xfe, 0xff]); // bl -4 : valeur laissée par l'assembleur
+        code.extend([0xff, 0xf7, 0xfe, 0xff]); // bl -4: value left by the assembler
     }
     let main_section = w.add_section(".text.main", SHF_ALLOC | SHF_EXECINSTR, 4, &code);
     let main_symbol = w.add_symbol(
@@ -154,7 +154,7 @@ pub fn synthetic_app_with(api_level: Vec<u8>, skip: &[&str]) -> SyntheticApp {
 }
 
 impl SyntheticApp {
-    /// `main` contient désormais un mot égal à l'adresse de `target` ; renvoie son décalage dans `main`.
+    /// `main` now holds a word equal to the address of `target`; returns its offset in `main`.
     pub fn word_ref(&mut self, target: SymbolId) -> u32 {
         assert!(self.words < SLOTS);
         let offset = WORD_SLOTS_AT + 4 * self.words as u32;
@@ -164,7 +164,7 @@ impl SyntheticApp {
         offset
     }
 
-    /// `main` contient désormais un `bl target` ; renvoie son décalage dans `main`.
+    /// `main` now holds a `bl target`; returns its offset in `main`.
     pub fn call(&mut self, target: SymbolId) -> u32 {
         assert!(self.calls < SLOTS);
         let offset = CALL_SLOTS_AT + 4 * self.calls as u32;
@@ -174,7 +174,7 @@ impl SyntheticApp {
         offset
     }
 
-    /// Ajoute une fonction `bx lr` dans sa propre section et renvoie son symbole.
+    /// Adds a `bx lr` function in its own section and returns its symbol.
     pub fn function(&mut self, name: &str) -> SymbolId {
         let section = self.writer.add_section(
             &format!(".text.{name}"),
@@ -197,8 +197,8 @@ impl SyntheticApp {
     }
 }
 
-/// Une application dont `main` est le code Thumb donné (sans appel système ni référence) : sert à tester
-/// ce que fait le processeur d'une instruction précise, dans une vraie application installée.
+/// An application whose `main` is the given Thumb code (without system call or reference): used to test
+/// what the processor does for a specific instruction, in a real installed application.
 #[allow(dead_code)]
 pub fn app_running(code: &[u8]) -> Vec<u8> {
     let mut w = ObjectWriter::new();
@@ -217,7 +217,7 @@ pub fn app_running(code: &[u8]) -> Vec<u8> {
     w.finish()
 }
 
-/// Symbole non défini (à résoudre par l'éditeur de liens).
+/// Undefined symbol (to be resolved by the linker).
 pub fn undefined(w: &mut ObjectWriter, name: &str, bind: SymbolBind) -> SymbolId {
     w.add_symbol(
         name,
@@ -229,20 +229,20 @@ pub fn undefined(w: &mut ObjectWriter, name: &str, bind: SymbolBind) -> SymbolId
     )
 }
 
-/// Encode une image RGBA en PNG (sert à regarder une capture d'écran).
+/// Encodes an RGBA image as PNG (used to look at a screenshot).
 pub fn png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut encoder = png::Encoder::new(&mut out, width, height);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header().expect("en-tête PNG");
-    writer.write_image_data(rgba).expect("données PNG");
-    writer.finish().expect("fin du PNG");
+    let mut writer = encoder.write_header().expect("PNG header");
+    writer.write_image_data(rgba).expect("PNG data");
+    writer.finish().expect("end of PNG");
     out
 }
 
-/// Compare `actual` au fichier de référence `tests/golden/<name>.snap`. Après un changement voulu, `INSTA_UPDATE=always cargo test`
-/// réécrit le fichier (voir la bibliothèque `insta`).
+/// Compares `actual` to the reference file `tests/golden/<name>.snap`. After an intended change, `INSTA_UPDATE=always cargo test`
+/// rewrites the file (see the `insta` library).
 pub fn snapshot(name: &str, actual: String) {
     insta::with_settings!({
         snapshot_path => "../golden",

@@ -1,4 +1,4 @@
-//! Garde-fou : `src/cpu/` doit rester extractible dans un crate autonome.
+//! Safeguard: `src/cpu/` must stay extractable into a standalone crate.
 
 use std::fs;
 use std::path::Path;
@@ -29,7 +29,7 @@ fn cpu_module_has_no_crate_dependencies() {
     );
     assert!(
         offenders.is_empty(),
-        "src/cpu/ ne doit pas dépendre du reste du crate :\n{}",
+        "src/cpu/ must not depend on the rest of the crate:\n{}",
         offenders.join("\n")
     );
 }

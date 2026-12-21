@@ -1,7 +1,7 @@
-//! Les applications de test écrites en C (`tests/apps/`) : de vrais fichiers `.nwa`, produits par un
-//! compilateur, qui passent par toute la chaîne (lecture, édition de liens, exécution).
+//! The test applications written in C (`tests/apps/`): real `.nwa` files, produced by a
+//! compiler, that go through the whole chain (reading, linking, execution).
 //!
-//! Chacune se vérifie elle-même et rend 0 si tout est correct, sinon la ligne de la première vérification ratée.
+//! Each one checks itself and returns 0 if everything is correct, otherwise the line of the first failed check.
 
 use nwasabi::cpu::FaultKind;
 use nwasabi::emulator::{Emulator, Fault, RunStop};
@@ -28,7 +28,7 @@ fn ldrex_in_flash_is_accepted_in_a_compiled_app() {
 #[test]
 fn ldrex_on_the_stack_of_a_compiled_app_is_a_bus_fault() {
     let RunStop::Fault(Fault::Bus(fault)) = run("exclusive_ram") else {
-        panic!("une BusFault était attendue");
+        panic!("a BusFault was expected");
     };
     assert_eq!(fault.kind, FaultKind::ExclusiveUnsupported);
 }

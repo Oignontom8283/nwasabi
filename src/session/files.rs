@@ -1,4 +1,4 @@
-//! Les fichiers de la calculatrice : lecture et écriture en bloc (`.nfs`).
+//! The calculator's files: bulk read and write (`.nfs`).
 
 use super::{Reply, Session, body_of, text, views};
 use crate::formats::nfs;
@@ -54,19 +54,19 @@ impl Session {
                 fs.rename(text(req, "from")?, text(req, "to")?).map_err(e)?;
                 Ok(Value::object())
             }
-            other => Err(format!("commande inconnue : {other}")),
+            other => Err(format!("unknown command: {other}")),
         }
     }
 
-    /// La commande `fs_export`.
+    /// The `fs_export` command.
     pub(super) fn fs_export(&mut self) -> Reply {
         let doc = nfs::export(&mut self.emu()?.fs())?;
         Ok(Value::object().with("nfs", doc))
     }
 
-    /// La commande `fs_import`.
+    /// The `fs_import` command.
     pub(super) fn fs_import(&mut self, req: &Value) -> Reply {
-        let doc = req.get("nfs").ok_or("champ « nfs » (document) manquant")?;
+        let doc = req.get("nfs").ok_or("missing field `nfs` (document)")?;
         let replace = req.get("replace").and_then(Value::as_bool).unwrap_or(true);
         let count = nfs::import(&mut self.emu()?.fs(), doc, replace)?;
         Ok(Value::object().with("files", count))

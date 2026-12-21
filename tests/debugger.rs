@@ -1,5 +1,5 @@
-//! Le débogage du code source : lignes, pile, variables et expressions, pas à la ligne, lus dans les informations DWARF
-//! de `tests/apps/bin/debugme.nwa` (compilée avec `-O0 -g`, voir `tests/apps/src/debugme.c`).
+//! Source code debugging: lines, stack, variables and expressions, line stepping, read from the DWARF information
+//! of `tests/apps/bin/debugme.nwa` (compiled with `-O0 -g`, see `tests/apps/src/debugme.c`).
 
 use nwasabi::json::{self, Value, ValueExt};
 use nwasabi::session::Session;
@@ -25,7 +25,7 @@ fn debugme() -> Session {
     session
 }
 
-/// Pose un point d'arrêt à `fonction`, lance jusqu'à lui et rend la réponse de `run`.
+/// Sets a breakpoint at `function`, runs up to it and returns the reply of `run`.
 fn run_to_function(session: &mut Session, name: &str) -> Value {
     call(session, cmd("break_function").with("name", name));
     call(session, cmd("run").with("instructions", 5_000_000u64))
@@ -66,7 +66,7 @@ fn addresses_map_to_lines_and_back() {
     assert_eq!(at["function"], "add");
     assert_eq!(
         at["line"], 15,
-        "après le prologue : la première ligne du corps"
+        "after the prologue: the first line of the body"
     );
     let found = call(
         &mut s,
@@ -74,7 +74,7 @@ fn addresses_map_to_lines_and_back() {
     );
     assert_eq!(found["line"], 15);
 
-    // Une ligne sans code (le commentaire, ligne 1) se pose sur la première ligne qui en a.
+    // A line without code (the comment, line 1) lands on the first line that has some.
     let b = call(
         &mut s,
         cmd("break_line")
@@ -83,7 +83,7 @@ fn addresses_map_to_lines_and_back() {
     );
     assert_eq!(
         b["line"], 14,
-        "la déclaration de `add` est la première ligne avec du code"
+        "the declaration of `add` is the first line with code"
     );
     let lines = call(&mut s, cmd("source_lines").with("file", "src/debugme.c"));
     let list: Vec<u64> = lines["lines"]
@@ -113,7 +113,7 @@ fn a_breakpoint_shows_the_stack_the_parameters_and_the_locals() {
     assert_eq!(&names[..2], ["factorial", "main"], "{frames}");
     assert_eq!(
         frames["frames"][1]["line"], 40,
-        "la ligne de l'appel dans main"
+        "the line of the call in main"
     );
 
     let locals = call(&mut s, cmd("locals"));
@@ -126,7 +126,7 @@ fn a_breakpoint_shows_the_stack_the_parameters_and_the_locals() {
 fn the_stack_of_a_recursion_is_exact() {
     let mut s = debugme();
     call(&mut s, cmd("break_function").with("name", "factorial"));
-    // Quatre arrêts de plus : n vaut 5, 4, 3, 2 puis 1 ; le cadre le plus récent montre toujours le n courant.
+    // Four more stops: n is 5, 4, 3, 2 then 1; the most recent frame always shows the current n.
     for n in (1..=5).rev() {
         let stop = call(&mut s, cmd("run").with("instructions", 5_000_000u64));
         assert_eq!(stop["stop"]["kind"], "breakpoint");
@@ -145,7 +145,7 @@ fn the_stack_of_a_recursion_is_exact() {
         );
         assert_eq!(functions[depth], "main", "{functions:?}");
     }
-    // Les variables d'un cadre appelant se lisent avec `frame` : le n de l'appel précédent.
+    // The variables of a caller frame are read with `frame`: the n of the previous call.
     let up = call(&mut s, cmd("eval").with("expr", "n").with("frame", 1u64));
     assert_eq!(up["value"], "2");
 }
@@ -154,7 +154,7 @@ fn the_stack_of_a_recursion_is_exact() {
 fn expressions_read_structures_arrays_pointers_and_enumerations() {
     let mut s = debugme();
     run_to_function(&mut s, "fill");
-    // `fill(&shape, 10)` : le paramètre pointe sur la structure de main.
+    // `fill(&shape, 10)`: the parameter points to main's structure.
     assert_eq!(eval(&mut s, "base")["value"], "10");
     assert_eq!(eval(&mut s, "shape->corner.y")["value"], "2");
     assert_eq!(eval(&mut s, "shape->color")["value"], "GREEN");
@@ -168,7 +168,7 @@ fn expressions_read_structures_arrays_pointers_and_enumerations() {
     assert_eq!(eval(&mut s, "global_counter")["value"], "7");
     assert_eq!(eval(&mut s, "&origin")["type"], "Point *");
 
-    // Un tableau se remplit au fil de la fonction : on regarde ses éléments après la boucle.
+    // An array fills up as the function runs: we look at its elements after the loop.
     call(
         &mut s,
         cmd("break_line")
@@ -219,7 +219,7 @@ fn assigning_changes_the_variable() {
             .with("line", 33u64),
     );
     call(&mut s, cmd("run").with("instructions", 5_000_000u64));
-    // fill écrit base, base+1, base+2 : 20 + 21 + 22.
+    // fill writes base, base+1, base+2: 20 + 21 + 22.
     assert_eq!(eval(&mut s, "total")["value"], "63");
     call(
         &mut s,
@@ -237,7 +237,7 @@ fn ptype_describes_types() {
     let shape = call(&mut s, cmd("ptype").with("expr", "Shape"));
     let t = text(&shape, "type");
     assert!(
-        t.contains("Point corner") && t.contains("uint8_t [3] flags") && t.contains("16 octets"),
+        t.contains("Point corner") && t.contains("uint8_t [3] flags") && t.contains("16 bytes"),
         "{t}"
     );
     let color = call(&mut s, cmd("ptype").with("expr", "Color"));
@@ -249,18 +249,18 @@ fn ptype_describes_types() {
 #[test]
 fn stepping_by_line_goes_into_over_and_out() {
     let mut s = debugme();
-    // Au début de main, ligne 38 (la structure) : on avance ligne à ligne.
+    // At the start of main, line 38 (the structure): we advance line by line.
     run_to_function(&mut s, "main");
     let here = call(&mut s, cmd("frames"));
     assert_eq!(here["frames"][0]["function"], "main");
     let first = here["frames"][0]["line"].as_u64().unwrap();
 
-    // « over » reste dans main et avance d'une ligne de source.
+    // `over` stays in main and advances one source line.
     let next = call(&mut s, cmd("step_source").with("mode", "over"));
     assert_eq!(next["function"], "main");
     assert!(next["line"].as_u64().unwrap() > first, "{next}");
 
-    // On arrive sur la ligne 39, `CHECK(add(2, 3) == 5)` ; « into » entre dans add.
+    // We arrive at line 39, `CHECK(add(2, 3) == 5)`; `into` enters add.
     let mut guard = 0;
     loop {
         let at = call(&mut s, cmd("frames"));
@@ -275,13 +275,10 @@ fn stepping_by_line_goes_into_over_and_out() {
     assert_eq!(inside["line"], 15);
     assert_eq!(eval(&mut s, "a + b")["value"], "5");
 
-    // « out » ramène dans main, juste après l'appel.
+    // `out` brings back to main, just after the call.
     let out = call(&mut s, cmd("step_source").with("mode", "out"));
     assert_eq!(out["function"], "main", "{out}");
-    assert_eq!(
-        out["line"], 39,
-        "on revient au milieu de la ligne de l'appel"
-    );
+    assert_eq!(out["line"], 39, "we return to the middle of the call line");
 }
 
 #[test]
@@ -296,7 +293,7 @@ fn stepping_over_a_call_runs_it_whole() {
     call(&mut s, cmd("run").with("instructions", 5_000_000u64));
     let frames = call(&mut s, cmd("frames"));
     assert_eq!(frames["frames"][0]["line"], 41);
-    // La ligne 41 appelle factorial(5) : « over » ne s'y arrête pas.
+    // Line 41 calls factorial(5): `over` does not stop there.
     let next = call(&mut s, cmd("step_source").with("mode", "over"));
     assert_eq!(next["function"], "main");
     assert_eq!(next["line"], 42);
@@ -309,7 +306,7 @@ fn a_program_runs_to_the_end_with_the_debugger_attached() {
     assert_eq!(reply["stop"]["kind"], "exited", "{reply}");
     assert_eq!(
         reply["stop"]["code"], 0,
-        "toutes les vérifications de l'application ont réussi"
+        "all the application's checks passed"
     );
 }
 
@@ -330,11 +327,11 @@ fn the_linked_application_exports_as_an_elf_for_gdb() {
         ".debug_frame",
         ".symtab",
     ] {
-        assert!(contains(name), "{name} absent de l'ELF");
+        assert!(contains(name), "{name} missing from the ELF");
     }
 }
 
-// ---- expressions : conversions, flottants, tableaux à plusieurs dimensions, affectations, appels --------------
+// ---- expressions: conversions, floats, multi-dimensional arrays, assignments, calls --------------
 
 fn at_fill() -> Session {
     let mut s = debugme();
@@ -359,7 +356,7 @@ fn casts_convert_between_numbers_pointers_and_enumerations() {
     assert_eq!(value(&mut s, "(Color)5"), "GREEN");
     assert_eq!(value(&mut s, "(long long)base * 1000000000"), "10000000000");
     assert_eq!(eval(&mut s, "(unsigned int)-1")["type"], "unsigned int");
-    // Un pointeur d'un type à un autre, puis ce qu'il désigne.
+    // A pointer of one type to another, then what it points to.
     assert_eq!(value(&mut s, "*(int *)&global_counter"), "7");
     assert_eq!(value(&mut s, "*(uint8_t *)&words[0]"), "10");
     assert_eq!(value(&mut s, "((uint32_t *)words)[2]"), "30");
@@ -443,7 +440,7 @@ fn assignments_and_increments_change_the_program() {
     assert_eq!(value(&mut s, "base += 5"), "25");
     assert_eq!(value(&mut s, "base *= 2"), "50");
     assert_eq!(value(&mut s, "base >>= 1"), "25");
-    assert_eq!(value(&mut s, "base++"), "25", "la valeur d'avant");
+    assert_eq!(value(&mut s, "base++"), "25", "the value from before");
     assert_eq!(value(&mut s, "base"), "26");
     assert_eq!(value(&mut s, "++base"), "27");
     assert_eq!(value(&mut s, "base--"), "27");
@@ -454,10 +451,10 @@ fn assignments_and_increments_change_the_program() {
     assert_eq!(value(&mut s, "shape->corner.y = -9"), "-9");
     assert_eq!(value(&mut s, "shape->color = BLUE"), "BLUE");
     assert_eq!(value(&mut s, "(uint8_t)(shape->flags[0] = 300)"), "44 ','");
-    // Un registre aussi.
+    // A register too.
     assert_eq!(value(&mut s, "$r5 = 7"), "7");
     assert_eq!(call(&mut s, cmd("cpu"))["r"][5], 7);
-    // La valeur est bien celle du programme : fill utilise base = 26 + 1.
+    // The value is indeed the program's: fill uses base = 26 + 1.
     value(&mut s, "base = 10");
     call(
         &mut s,
@@ -492,24 +489,16 @@ fn functions_of_the_application_can_be_called() {
     let mut s = at_fill();
     assert_eq!(value(&mut s, "twice(21)"), "42");
     assert_eq!(value(&mut s, "add(2, 3) * 10"), "50");
-    assert_eq!(
-        value(&mut s, "factorial(5)"),
-        "120",
-        "une fonction récursive"
-    );
-    assert_eq!(
-        value(&mut s, "twice(add(1, 2))"),
-        "6",
-        "les appels s'imbriquent"
-    );
+    assert_eq!(value(&mut s, "factorial(5)"), "120", "a recursive function");
+    assert_eq!(value(&mut s, "twice(add(1, 2))"), "6", "calls nest");
     assert_eq!(
         value(&mut s, "chosen(4, 5)"),
         "9",
-        "par un pointeur de fonction"
+        "through a function pointer"
     );
     assert_eq!(value(&mut s, "(*chosen)(1, 1)"), "2");
 
-    // Une fonction qui ne rend rien : son effet reste, le processeur est rétabli.
+    // A function that returns nothing: its effect stays, the processor is restored.
     let before = call(&mut s, cmd("cpu"));
     value(&mut s, "bump()");
     assert_eq!(value(&mut s, "global_counter"), "8");
@@ -517,7 +506,7 @@ fn functions_of_the_application_can_be_called() {
     assert_eq!(after["pc"], before["pc"]);
     assert_eq!(after["sp"], before["sp"]);
     assert_eq!(after["r"], before["r"]);
-    // Le programme reprend où il en était.
+    // The program resumes where it was.
     call(
         &mut s,
         cmd("break_line")
@@ -554,7 +543,7 @@ fn an_expression_that_changes_the_device_resets_the_history() {
     value(&mut s, "base = 11");
     let status = call(&mut s, cmd("history"));
     assert_eq!(status["oldest"], status["current"], "{status}");
-    // Lire ne change rien.
+    // Reading changes nothing.
     call(&mut s, cmd("step"));
     let before = call(&mut s, cmd("history"));
     value(&mut s, "base + ratio");

@@ -1,11 +1,11 @@
-//! Les noms de symboles lisibles : C++ (Itanium) et Rust (ancien et v0) sont « manglés » par le compilateur
-//! (`_ZN8numcraft5world5Chunk8generate17h3f2a…E`) ; on les remet sous leur forme écrite dans le code.
+//! Readable symbol names: C++ (Itanium) and Rust (legacy and v0) names are "mangled" by the compiler
+//! (`_ZN8numcraft5world5Chunk8generate17h3f2a…E`); they are turned back into the form written in the code.
 
-/// Le nom de `name` tel qu'on l'écrit dans le programme (`numcraft::world::Chunk::generate`, `EADK::Keyboard::State::keyDown(...)`) ; `name`
-/// lui-même s'il n'est pas manglé.
+/// The name of `name` as it is written in the program (`numcraft::world::Chunk::generate`, `EADK::Keyboard::State::keyDown(...)`); `name`
+/// itself if it is not mangled.
 pub fn demangle(name: &str) -> String {
     if let Ok(d) = rustc_demangle::try_demangle(name) {
-        // `{:#}` : sans le condensé qui termine les noms de Rust (`::h3f2a…`).
+        // `{:#}`: without the hash that ends Rust names (`::h3f2a…`).
         return format!("{d:#}");
     }
     if name.starts_with("_Z")
@@ -17,13 +17,13 @@ pub fn demangle(name: &str) -> String {
     name.to_owned()
 }
 
-/// Le nom qualifié d'une fonction, sans ses paramètres (`EADK::Keyboard::State::keyDown`) : pour retrouver une fonction par son nom.
+/// The qualified name of a function, without its parameters (`EADK::Keyboard::State::keyDown`): to find a function by its name.
 pub fn qualified(name: &str) -> String {
     let full = demangle(name);
     if full == name {
         return full;
     }
-    // On coupe à la parenthèse ouvrante du dernier niveau (les paramètres), hors des `<…>` des modèles.
+    // We cut at the opening parenthesis of the last level (the parameters), outside the `<…>` of templates.
     let mut depth = 0i32;
     for (i, c) in full.char_indices() {
         match c {
@@ -66,7 +66,7 @@ mod tests {
         let mangled = "_ZN8numcraft5world5Chunk8generate17h0123456789abcdefE";
         assert_eq!(demangle(mangled), "numcraft::world::Chunk::generate");
         assert_eq!(qualified(mangled), "numcraft::world::Chunk::generate");
-        // Un nom en v0.
+        // A v0 name.
         assert_eq!(demangle("_RNvCs1234_7mycrate4main"), "mycrate::main");
     }
 

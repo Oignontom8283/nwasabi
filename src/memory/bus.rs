@@ -1,4 +1,4 @@
-//! Le processeur lit et écrit la mémoire à travers le trait `cpu::Bus`.
+//! The processor reads and writes memory through the `cpu::Bus` trait.
 
 use super::{Memory, RegionKind, access};
 use crate::cpu::{Bus, BusFault, FaultKind, Width};
@@ -9,7 +9,7 @@ enum Kind {
     Write,
 }
 
-/// Nombre d'octets d'un accès.
+/// Number of bytes of an access.
 fn width_bytes(width: Width) -> u32 {
     match width {
         Width::U8 => 1,
@@ -28,8 +28,8 @@ impl Memory {
         }
     }
 
-    /// Lecture (ou chargement d'instruction) du programme : vérifie la zone et les droits, marque
-    /// la ou les lignes touchées.
+    /// Read (or instruction fetch) by the program: checks the region and the permissions, marks
+    /// the line or lines touched.
     #[inline]
     fn read_access<const N: usize>(
         &mut self,
@@ -58,7 +58,7 @@ impl Memory {
         Ok(bytes)
     }
 
-    /// Écriture du programme.
+    /// Write by the program.
     #[inline]
     fn write_access<const N: usize>(
         &mut self,
@@ -97,9 +97,9 @@ impl Memory {
 }
 
 impl Memory {
-    /// La zone qui contient tout le bloc, si le chemin rapide est applicable : bloc non vide,
-    /// entièrement dans une zone qui autorise l'accès, et aucun point d'observation à prévenir.
-    /// Sinon `None` : l'accès se fait octet par octet (mêmes fautes, mêmes observations).
+    /// The region that contains the whole block, if the fast path applies: non-empty block,
+    /// entirely inside a region that allows the access, and no watchpoint to notify.
+    /// Otherwise `None`: the access is done byte by byte (same faults, same observations).
     fn block_region(&mut self, address: u32, len: u32, kind: Kind) -> Option<usize> {
         if len == 0 || !self.watches.is_empty() {
             return None;
@@ -212,7 +212,7 @@ impl Bus for Memory {
     }
 }
 
-/// Valeur little-endian de 1 à 4 octets.
+/// Little-endian value of 1 to 4 bytes.
 fn le<const N: usize>(bytes: [u8; N]) -> u32 {
     bytes.iter().rev().fold(0, |v, &b| v << 8 | u32::from(b))
 }

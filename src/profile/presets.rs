@@ -1,20 +1,20 @@
-//! Profils prêts à l'emploi.
+//! Ready-to-use profiles.
 
 use super::Model;
 use super::firmware::{FirmwareProfile, Provenance};
 use super::layout::{SLOT_B_OFFSET, Slot, SlotLayout};
 
-/// Valeurs d'Epsilon 26.4.0 qui diffèrent d'un modèle à l'autre, relevées dans les firmwares
-/// officiels (`stable_n0110.dfu`, `stable_n0115.dfu`, `stable_n0120.dfu`).
+/// Epsilon 26.4.0 values that differ from one model to another, read from the official
+/// firmwares (`stable_n0110.dfu`, `stable_n0115.dfu`, `stable_n0120.dfu`).
 struct ModelFacts {
     source: &'static str,
-    /// Début de la zone des applications externes (dépend de la taille du userland).
+    /// Start of the external apps region (depends on the size of the userland).
     apps_flash_start: u32,
-    /// Taille de la charge signée du slot.
+    /// Size of the signed payload of the slot.
     payload_length: u32,
-    /// Chaîne renvoyée par l'appel système « FCC ID ».
+    /// String returned by the "FCC ID" system call.
     fcc_id: &'static str,
-    /// Fréquence du processeur en fonctionnement normal (MHz).
+    /// Processor frequency in normal operation (MHz).
     cpu_mhz: u32,
 }
 
@@ -31,7 +31,7 @@ fn facts(model: Model) -> ModelFacts {
             source: "stable_n0115.dfu (Epsilon 26.4.0)",
             apps_flash_start: 0x9020_0000,
             payload_length: 1_610_080,
-            // Le noyau du N0115 renvoie « NA » (et non « 2ALWP-N0115 »).
+            // The N0115 kernel returns "NA" (and not "2ALWP-N0115").
             fcc_id: "NA",
             cpu_mhz: 192,
         },
@@ -46,12 +46,12 @@ fn facts(model: Model) -> ModelFacts {
 }
 
 impl FirmwareProfile {
-    /// Epsilon 26.4.0 (commit `cc9262e`) sur le modèle demandé, **mesuré** dans le firmware
-    /// officiel de ce modèle. Sur les trois modèles : noyau de 64 Kio, copie du bootloader
-    /// (« extra data », 64 Kio), `UserlandHeader` à `slot + 0x20000`, pile du userland et système
-    /// de fichiers aux mêmes décalages dans la SRAM (dont le début change : `0x2400_0000` sur N0120).
+    /// Epsilon 26.4.0 (commit `cc9262e`) on the requested model, **measured** in the official
+    /// firmware of that model. On the three models: 64 KiB kernel, copy of the bootloader
+    /// ("extra data", 64 KiB), `UserlandHeader` at `slot + 0x20000`, userland stack and filesystem
+    /// at the same offsets in SRAM (whose start changes: `0x2400_0000` on N0120).
     ///
-    /// Valeurs encore inconnues, donc fictives : `pcb_version` et `serial_number`.
+    /// Values still unknown, and so fictional: `pcb_version` and `serial_number`.
     pub fn epsilon_26_4_0(model: Model) -> Self {
         let facts = facts(model);
         let slot_a = SlotLayout {
@@ -91,18 +91,18 @@ impl FirmwareProfile {
         }
     }
 
-    /// Un appareil comme ceux relevés sur matériel (Epsilon 23.2.6 à 24.11.0, avant la 26) : le
-    /// `UserlandHeader` est à `slot + 0x10000` sur N0110 et N0115 (pas de copie du bootloader),
-    /// à `slot + 0x20000` sur N0120 ; la zone des applications commence plus tôt (`+0x170000`,
-    /// `+0x190000` sur N0120) et la RAM des applications un peu plus loin. C'est la disposition que
-    /// supposent NumWorks Extapp Storage, eadkp et Nwagyu : leurs applications y retrouvent le
-    /// système de fichiers (voir `default_for`).
+    /// A device like those measured on hardware (Epsilon 23.2.6 to 24.11.0, before 26): the
+    /// `UserlandHeader` is at `slot + 0x10000` on N0110 and N0115 (no copy of the bootloader),
+    /// at `slot + 0x20000` on N0120; the apps region starts earlier (`+0x170000`,
+    /// `+0x190000` on N0120) and the apps RAM a bit further. This is the layout that
+    /// NumWorks Extapp Storage, eadkp and Nwagyu assume: their apps find the
+    /// filesystem there (see `default_for`).
     ///
-    /// Valeurs relevées sur les appareils de l'auteur : versions, commits, RAM et flash des
-    /// applications, slot actif (N0110 : 24.11.0 slot B ; N0115 : 24.3.0 slot A ; N0120 : 23.2.6
-    /// slot B). Valeurs déduites des sources d'Epsilon 23.2.3 : position des en-têtes. Valeurs
-    /// reprises de la 26.4.0 faute de mieux : adresse du système de fichiers, piles, niveau de
-    /// sécurité et taille de la charge signée.
+    /// Values measured on the author's devices: versions, commits, apps RAM and flash,
+    /// active slot (N0110: 24.11.0 slot B; N0115: 24.3.0 slot A; N0120: 23.2.6
+    /// slot B). Values derived from the Epsilon 23.2.3 sources: position of the headers. Values
+    /// taken from 26.4.0 for lack of better: address of the filesystem, stacks, security
+    /// level and size of the signed payload.
     pub fn epsilon_24(model: Model) -> Self {
         let mut profile = Self::epsilon_26_4_0(model);
         let (version, hash, apps_offset, userland_offset, slot, ram_start, fcc) = match model {
@@ -144,7 +144,7 @@ impl FirmwareProfile {
         };
         let sram = model.sram_base();
         profile.provenance = Provenance::Derived {
-            from: "relevés sur appareils (versions, RAM et flash des applications) et sources d'Epsilon 23.2.3",
+            from: "measured on devices (versions, apps RAM and flash) and Epsilon 23.2.3 sources",
         };
         profile.software_version = version.into();
         profile.expected_userland_version = version.into();
@@ -157,13 +157,13 @@ impl FirmwareProfile {
         profile
     }
 
-    /// Le profil par défaut d'un modèle : la disposition des appareils relevés (voir
-    /// [`FirmwareProfile::epsilon_24`]). Epsilon 26.4.0 s'obtient avec
-    /// [`FirmwareProfile::epsilon_26_4_0`] : sur N0110 et N0115 son `UserlandHeader` est à
-    /// `0x90020000`, ce qui trompe la détection du modèle d'eadkp (les applications qui s'en
-    /// servent plantent alors en lisant la RAM du N0120).
-    /// Le profil d'une disposition de firmware par son nom : `"24"` (appareils relevés, Epsilon 23–24) ou
-    /// `"26.4.0"` (firmware officiel récent).
+    /// The default profile of a model: the layout of the measured devices (see
+    /// [`FirmwareProfile::epsilon_24`]). Epsilon 26.4.0 is obtained with
+    /// [`FirmwareProfile::epsilon_26_4_0`]: on N0110 and N0115 its `UserlandHeader` is at
+    /// `0x90020000`, which fools eadkp's model detection (apps that use it
+    /// then crash when reading the N0120's RAM).
+    /// The profile of a firmware layout by its name: `"24"` (measured devices, Epsilon 23–24) or
+    /// `"26.4.0"` (recent official firmware).
     pub fn for_layout(layout: &str, model: Model) -> Option<Self> {
         match layout {
             "24" => Some(Self::epsilon_24(model)),
@@ -203,7 +203,7 @@ mod tests {
                 (p.software_version.as_str(), p.commit_hash.as_str()),
                 ("26.4.0", "cc9262e")
             );
-            // Même disposition de la flash et même `UserlandHeader` sur les trois modèles.
+            // Same flash layout and same `UserlandHeader` on the three models.
             assert_eq!(p.slot_a.userland_header, 0x9002_0000);
             assert_eq!(p.slot_b.userland_header, 0x9042_0000);
             assert_eq!(p.slot_a.device_name, (0x903f_0000, 0x903f_0400));
@@ -257,7 +257,7 @@ mod tests {
             (p.process_stack_start, p.kernel_stack_start),
             (0x2403_eff8, 0x2403_f3f8)
         );
-        // Le userland du N0120 est plus petit : la zone des applications commence plus tôt (1,5 Mio).
+        // The N0120 userland is smaller: the apps region starts earlier (1.5 MiB).
         assert_eq!(p.slot_a.apps_flash, (0x9018_0000, 0x903f_0000));
         assert_eq!((p.security_level, p.payload_length), (2, 1_556_440));
         assert_eq!(p.fcc_id, "2ALWP-N0120");
@@ -267,7 +267,7 @@ mod tests {
     fn the_stack_sits_right_below_the_kernel_ram() {
         for model in Model::ALL {
             let p = FirmwareProfile::default_for(model);
-            // Pile du userland : 32 Kio juste sous la RAM du noyau, moins 8 octets.
+            // Userland stack: 32 KiB just under the kernel RAM, minus 8 bytes.
             assert_eq!(p.apps_ram.1 + 0x8000 - 8, p.process_stack_start);
             assert_eq!(p.process_stack_start + 8, p.kernel_sram_base());
         }
@@ -294,10 +294,10 @@ mod tests {
             ("24.11.0", "a58aaa0")
         );
         assert_eq!(n0110.active_slot, Slot::B);
-        // Relevés : RAM des applications et fin de la zone de flash (slot B).
+        // Measured: apps RAM and end of the flash region (slot B).
         assert_eq!(n0110.apps_ram, (0x2001_2804, 0x2003_7000));
         assert_eq!(n0110.apps_flash(), (0x9057_0000, 0x907f_0000));
-        // Pas de copie du bootloader : l'en-tête du userland est à 0x90410000 (slot B).
+        // No copy of the bootloader: the userland header is at 0x90410000 (slot B).
         assert_eq!(n0110.active().userland_header, 0x9041_0000);
         assert_eq!(n0110.slot(Slot::A).userland_header, 0x9001_0000);
 
@@ -321,7 +321,7 @@ mod tests {
     fn invalid_profiles_are_detected() {
         let mut p = FirmwareProfile::default_for(Model::N0110);
         p.software_version = "26.4.0.1234".into();
-        p.serial_number = "court".into();
+        p.serial_number = "short".into();
         p.apps_ram.0 = p.apps_ram.1;
         p.slot_a.userland_header = 0x8000_0000;
         let errors = p.validate().unwrap_err();

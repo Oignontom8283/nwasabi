@@ -1,5 +1,5 @@
-//! Mise en JSON des vues de l'émulateur (structures, mémoire, fichiers…) : chaque vue est un type qui dérive `Serialize`, converti
-//! en valeur JSON (les clés sont triées, la sortie est donc la même quel que soit l'ordre des champs).
+//! JSON conversion of the emulator's views (structures, memory, files...): each view is a type that derives `Serialize`, converted
+//! to a JSON value (keys are sorted, so the output is the same whatever the order of the fields).
 
 use serde::Serialize;
 
@@ -10,12 +10,12 @@ use crate::link::LinkedApp;
 use crate::memory::RegionInfo;
 use crate::storage::{FileKind, Listing, Stats};
 
-/// Une valeur sérialisable en JSON ; ne peut échouer que pour une clé qui n'est pas du texte, ce qu'aucune vue ne fait.
+/// A value serializable to JSON; can only fail for a key that is not text, which no view has.
 fn json<T: Serialize>(view: &T) -> Value {
-    serde_json::to_value(view).expect("une vue est toujours sérialisable")
+    serde_json::to_value(view).expect("a view is always serializable")
 }
 
-/// Une plage `{"start": …, "end": …}`.
+/// A range `{"start": ..., "end": ...}`.
 #[derive(Serialize)]
 struct Range {
     start: u32,
@@ -26,7 +26,7 @@ fn range(start: u32, end: u32) -> Range {
     Range { start, end }
 }
 
-/// Une structure lue en mémoire : ses champs, l'adresse où elle a été lue et si ses repères (magics) sont en place.
+/// A structure read in memory: its fields, the address where it was read and whether its markers (magics) are in place.
 #[derive(Serialize)]
 struct Located<T> {
     #[serde(flatten)]
@@ -301,7 +301,7 @@ pub fn stats(s: &Stats) -> Value {
     })
 }
 
-/// La faute qui arrête l'application : `{"fault": "...", …}`.
+/// The fault that stops the application: `{"fault": "...", ...}`.
 #[derive(Serialize)]
 #[serde(tag = "fault", rename_all = "snake_case")]
 enum FaultView {
@@ -358,7 +358,7 @@ fn fault(f: &Fault) -> FaultView {
     }
 }
 
-/// La raison d'arrêt : `{"kind": "...", …}`.
+/// The stop reason: `{"kind": "...", ...}`.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum StopView {
@@ -389,7 +389,7 @@ enum StopView {
     Fault(FaultView),
 }
 
-/// Description de la raison d'arrêt : `{"kind": "...", …}`.
+/// Description of the stop reason: `{"kind": "...", ...}`.
 pub fn stop(stop: &RunStop) -> Value {
     json(&match stop {
         RunStop::Frame => StopView::Frame,

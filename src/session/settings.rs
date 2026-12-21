@@ -1,4 +1,4 @@
-//! Les réglages de l'appareil : nom, identifiants, versions, luminosité, vitesse.
+//! The device settings: name, identifiers, versions, brightness, speed.
 
 use super::{Reply, Session, text};
 use crate::json::Value;
@@ -45,24 +45,24 @@ impl Session {
                 .with("exam_mode", settings.exam_mode()));
         }
         if cmd != "settings_set" {
-            return Err(format!("commande inconnue : {cmd}"));
+            return Err(format!("unknown command: {cmd}"));
         }
         let name = text(req, "name")?;
-        let value = req.get("value").ok_or("champ « value » manquant")?;
+        let value = req.get("value").ok_or("missing field `value`")?;
         let string = || {
             value
                 .as_str()
-                .ok_or_else(|| format!("« {name} » attend un texte"))
+                .ok_or_else(|| format!("`{name}` expects a string"))
         };
         let int = || {
             value
                 .as_u32()
-                .ok_or_else(|| format!("« {name} » attend un entier"))
+                .ok_or_else(|| format!("`{name}` expects an integer"))
         };
         let flag = || {
             value
                 .as_bool()
-                .ok_or_else(|| format!("« {name} » attend un booléen"))
+                .ok_or_else(|| format!("`{name}` expects a boolean"))
         };
         let d = |e: crate::device::DeviceError| e.to_string();
         match name {
@@ -83,7 +83,7 @@ impl Session {
                 let slot = match string()? {
                     "a" | "A" => Slot::A,
                     "b" | "B" => Slot::B,
-                    other => return Err(format!("slot inconnu : {other} (a ou b)")),
+                    other => return Err(format!("unknown slot: {other} (a or b)")),
                 };
                 settings.set_active_slot(slot).map_err(d)?;
             }
@@ -92,11 +92,11 @@ impl Session {
                 let level = value
                     .get("level")
                     .and_then(Value::as_u32)
-                    .ok_or("battery.level manquant")?;
+                    .ok_or("missing battery.level")?;
                 let volts = value
                     .get("voltage")
                     .and_then(Value::as_f64)
-                    .ok_or("battery.voltage manquant")?;
+                    .ok_or("missing battery.voltage")?;
                 let charging = value
                     .get("charging")
                     .and_then(Value::as_bool)
@@ -109,7 +109,7 @@ impl Session {
             "bootloader_crc" => settings.set_bootloader_crc(int()?),
             "last_reset_type" => settings.set_last_reset_type(int()?.min(255) as u8),
             "exam_mode" => settings.set_exam_mode(flag()?),
-            other => return Err(format!("réglage inconnu : {other}")),
+            other => return Err(format!("unknown setting: {other}")),
         }
         Ok(Value::object())
     }

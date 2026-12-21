@@ -1,7 +1,7 @@
 ---
 source: tests/support/mod.rs
 ---
-# crc32 par tranche de 256 premiers demi-mots : 16 bits seuls | 32 bits avec 64 seconds demi-mots
+# crc32 per slice of 256 first halfwords: 16 bits alone | 32 bits with 64 second halfwords
 00xx  afcbee75  00000000
 01xx  149f1198  00000000
 02xx  0b7f0749  00000000
@@ -259,7 +259,7 @@ fdxx  00000000  06b28c51
 fexx  00000000  c8b61013
 ffxx  00000000  46f4ee77
 
-# des instructions lisibles
+# readable instructions
 2001 0000  2 movs r0, #1 None
 1840 0000  2 adds r0, r0, r1 None
 4770 0000  2 bx lr None
@@ -275,7 +275,7 @@ eeb0 0a40  4 vmov.f32 s0, s0 None
 ed9f 0a01  4 vldr s0, [pc, #4] None
 f3bf 8f4f  4 dsb sy None
 
-# des suites avec bloc it
+# sequences with an it block
   08000000  it eq
   08000002  addeq r0, r0, r1
   08000004  itt ne

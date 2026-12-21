@@ -1,10 +1,10 @@
-//! L'émulateur : un appareil, un processeur et le noyau simulé, réunis pour exécuter une
+//! The emulator: a device, a processor and the simulated kernel, put together to run an
 //! application `.nwa`.
 //!
-//! L'exécution est coopérative : [`Emulator::run`] avance l'application jusqu'à un point où
-//! l'hôte doit intervenir (image prête, attente d'un événement, fin…) et dit pourquoi elle
-//! s'est arrêtée. Le cœur ne dort jamais et ne lit aucune horloge : c'est à l'hôte de faire
-//! passer le temps ([`Kernel::advance_time`]).
+//! Execution is cooperative: [`Emulator::run`] advances the application until a point where
+//! the host must step in (frame ready, waiting for an event, end...) and says why it
+//! stopped. The core never sleeps and never reads a clock: it is up to the host to let
+//! time pass ([`Kernel::advance_time`]).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -29,56 +29,56 @@ pub use error::EmulatorError;
 pub use stops::{Breakpoint, Compare, Condition, Fault, RunStop};
 pub use usage::{Span, Usage};
 
-/// Nombre d'instructions entre deux relevés du profil d'exécution (environ).
+/// Number of instructions between two samples of the execution profile (approximately).
 const PROFILE_SLICE: u64 = 509;
 
-/// Un segment en quelques mots, pour un message d'erreur.
+/// A segment in a few words, for an error message.
 fn describe(segment: &Segment) -> String {
     format!(
-        "« {} » (0x{:08x}..0x{:08x})",
+        "`{}` (0x{:08x}..0x{:08x})",
         segment.name,
         segment.address,
         segment.end()
     )
 }
 
-/// Un appareil en train d'exécuter une application.
+/// A device running an application.
 pub struct Emulator {
     pub device: DeviceImage,
     pub cpu: Cpu,
     pub kernel: Kernel,
     storage: Storage,
     app: Option<LinkedApp>,
-    /// Les octets donnés à [`Emulator::install_nwa`] (pour enregistrer l'état, voir `snapshot`).
+    /// The bytes given to [`Emulator::install_nwa`] (to save the state, see `snapshot`).
     source: Option<AppSource>,
-    /// Octets placés en flash à part de l'application (voir [`Emulator::install_flash`]).
+    /// Bytes placed in flash apart from the application (see [`Emulator::install_flash`]).
     flash: Vec<Segment>,
-    /// Les informations de débogage de l'application, lues à la première demande (`Some(None)` : l'application n'en a pas).
+    /// The application's debug information, read on first request (`Some(None)`: the application has none).
     debug: Option<Option<Arc<DebugInfo>>>,
-    /// Adresses où l'exécution s'arrête avant l'instruction (voir [`Emulator::add_breakpoint`]).
+    /// Addresses where execution stops before the instruction (see [`Emulator::add_breakpoint`]).
     breakpoints: Vec<Breakpoint>,
-    /// Le point d'arrêt où l'on vient de s'arrêter : l'instruction qui s'y trouve s'exécute au prochain `run`.
+    /// The breakpoint where execution just stopped: the instruction there runs on the next `run`.
     resume_from: Option<u32>,
-    /// Échantillons du profil d'exécution : `None` tant qu'il n'est pas lancé, sinon le nombre de fois où chaque
-    /// adresse était celle de l'instruction en cours à l'arrêt d'une tranche.
+    /// Samples of the execution profile: `None` while it is not started, otherwise the number of times each
+    /// address was the one of the current instruction when a slice ended.
     profile: Option<HashMap<u32, u64>>,
-    /// Adresse de l'instruction fautive de la dernière faute.
+    /// Address of the faulting instruction of the last fault.
     pub last_fault_pc: u32,
-    /// Points d'arrêt et d'observation ignorés (pendant un rejeu de l'historique).
+    /// Breakpoints and watchpoints ignored (during a history replay).
     debugging_suspended: bool,
 }
 
-/// Le fichier `.nwa` installé et ses données externes, tels que donnés.
+/// The installed `.nwa` file and its external data, as given.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppSource {
     pub nwa: Vec<u8>,
     pub data: Option<Vec<u8>>,
-    /// Les octets placés en flash à part (`.nfd`), que l'application attend à des adresses fixes.
+    /// The bytes placed in flash apart (`.nfd`), which the application expects at fixed addresses.
     pub flash: Vec<Segment>,
 }
 
 impl Emulator {
-    /// Appareil du modèle demandé, avec le profil de firmware par défaut.
+    /// Device of the requested model, with the default firmware profile.
     pub fn new(model: Model) -> Result<Self, EmulatorError> {
         Self::with_profile(FirmwareProfile::default_for(model), KernelConfig::default())
     }
@@ -107,8 +107,8 @@ impl Emulator {
         })
     }
 
-    /// Lie un `.nwa` (avec ses données externes éventuelles), l'installe en flash et le prépare
-    /// à démarrer.
+    /// Links a `.nwa` (with its optional external data), installs it in flash and prepares it
+    /// to start.
     pub fn install_nwa(
         &mut self,
         nwa: &[u8],
@@ -123,7 +123,7 @@ impl Emulator {
             .find(|s| s.address < installed.end && installed.start < s.end())
         {
             return Err(EmulatorError::Flash(format!(
-                "l'application (0x{:08x}..0x{:08x}) recouvre le segment {}",
+                "the application (0x{:08x}..0x{:08x}) overlaps segment {}",
                 installed.start,
                 installed.end,
                 describe(segment)
@@ -141,17 +141,17 @@ impl Emulator {
         self.launch()
     }
 
-    /// Place des octets dans la flash externe, comme on les flashe à part avec un outil USB : un gros
-    /// programme ou des données que l'application attend à des adresses fixes. Les segments
-    /// s'ajoutent à ceux déjà placés (un segment à la même adresse remplace l'ancien). Ils ne peuvent
-    /// pas recouvrir le firmware ni les applications installées : à placer après l'application.
+    /// Places bytes in external flash, as they are flashed separately with a USB tool: a big
+    /// program or data that the application expects at fixed addresses. The segments
+    /// add to the ones already placed (a segment at the same address replaces the old one). They cannot
+    /// overlap the firmware or the installed applications: place them after the application.
     pub fn install_flash(&mut self, segments: Vec<Segment>) -> Result<(), EmulatorError> {
         nfd::check_all(&segments).map_err(EmulatorError::Flash)?;
         let protected = self.device.next_app_address();
         for segment in &segments {
             if segment.address < protected {
                 return Err(EmulatorError::Flash(format!(
-                    "le segment {} recouvre le firmware ou une application installée (jusqu'à 0x{protected:08x})",
+                    "segment {} overlaps the firmware or an installed application (up to 0x{protected:08x})",
                     describe(segment)
                 )));
             }
@@ -171,7 +171,7 @@ impl Emulator {
         Ok(())
     }
 
-    /// Le point d'arrêt d'où l'on repart (voir `resume_from`) : à sauvegarder avant d'exécuter du code pour le débogueur, et à rétablir après.
+    /// The breakpoint to resume from (see `resume_from`): to save before running code for the debugger, and to restore afterwards.
     pub fn resume_point(&self) -> Option<u32> {
         self.resume_from
     }
@@ -180,7 +180,7 @@ impl Emulator {
         self.resume_from = point;
     }
 
-    /// Les informations de débogage du code source de l'application (DWARF), si elle en a.
+    /// The debug information of the application's source code (DWARF), if it has any.
     pub fn debug_info(&mut self) -> Option<Arc<DebugInfo>> {
         if self.debug.is_none() {
             let parsed = self.app.as_ref().and_then(|app| {
@@ -204,18 +204,18 @@ impl Emulator {
         self.debug.clone().flatten()
     }
 
-    /// Les segments placés en flash par [`Emulator::install_flash`].
+    /// The segments placed in flash by [`Emulator::install_flash`].
     pub fn flash_segments(&self) -> &[Segment] {
         &self.flash
     }
 
-    /// Les fichiers de la calculatrice : consultables et modifiables à tout moment entre deux
-    /// appels à [`Emulator::run`], même pendant que l'application est lancée.
+    /// The calculator's files: readable and modifiable at any time between two
+    /// calls to [`Emulator::run`], even while the application is running.
     pub fn fs(&mut self) -> Fs<'_> {
         self.storage.with(&mut self.device.memory)
     }
 
-    /// Les réglages de l'appareil (versions, nom, FCC, batterie…), modifiables à tout moment.
+    /// The device settings (versions, name, FCC, battery...), modifiable at any time.
     pub fn settings(&mut self) -> Settings<'_> {
         Settings {
             device: &mut self.device,
@@ -223,23 +223,23 @@ impl Emulator {
         }
     }
 
-    /// Le `.nwa` (et ses données externes) installé en dernier, tel que donné.
+    /// The `.nwa` (and its external data) installed last, as given.
     pub fn app_source(&self) -> Option<&AppSource> {
         self.source.as_ref()
     }
 
-    /// Plage `[début, fin)` du tampon des fichiers en RAM.
+    /// Range `[start, end)` of the files buffer in RAM.
     pub fn storage_range(&self) -> (u32, u32) {
         self.storage.range()
     }
 
-    /// L'application installée en dernier.
+    /// The application installed last.
     pub fn app(&self) -> Option<&LinkedApp> {
         self.app.as_ref()
     }
 
-    /// (Re)démarre l'application : registres remis à zéro, pile du processus, retour de `main`
-    /// vers le stub de fin, exécution à partir de `_start`.
+    /// (Re)starts the application: registers reset to zero, process stack, return from `main`
+    /// to the end stub, execution from `_start`.
     pub fn launch(&mut self) -> Result<(), EmulatorError> {
         if self.device.exam_mode {
             return Err(EmulatorError::ExamMode);
@@ -259,15 +259,15 @@ impl Emulator {
         Ok(())
     }
 
-    /// Temps de simulation écoulé depuis le début, en microsecondes : celui que voit l'application
-    /// (`timing_millis`) et qui sert à ses attentes. Il avance quand l'hôte fait passer du temps
-    /// (voir [`Kernel::advance_time`] et `ClockMode`), y compris pendant que l'application dort, et
-    /// reste figé tant que l'hôte n'en fait pas passer (simulation en pause).
+    /// Simulation time elapsed since the start, in microseconds: the one the application sees
+    /// (`timing_millis`) and which drives its waits. It advances when the host lets time pass
+    /// (see [`Kernel::advance_time`] and `ClockMode`), including while the application sleeps, and
+    /// stays frozen as long as the host lets none pass (simulation paused).
     pub fn time_us(&self) -> u64 {
         self.kernel.micros(self.cpu.cycles)
     }
 
-    /// La fonction qui contient `address` (nom, début, décalage), d'après les symboles de l'application et du runtime.
+    /// The function that contains `address` (name, start, offset), from the symbols of the application and the runtime.
     pub fn symbol_at(&self, address: u32) -> Option<(&str, u32, u32)> {
         let address = address & !1;
         let mut best: Option<(&str, u32)> = None;
@@ -284,46 +284,46 @@ impl Emulator {
         best.map(|(name, start)| (name, start, address - start))
     }
 
-    /// Ignore (ou reprend) les points d'arrêt, les points d'observation et le profil : un rejeu de l'historique ne doit ni
-    /// s'arrêter dessus ni les compter.
+    /// Ignores (or resumes) breakpoints, watchpoints and the profile: a history replay must neither
+    /// stop on them nor count them.
     pub fn suspend_debugging(&mut self, suspended: bool) {
         self.debugging_suspended = suspended;
         self.device.memory.suspend_watches(suspended);
         self.resume_from = None;
     }
 
-    /// Indique que l'exécution est arrêtée sur le point d'arrêt de `pc` : la reprise exécute cette instruction au lieu de
-    /// s'y arrêter de nouveau.
+    /// Indicates that execution is stopped on the breakpoint at `pc`: resuming executes this instruction instead of
+    /// stopping on it again.
     pub fn stopped_at_breakpoint(&mut self) {
         self.resume_from = Some(self.cpu.regs.pc);
     }
 
-    /// Pose un point d'arrêt : `run` s'interrompt avant d'exécuter l'instruction à cette adresse.
+    /// Sets a breakpoint: `run` stops before executing the instruction at this address.
     pub fn add_breakpoint(&mut self, address: u32) {
         self.add_conditional_breakpoint(address, None);
     }
 
-    /// Pose un point d'arrêt qui n'arrête l'exécution que si la condition est vérifiée ; en reposer un à la même adresse
-    /// remplace le précédent (et sa condition).
+    /// Sets a breakpoint that only stops execution if the condition holds; setting another at the same address
+    /// replaces the previous one (and its condition).
     pub fn add_conditional_breakpoint(&mut self, address: u32, condition: Option<Condition>) {
         let address = address & !1;
         self.breakpoints.retain(|b| b.address != address);
         self.breakpoints.push(Breakpoint { address, condition });
     }
 
-    /// Retire un point d'arrêt ; faux s'il n'existait pas.
+    /// Removes a breakpoint; false if it did not exist.
     pub fn remove_breakpoint(&mut self, address: u32) -> bool {
         let before = self.breakpoints.len();
         self.breakpoints.retain(|b| b.address != address & !1);
         self.breakpoints.len() != before
     }
 
-    /// Les points d'arrêt posés.
+    /// The breakpoints set.
     pub fn breakpoints(&self) -> &[Breakpoint] {
         &self.breakpoints
     }
 
-    /// Valeur d'un registre de cœur par son numéro (0 à 15).
+    /// Value of a core register by its number (0 to 15).
     fn register(&self, number: u8) -> u32 {
         match number {
             0..=12 => self.cpu.regs.r[usize::from(number)],
@@ -333,7 +333,7 @@ impl Emulator {
         }
     }
 
-    /// Un point d'arrêt à `pc` s'applique-t-il ?
+    /// Does a breakpoint at `pc` apply?
     fn breakpoint_hits(&self, pc: u32) -> bool {
         self.breakpoints.iter().any(|b| {
             b.address == pc
@@ -342,32 +342,32 @@ impl Emulator {
         })
     }
 
-    /// Lance (ou relance, en repartant de zéro) le profil d'exécution : l'adresse de l'instruction en cours est relevée toutes
-    /// les quelques centaines d'instructions, ce qui ne coûte presque rien.
+    /// Starts (or restarts, from zero) the execution profile: the address of the current instruction is sampled every
+    /// few hundred instructions, which costs almost nothing.
     pub fn start_profile(&mut self) {
         self.profile = Some(HashMap::new());
     }
 
-    /// Arrête le profil et rend les relevés (adresse, nombre), ou rien s'il n'était pas lancé.
+    /// Stops the profile and returns the samples (address, count), or nothing if it was not started.
     pub fn stop_profile(&mut self) -> Option<Vec<(u32, u64)>> {
         self.profile.take().map(|m| m.into_iter().collect())
     }
 
-    /// Les relevés du profil en cours (adresse, nombre), ou `None` s'il n'est pas lancé.
+    /// The samples of the running profile (address, count), or `None` if it is not started.
     pub fn profile_samples(&self) -> Option<Vec<(u32, u64)>> {
         self.profile
             .as_ref()
             .map(|m| m.iter().map(|(&a, &n)| (a, n)).collect())
     }
 
-    /// Exécute une seule instruction, même si un point d'arrêt y est posé.
+    /// Executes a single instruction, even if a breakpoint is set there.
     pub fn step(&mut self) -> RunStop {
         self.resume_from = Some(self.cpu.regs.pc);
         self.run(1)
     }
 
-    /// Exécute au plus `max_instructions` instructions de l'application. Une faute retient l'adresse de l'instruction fautive
-    /// (`last_fault_pc`) et remplit les registres de faute du processeur simulé (voir [`crate::scb`]).
+    /// Executes at most `max_instructions` instructions of the application. A fault keeps the address of the faulting instruction
+    /// (`last_fault_pc`) and fills the simulated processor's fault registers (see [`crate::scb`]).
     pub fn run(&mut self, max_instructions: u64) -> RunStop {
         let stop = self.run_inner(max_instructions);
         if let RunStop::Fault(fault) = &stop {
@@ -386,8 +386,8 @@ impl Emulator {
             self.kernel.keyboard.clear_exit_request();
             return RunStop::HomePressed;
         }
-        // Avec un point d'observation, on avance instruction par instruction : pour s'arrêter juste après
-        // l'accès (point qui interrompt) et pour savoir quelle instruction l'a fait (adresse notée).
+        // With a watchpoint, we advance instruction by instruction: to stop right after
+        // the access (stopping point) and to know which instruction did it (address recorded).
         let breaks = !self.debugging_suspended && !self.breakpoints.is_empty();
         let stepwise = self.device.memory.is_watching() || breaks;
         if !stepwise {
@@ -396,8 +396,8 @@ impl Emulator {
         let mut stop = Stop::Budget;
         let mut left = max_instructions;
         while left > 0 {
-            // Avec le profil lancé, on exécute par tranches de longueur variable (un nombre premier plus ou moins
-            // quelques unités : une longueur fixe retomberait toujours au même endroit d'une boucle).
+            // With the profile started, we execute in slices of variable length (a prime number plus or minus
+            // a few units: a fixed length would always land on the same place in a loop).
             let chunk = if stepwise {
                 1
             } else if self.profile.is_some() && !self.debugging_suspended {
@@ -407,7 +407,7 @@ impl Emulator {
             };
             if stepwise {
                 let pc = self.cpu.regs.pc;
-                // Le point d'arrêt où l'on s'est arrêté ne s'applique pas deux fois de suite à la même instruction.
+                // The breakpoint where we stopped does not apply twice in a row to the same instruction.
                 if self.resume_from.take() != Some(pc) && breaks && self.breakpoint_hits(pc) {
                     self.resume_from = Some(pc);
                     return RunStop::Breakpoint { pc };
@@ -441,7 +441,7 @@ impl Emulator {
                 Some(KernelStop::Reset) => RunStop::Reset,
                 Some(KernelStop::HomePressed) => RunStop::HomePressed,
                 Some(KernelStop::BusFault(f)) => {
-                    // L'accès vient d'un appel système : l'instruction fautive est le `svc`, juste avant `pc`.
+                    // The access comes from a system call: the faulting instruction is the `svc`, just before `pc`.
                     self.cpu.fault_pc = self.cpu.regs.pc.wrapping_sub(2);
                     RunStop::Fault(Fault::Bus(f))
                 }
@@ -460,8 +460,8 @@ impl Emulator {
 }
 
 impl Emulator {
-    /// Mesure l'utilisation du tas et de la pile d'après les accès du programme (au grain de 32
-    /// octets). `None` tant qu'aucune application n'est installée.
+    /// Measures heap and stack usage from the program's accesses (at a granularity of 32
+    /// bytes). `None` while no application is installed.
     pub fn usage(&self) -> Option<Usage> {
         let app = self.app.as_ref()?;
         let profile = &self.device.profile;

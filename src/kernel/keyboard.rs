@@ -1,13 +1,13 @@
-//! Le clavier : état des touches (`keyboard_scan`) et événements (`event_get`).
+//! The keyboard: key state (`keyboard_scan`) and events (`event_get`).
 //!
-//! Les numéros de touches sont ceux de l'API EADK publique (`eadk_key_*`). Un événement est un
-//! numéro : celui de la touche, augmenté de 54 quand `shift` est actif, de 108 avec `alpha`, de
-//! 162 avec les deux (le clavier a 9 rangées de 6 touches). La répétition sur appui long suit celle
-//! du noyau d'Epsilon (voir `Keyboard::repeat_delay_ms`).
+//! Key numbers are those of the public EADK API (`eadk_key_*`). An event is a
+//! number: the key's, plus 54 when `shift` is active, 108 with `alpha`, and
+//! 162 with both (the keyboard has 9 rows of 6 keys). Long-press repeat follows that
+//! of the Epsilon kernel (see `Keyboard::repeat_delay_ms`).
 
 use std::collections::VecDeque;
 
-/// Les touches de la calculatrice (valeur = numéro de bit dans l'état du clavier).
+/// The calculator keys (value = bit number in the keyboard state).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum Key {
@@ -109,7 +109,7 @@ impl Key {
         Key::Exe,
     ];
 
-    /// Nom de la touche dans l'API EADK, sans le préfixe `eadk_key_` (`ok`, `left_parenthesis`…).
+    /// Name of the key in the EADK API, without the `eadk_key_` prefix (`ok`, `left_parenthesis`...).
     pub fn name(self) -> &'static str {
         KEY_NAMES
             .iter()
@@ -117,17 +117,17 @@ impl Key {
             .map_or("?", |(n, _)| n)
     }
 
-    /// La touche portant ce nom.
+    /// The key with this name.
     pub fn from_name(name: &str) -> Option<Key> {
         KEY_NAMES.iter().find(|(n, _)| *n == name).map(|(_, k)| *k)
     }
 
-    /// Numéro de bit de la touche.
+    /// Bit number of the key.
     pub fn bit(self) -> u32 {
         u32::from(self as u8)
     }
 
-    /// La touche portant ce numéro, s'il y en a une.
+    /// The key with this number, if there is one.
     pub fn from_bit(bit: u32) -> Option<Key> {
         Self::ALL.into_iter().find(|k| k.bit() == bit)
     }
@@ -182,35 +182,35 @@ const KEY_NAMES: [(&str, Key); 46] = [
     ("exe", Key::Exe),
 ];
 
-/// Nombre d'événements par « plan » (normal, shift, alpha, shift+alpha) : 9 rangées × 6 colonnes.
+/// Number of events per "plane" (normal, shift, alpha, shift+alpha): 9 rows × 6 columns.
 pub const EVENTS_PER_PLANE: u16 = 54;
-/// Numéro de l'événement « rien » (délai écoulé) : le premier événement spécial.
+/// Number of the "nothing" event (delay elapsed): the first special event.
 pub const EVENT_NONE: u16 = 4 * EVENTS_PER_PLANE;
 
-/// Les événements qui se répètent tant que la touche reste enfoncée : flèches, retour et effacer,
-/// et les flèches avec shift (relevé dans le noyau d'Epsilon 26.4.0).
+/// The events that repeat as long as the key stays pressed: arrows, backspace and clear,
+/// and the arrows with shift (read from the Epsilon 26.4.0 kernel).
 pub fn is_repeatable(event: u16) -> bool {
     const SHIFT_ARROWS: std::ops::Range<u16> = EVENTS_PER_PLANE..EVENTS_PER_PLANE + 4;
     matches!(event, 0..=3 | 5 | 17) || SHIFT_ARROWS.contains(&event)
 }
 
-/// La touche enfoncée dont l'événement se répète.
+/// The pressed key whose event repeats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Repeat {
     pub(super) key: Key,
     pub(super) event: u16,
 }
 
-/// Ce que fait la touche `Home`.
+/// What the `Home` key does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HomeBehavior {
-    /// Comme sur l'appareil : le noyau reprend la main et quitte l'application.
+    /// As on the device: the kernel takes control back and quits the app.
     ExitApp,
-    /// L'application reçoit la touche comme les autres (comme avec le contournement DFU).
+    /// The app receives the key like the others (as with the DFU workaround).
     Deliver,
 }
 
-/// État du clavier.
+/// Keyboard state.
 #[derive(Debug, Clone)]
 pub struct Keyboard {
     state: u64,
@@ -238,7 +238,7 @@ impl Default for Keyboard {
     }
 }
 
-/// Au plus autant d'événements en attente (le clavier réel n'en garde qu'un nombre limité).
+/// At most as many pending events (the real keyboard only keeps a limited number).
 const MAX_PENDING_EVENTS: usize = 64;
 
 impl Keyboard {
@@ -246,17 +246,17 @@ impl Keyboard {
         Self::default()
     }
 
-    /// Touches actuellement enfoncées (bit `Key::bit`), valeur de `keyboard_scan`.
+    /// Keys currently pressed (bit `Key::bit`), value of `keyboard_scan`.
     pub fn state(&self) -> u64 {
         self.state
     }
 
-    /// Remplace l'état des touches sans produire d'événements.
+    /// Replaces the key state without producing events.
     pub fn set_state(&mut self, state: u64) {
         self.state = state;
     }
 
-    /// Vrai si l'utilisateur a demandé de quitter l'application (touche `Home`).
+    /// True if the user asked to quit the app (`Home` key).
     pub fn exit_requested(&self) -> bool {
         self.exit_requested
     }
@@ -265,20 +265,20 @@ impl Keyboard {
         self.exit_requested = false;
     }
 
-    /// Indique si `shift`, `alpha`, `alpha` verrouillé sont actifs.
+    /// Tells whether `shift`, `alpha`, locked `alpha` are active.
     pub fn modifiers(&self) -> (bool, bool, bool) {
         (self.shift, self.alpha, self.alpha_lock)
     }
 
-    /// Impose l'état de `shift` et d'`alpha` (verrouillé ou non), comme le fait une application qui
-    /// gère son propre clavier. Un verrouillage suppose `alpha`.
+    /// Forces the state of `shift` and `alpha` (locked or not), as an app does that
+    /// manages its own keyboard. A lock implies `alpha`.
     pub fn set_modifiers(&mut self, shift: bool, alpha: bool, alpha_lock: bool) {
         self.shift = shift;
         self.alpha = alpha || alpha_lock;
         self.alpha_lock = alpha_lock;
     }
 
-    /// Enfonce une touche : met à jour l'état et produit son événement.
+    /// Presses a key: updates the state and produces its event.
     pub fn press(&mut self, key: Key) {
         let already = self.state >> key.bit() & 1 != 0;
         self.state |= 1 << key.bit();
@@ -315,11 +315,11 @@ impl Keyboard {
             }
         }
         self.push_event(event);
-        // Une nouvelle touche arrête la répétition de la précédente.
+        // A new key stops the repeat of the previous one.
         self.repeat = is_repeatable(event).then_some(Repeat { key, event });
     }
 
-    /// Relâche une touche.
+    /// Releases a key.
     pub fn release(&mut self, key: Key) {
         self.state &= !(1 << key.bit());
         if self.repeat.is_some_and(|r| r.key == key) {
@@ -327,19 +327,19 @@ impl Keyboard {
         }
     }
 
-    /// L'événement qui se répète, tant que sa touche reste enfoncée.
+    /// The event that repeats, as long as its key stays pressed.
     pub fn repeating(&self) -> Option<u16> {
         self.repeat.map(|r| r.event)
     }
 
-    /// Ajoute un événement à la file (pour l'hôte qui veut en fabriquer directement).
+    /// Adds an event to the queue (for a host that wants to build them directly).
     pub fn push_event(&mut self, event: u16) {
         if self.events.len() < MAX_PENDING_EVENTS {
             self.events.push_back(event);
         }
     }
 
-    /// Prend le plus ancien événement en attente.
+    /// Takes the oldest pending event.
     pub fn pop_event(&mut self) -> Option<u16> {
         self.events.pop_front()
     }
@@ -349,20 +349,20 @@ impl Keyboard {
     }
 }
 
-// ---- enregistrement de l'état (format `.nds`) -------------------------------------------------
+// ---- saving the state (`.nds` format) ---------------------------------------------------------
 
 use crate::json::{Value, ValueExt};
 
 fn field<'a>(value: &'a Value, name: &str) -> Result<&'a Value, String> {
     value
         .get(name)
-        .ok_or_else(|| format!("champ « {name} » manquant"))
+        .ok_or_else(|| format!("missing field `{name}`"))
 }
 
 fn flag(value: &Value, name: &str) -> Result<bool, String> {
     field(value, name)?
         .as_bool()
-        .ok_or_else(|| format!("« {name} » : vrai ou faux est attendu"))
+        .ok_or_else(|| format!("`{name}`: true or false is expected"))
 }
 
 impl Keyboard {
@@ -393,15 +393,15 @@ impl Keyboard {
         let state = field(v, "state")?
             .as_str()
             .and_then(|s| s.parse::<u64>().ok())
-            .ok_or("« state » : un entier de 64 bits écrit en texte est attendu")?;
+            .ok_or("`state`: a 64-bit integer written as text is expected")?;
         let events = field(v, "events")?
             .as_array()
-            .ok_or("« events » : une liste est attendue")?
+            .ok_or("`events`: a list is expected")?
             .iter()
             .map(|e| {
                 e.as_u64()
                     .and_then(|n| u16::try_from(n).ok())
-                    .ok_or("« events » : numéro d'événement invalide")
+                    .ok_or("`events`: invalid event number")
             })
             .collect::<Result<Vec<_>, _>>()?;
         let repeat = match field(v, "repeat")? {
@@ -410,11 +410,11 @@ impl Keyboard {
                 key: field(r, "key")?
                     .as_str()
                     .and_then(Key::from_name)
-                    .ok_or("« repeat.key » : touche inconnue")?,
+                    .ok_or("`repeat.key`: unknown key")?,
                 event: field(r, "event")?
                     .as_u64()
                     .and_then(|n| u16::try_from(n).ok())
-                    .ok_or("« repeat.event » invalide")?,
+                    .ok_or("`repeat.event` is invalid")?,
             }),
         };
         self.state = state;

@@ -1,4 +1,4 @@
-//! Le cycle de vie de l'appareil : création, chargement d'une application, lancement, état enregistré, données en flash.
+//! The device lifecycle: creation, loading an application, launch, saved state, flash data.
 
 use super::{Reply, Session, config_of, model_of, profile_of, text, views, with_speed};
 use crate::emulator::Emulator;
@@ -25,14 +25,14 @@ impl Session {
     }
 
     pub(super) fn load(&mut self, req: &Value) -> Reply {
-        let nwa = json::base64_decode(text(req, "nwa")?).ok_or("base64 invalide")?;
+        let nwa = json::base64_decode(text(req, "nwa")?).ok_or("invalid base64")?;
         let data = match req.get("data").and_then(Value::as_str) {
-            Some(d) => Some(json::base64_decode(d).ok_or("base64 invalide (data)")?),
+            Some(d) => Some(json::base64_decode(d).ok_or("invalid base64 (data)")?),
             None => None,
         };
         let model = model_of(req.get("model").and_then(Value::as_str).unwrap_or("n0110"))?;
         let mut profile = profile_of(req, model)?;
-        // Des octets à placer en flash (`.nfd`), vérifiés avant de construire l'appareil.
+        // Bytes to place in flash (`.nfd`), checked before building the device.
         let flash = match req.get("nfd") {
             Some(doc) => {
                 if let Some(slot) = nfd::active_slot(doc)? {
@@ -44,11 +44,11 @@ impl Session {
         };
         let mut emu =
             Emulator::with_profile(profile, config_of(req)?).map_err(|e| e.to_string())?;
-        // Placés avant l'application, ils sont vérifiés contre elle quand elle s'installe.
+        // Placed before the application, they are checked against it when it is installed.
         emu.install_flash(flash).map_err(|e| e.to_string())?;
         emu.install_nwa(&nwa, data.as_deref())
             .map_err(|e| e.to_string())?;
-        let info = views::app(emu.app().expect("application installée"));
+        let info = views::app(emu.app().expect("application installed"));
         let reply = with_speed(
             Value::object()
                 .with("model", model.name())
@@ -65,15 +65,13 @@ impl Session {
         Ok(reply)
     }
 
-    /// Enregistre l'état de l'appareil (format `.nds`). `parts` (liste parmi `app`, `memory`, `fs`, `state`)
-    /// choisit ce qui est gardé ; par défaut, tout.
+    /// Saves the device state (`.nds` format). `parts` (a list among `app`, `memory`, `fs`, `state`)
+    /// chooses what is kept; by default, everything.
     pub(super) fn dump(&mut self, req: &Value) -> Reply {
         let parts = match req.get("parts") {
             None => nds::Parts::default(),
             Some(list) => {
-                let list = list
-                    .as_array()
-                    .ok_or("« parts » : une liste est attendue")?;
+                let list = list.as_array().ok_or("`parts`: a list is expected")?;
                 let mut parts = nds::Parts {
                     app: false,
                     memory: false,
@@ -86,7 +84,7 @@ impl Session {
                         Some("memory") => parts.memory = true,
                         Some("fs") => parts.fs = true,
                         Some("state") => parts.state = true,
-                        _ => return Err("« parts » : app, memory, fs ou state".to_owned()),
+                        _ => return Err("`parts`: app, memory, fs or state".to_owned()),
                     }
                 }
                 parts
@@ -97,10 +95,10 @@ impl Session {
         Ok(Value::object().with("nds", doc))
     }
 
-    /// Remplace l'appareil par l'état d'un document `.nds`. Sans `.nwa` dans le document, celui de l'appareil
-    /// actuel est gardé.
+    /// Replaces the device with the state of a `.nds` document. Without a `.nwa` in the document, the one of the current
+    /// device is kept.
     pub(super) fn restore(&mut self, req: &Value) -> Reply {
-        let doc = req.get("nds").ok_or("champ « nds » (document) manquant")?;
+        let doc = req.get("nds").ok_or("missing field `nds` (document)")?;
         let current = self.emu.as_mut().map(nds::current);
         let restored = nds::restore(doc, current.as_ref())?;
         let reply = with_speed(
@@ -141,16 +139,16 @@ impl Session {
         Ok(emu.time_us() / 1000)
     }
 
-    /// La commande `launch`.
+    /// The `launch` command.
     pub(super) fn launch(&mut self) -> Reply {
         let emu = self.emu()?;
         emu.launch().map_err(|e| e.to_string())?;
         Ok(Value::object())
     }
 
-    /// La commande `flash_load`.
+    /// The `flash_load` command.
     pub(super) fn flash_load(&mut self, req: &Value) -> Reply {
-        let doc = req.get("nfd").ok_or("champ « nfd » (document) manquant")?;
+        let doc = req.get("nfd").ok_or("missing field `nfd` (document)")?;
         let segments = nfd::parse(doc)?;
         let count = segments.len();
         self.emu()?
@@ -159,7 +157,7 @@ impl Session {
         Ok(Value::object().with("segments", count))
     }
 
-    /// La commande `flash_export`.
+    /// The `flash_export` command.
     pub(super) fn flash_export(&mut self) -> Reply {
         let doc = nfd::export(self.emu()?.flash_segments());
         Ok(Value::object().with("nfd", doc))

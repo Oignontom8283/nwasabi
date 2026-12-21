@@ -1,8 +1,8 @@
-//! Points d'observation : signaler (et au besoin interrompre) les accès du programme à une plage.
+//! Watchpoints: report (and if needed interrupt) the program's accesses to a range.
 
 use std::collections::VecDeque;
 
-/// Quels accès déclenchent un point d'observation.
+/// Which accesses trigger a watchpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WatchKind {
     Read,
@@ -20,21 +20,21 @@ impl WatchKind {
     }
 }
 
-/// Identifiant d'un point d'observation.
+/// Identifier of a watchpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WatchId(pub u32);
 
-/// Un accès qui a déclenché un point d'observation.
+/// An access that triggered a watchpoint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WatchHit {
     pub id: WatchId,
     pub address: u32,
-    /// Largeur de l'accès en octets (1, 2 ou 4).
+    /// Width of the access in bytes (1, 2 or 4).
     pub width: u8,
     pub write: bool,
-    /// Valeur écrite, ou valeur lue.
+    /// Value written, or value read.
     pub value: u32,
-    /// Adresse de l'instruction qui a fait l'accès (connue tant qu'un point d'observation existe).
+    /// Address of the instruction that made the access (known as long as a watchpoint exists).
     pub pc: u32,
 }
 
@@ -44,24 +44,24 @@ struct Watch {
     start: u32,
     end: u64,
     kind: WatchKind,
-    /// Interrompre l'exécution au premier accès.
+    /// Interrupt execution at the first access.
     stop: bool,
 }
 
-/// Nombre maximal de déclenchements gardés en attente de lecture par l'hôte.
+/// Maximum number of triggers kept waiting to be read by the host.
 const MAX_HITS: usize = 4096;
 
-/// Les points d'observation d'une mémoire.
+/// The watchpoints of a memory.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Watchpoints {
     watches: Vec<Watch>,
     next_id: u32,
     hits: VecDeque<WatchHit>,
-    /// Déclenchements perdus faute de place.
+    /// Triggers lost for lack of room.
     pub dropped: u64,
     stop_hit: Option<WatchHit>,
     pc: u32,
-    /// Les points sont ignorés (pendant un rejeu de l'historique) sans être retirés.
+    /// Watchpoints are ignored (during a history replay) without being removed.
     suspended: bool,
 }
 
@@ -118,7 +118,7 @@ impl Watchpoints {
         !self.suspended && self.watches.iter().any(|w| w.stop)
     }
 
-    /// Note un accès du programme.
+    /// Records an access by the program.
     pub fn check(&mut self, address: u32, width: u8, write: bool, value: u32) {
         let end = u64::from(address) + u64::from(width);
         for w in &self.watches {

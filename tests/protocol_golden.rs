@@ -1,17 +1,17 @@
-//! Une transcription complète du protocole de session : une série fixe de requêtes sur une application de test, avec
-//! la réponse exacte de chacune. Elle sert de garde-fou aux remaniements du code de la session (découpage, types
-//! pour le JSON…) : tant que le fichier de référence ne change pas, les réponses sont les mêmes à l'octet.
+//! A complete transcript of the session protocol: a fixed series of requests on a test application, with
+//! the exact reply to each. It is a safeguard for reworks of the session code (split, types
+//! for the JSON...): as long as the reference file does not change, the replies are the same, byte for byte.
 //!
-//! Les réponses très longues (écran, état complet…) sont réduites à leur taille et à leur CRC-32.
+//! Very long replies (screen, full state...) are reduced to their size and their CRC-32.
 //!
-//! Pour mettre à jour le fichier de référence après un changement voulu : `INSTA_UPDATE=always cargo test --test protocol_golden`.
+//! To update the reference file after an intended change: `INSTA_UPDATE=always cargo test --test protocol_golden`.
 
 mod support;
 
 use nwasabi::json;
 use nwasabi::session::Session;
 
-/// Au-delà, une réponse est réduite à sa taille et à son CRC-32.
+/// Beyond this, a reply is reduced to its size and its CRC-32.
 const LONG: usize = 1500;
 
 fn app() -> String {
@@ -19,17 +19,17 @@ fn app() -> String {
     json::base64_encode(&std::fs::read(path).unwrap())
 }
 
-/// Les requêtes, dans l'ordre. `$APP` est remplacé par l'application de test en base64.
+/// The requests, in order. `$APP` is replaced by the test application in base64.
 const SCRIPT: &[&str] = &[
-    // Sans appareil, et les erreurs
+    // Without a device, and the errors
     r#"{"cmd":"help"}"#,
     r#"{"cmd":"cpu"}"#,
-    r#"{"cmd":"inconnue"}"#,
+    r#"{"cmd":"unknown"}"#,
     r#"{"nocmd":1}"#,
-    // Un appareil et une application
+    // A device and an application
     r#"{"cmd":"new","model":"n0110"}"#,
     r#"{"cmd":"regions"}"#,
-    r#"{"cmd":"load","nwa":"$APP","id":"un"}"#,
+    r#"{"cmd":"load","nwa":"$APP","id":"one"}"#,
     r#"{"cmd":"inspect"}"#,
     r#"{"cmd":"regions"}"#,
     r#"{"cmd":"usage"}"#,
@@ -40,7 +40,7 @@ const SCRIPT: &[&str] = &[
     r#"{"cmd":"stdout"}"#,
     r#"{"cmd":"screen"}"#,
     r#"{"cmd":"changes"}"#,
-    // Symboles et débogage
+    // Symbols and debugging
     r#"{"cmd":"symbols"}"#,
     r#"{"cmd":"backtrace"}"#,
     r#"{"cmd":"break_function","name":"factorial"}"#,
@@ -76,7 +76,7 @@ const SCRIPT: &[&str] = &[
     r#"{"cmd":"cpu_set","register":"r0","value":42}"#,
     r#"{"cmd":"reverse_continue"}"#,
     r#"{"cmd":"history_goto","cycles":0}"#,
-    // Mémoire, points d'observation, appels système
+    // Memory, watchpoints, system calls
     r#"{"cmd":"memory_read","address":536870912,"length":32}"#,
     r#"{"cmd":"memory_write","address":536870912,"hex":"deadbeef"}"#,
     r#"{"cmd":"memory_read","address":536870912,"length":8}"#,
@@ -88,7 +88,7 @@ const SCRIPT: &[&str] = &[
     r#"{"cmd":"advance","ms":20}"#,
     r#"{"cmd":"svc_stats"}"#,
     r#"{"cmd":"svc_log","action":"stop"}"#,
-    // Clavier, fichiers, profils, état
+    // Keyboard, files, profiles, state
     r#"{"cmd":"key","key":"ok","down":true}"#,
     r#"{"cmd":"key","key":"ok","down":false}"#,
     r#"{"cmd":"fs_write","name":"a.py","python":true,"text":"print(1)"}"#,
@@ -120,7 +120,7 @@ fn shorten(reply: &str) -> String {
         return reply.to_owned();
     }
     format!(
-        "<{} octets, crc32 {:08x}>",
+        "<{} bytes, crc32 {:08x}>",
         reply.len(),
         support::crc32(reply.as_bytes())
     )

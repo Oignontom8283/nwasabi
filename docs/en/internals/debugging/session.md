@@ -33,7 +33,7 @@ flowchart TD
   R["build the reply<br/>{ ok: true, … } or { ok: false, error }<br/>+ the request id"] --> Z([JSON reply])
 ```
 
-`Reply = Result<Value, String>`: errors are **plain messages**, in French, with the reason ("aucun appareil : utiliser « new » ou « load »" (no device: use "new" or "load"), "mode inconnu : … (into, over, out)" (unknown mode: … (into, over, out))). The `help` command lists all commands; the
+`Reply = Result<Value, String>`: errors are **plain messages**, in English, with the reason (`` no device: use `new` or `load` ``, `unknown mode: … (into, over, out)`). The `help` command lists all commands; the
 source-level debugging commands are in `source.rs::COMMANDS`.
 
 ## `run`
@@ -151,4 +151,4 @@ Each host could have talked to `Emulator` directly. We chose a **single text pro
 4. Document it in the [protocol](../../reference/session-protocol.md).
 5. Test it in [`session.rs`](code:tests/session.rs) and, if the page uses it, in [`tests/wasm/`](code:tests/wasm/) (native/WebAssembly parity).
 
-**Errors** are messages in French that say what to do ("utiliser `new` ou `load`", that is, use `new` or `load`): no numeric codes.
+**Errors** are messages in English that say what to do (`` use `new` or `load` ``): no numeric codes.

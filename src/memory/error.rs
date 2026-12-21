@@ -1,19 +1,19 @@
-//! Erreurs de configuration et d'accès direct à la mémoire.
+//! Configuration errors and direct memory access errors.
 
 use thiserror::Error;
 
-/// Ce qui peut échouer quand on configure la mémoire ou qu'on y accède depuis l'hôte.
+/// What can fail when configuring memory or accessing it from the host.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum MemoryError {
-    /// Une zone doit commencer et se terminer sur une limite de page (4 Kio) et ne pas être vide.
+    /// A region must start and end on a page boundary (4 KiB) and must not be empty.
     #[error(
-        "zone {name} invalide (début {base:#x}, taille {size:#x}) : début et taille doivent être des multiples de 4 Kio, taille non nulle"
+        "invalid region {name} (start {base:#x}, size {size:#x}): start and size must be multiples of 4 KiB, size must not be zero"
     )]
     BadRegion { name: String, base: u32, size: u32 },
-    /// La zone chevauche une zone déjà déclarée.
-    #[error("la zone {name} chevauche la zone {other}")]
+    /// The region overlaps a region that is already declared.
+    #[error("region {name} overlaps region {other}")]
     Overlap { name: String, other: String },
-    /// Une adresse (ou une partie de la plage demandée) n'est dans aucune zone.
-    #[error("adresse {address:#010x} hors de toute zone")]
+    /// An address (or part of the requested range) is not in any region.
+    #[error("address {address:#010x} is outside every region")]
     Unmapped { address: u32 },
 }

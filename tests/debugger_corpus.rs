@@ -1,5 +1,5 @@
-//! Les informations de débogage de vraies applications (le corpus `local/nwa`, ignoré s'il est absent) se lisent sans
-//! erreur, et leurs adresses se retrouvent dans la table des lignes.
+//! The debug information of real applications (the `local/nwa` corpus, skipped if absent) reads without
+//! error, and their addresses are found again in the line table.
 
 mod support;
 
@@ -31,7 +31,7 @@ fn real_applications_debug_info_is_readable() {
             info.type_count(),
             info.globals.len()
         );
-        // Chaque fonction a une ligne à son adresse de début (sauf les fonctions écrites en assembleur).
+        // Each function has a line at its start address (except functions written in assembly).
         let mapped = info
             .functions
             .iter()
@@ -39,10 +39,10 @@ fn real_applications_debug_info_is_readable() {
             .count();
         assert!(
             mapped * 2 >= info.functions.len(),
-            "{name} : {mapped}/{} fonctions ont une ligne",
+            "{name}: {mapped}/{} functions have a line",
             info.functions.len()
         );
         assert!(ms < 5_000, "{name} : lecture trop longue ({ms} ms)");
     }
-    eprintln!("{with} applications sur {total} ont des informations de débogage");
+    eprintln!("{with} applications out of {total} have debug information");
 }

@@ -12,7 +12,7 @@ fn spec(name: &str, base: u32, size: u32, perms: Perms, fill: u8) -> RegionSpec 
     }
 }
 
-/// Une flash de 16 Kio à 0x9000_0000 (lecture/exécution) et une RAM de 16 Kio à 0x2000_0000.
+/// A 16 KiB flash at 0x9000_0000 (read/execute) and a 16 KiB RAM at 0x2000_0000.
 fn sample() -> Memory {
     let mut m = Memory::new();
     m.add_region(spec(
@@ -50,7 +50,7 @@ fn writes_allocate_only_the_touched_pages() {
     m.write8(0x2000_3fff, 1).unwrap();
     assert_eq!(m.allocated_pages("ram"), Some(2));
     assert_eq!(m.read32(0x2000_1000), Ok(0xdead_beef));
-    // Le reste d'une page allouée garde la valeur de remplissage.
+    // The rest of an allocated page keeps the fill value.
     assert_eq!(m.read32(0x2000_1004), Ok(0));
 }
 
@@ -84,20 +84,20 @@ fn unmapped_addresses_fault_with_their_details() {
     );
     let fault = m.write8(0x1234_5678, 0).unwrap_err();
     assert_eq!((fault.write, fault.width), (true, Width::U8));
-    // Un accès qui déborde de la fin d'une zone échoue aussi.
+    // An access that runs past the end of a region also fails.
     assert_eq!(m.read32(0x2000_3ffe).unwrap_err().kind, FaultKind::Unmapped);
 }
 
 #[test]
 fn permissions_are_enforced_for_the_program() {
     let mut m = sample();
-    // Écrire dans la flash est refusé, la lire est permis.
+    // Writing to flash is refused, reading it is allowed.
     assert_eq!(
         m.write32(0x9000_0000, 0).unwrap_err().kind,
         FaultKind::AccessDenied
     );
     assert!(m.read32(0x9000_0000).is_ok());
-    // Une zone sans droit d'exécution refuse la lecture d'instructions.
+    // A region without execute permission refuses instruction fetches.
     m.add_region(spec("rodata", 0x9100_0000, 0x1000, Perms::READ_ONLY, 0))
         .unwrap();
     assert_eq!(
@@ -105,7 +105,7 @@ fn permissions_are_enforced_for_the_program() {
         FaultKind::AccessDenied
     );
     assert!(m.read16(0x9100_0000).is_ok());
-    // Une zone réservée refuse tout.
+    // A reserved region refuses everything.
     m.add_region(spec("kernel", 0x2004_0000, 0x1000, Perms::NONE, 0))
         .unwrap();
     assert_eq!(
@@ -144,7 +144,7 @@ fn access_tracking_marks_lines_read_written_and_executed() {
     m.read32(0x2000_0000).unwrap();
     m.write8(0x2000_0040, 1).unwrap();
     m.fetch16(0x2000_0080).unwrap();
-    // Un accès à cheval sur deux lignes les marque toutes les deux.
+    // An access straddling two lines marks both of them.
     m.read32(0x2000_00fe).unwrap();
     let map = m.access_map("ram").unwrap();
     assert_eq!(map[0], access::READ);
@@ -170,7 +170,7 @@ fn changes_are_reported_since_a_cursor_and_merged() {
     let start = m.change_cursor();
     assert!(m.changes_since(start).is_empty());
     m.write8(0x2000_0000, 1).unwrap();
-    m.write8(0x2000_0020, 1).unwrap(); // ligne voisine : fusionnée
+    m.write8(0x2000_0020, 1).unwrap(); // neighboring line: merged
     m.write8(0x2000_0200, 1).unwrap();
     assert_eq!(
         m.changes_since(start),
@@ -185,9 +185,9 @@ fn changes_are_reported_since_a_cursor_and_merged() {
             }
         ]
     );
-    // Avec un curseur plus récent, seules les dernières modifications restent.
+    // With a more recent cursor, only the latest modifications remain.
     let mid = m.change_cursor();
-    m.write_bytes(0x9000_0000, &[0; 4]).unwrap(); // une écriture de l'hôte compte aussi
+    m.write_bytes(0x9000_0000, &[0; 4]).unwrap(); // a host write counts too
     assert_eq!(
         m.changes_since(mid),
         [ChangedRange {
@@ -248,11 +248,11 @@ fn watchpoints_report_matching_accesses_of_the_program_only() {
     let mut m = sample();
     let w = m.watch(0x2000_0100, 8, WatchKind::Write, false);
     m.set_watch_pc(0x9000_1234);
-    m.write32(0x2000_00fc, 1).unwrap(); // juste avant : ignoré
+    m.write32(0x2000_00fc, 1).unwrap(); // just before: ignored
     m.write32(0x2000_0104, 0xdead_beef).unwrap();
     m.write8(0x2000_0100, 7).unwrap();
-    m.read32(0x2000_0104).unwrap(); // une lecture ne compte pas pour `Write`
-    m.write_bytes(0x2000_0100, &[1, 2, 3]).unwrap(); // l'hôte non plus
+    m.read32(0x2000_0104).unwrap(); // a read does not count for `Write`
+    m.write_bytes(0x2000_0100, &[1, 2, 3]).unwrap(); // neither does the host
     let hits = m.take_watch_hits();
     assert_eq!(hits.len(), 2);
     assert_eq!(
@@ -277,16 +277,13 @@ fn read_watchpoints_report_the_value_read_and_stop_requests_are_remembered() {
     let w = m.watch(0x2000_0200, 4, WatchKind::ReadWrite, true);
     assert!(m.has_stopping_watch());
     assert_eq!(m.read16(0x2000_0200), Ok(0x5678));
-    let stop = m.take_watch_stop().expect("arrêt demandé");
+    let stop = m.take_watch_stop().expect("stop requested");
     assert_eq!((stop.id, stop.value, stop.write), (w, 0x5678, false));
     assert_eq!(m.take_watch_stop(), None);
     assert!(m.unwatch(w));
     assert!(!m.unwatch(w));
     m.read16(0x2000_0200).unwrap();
-    assert!(
-        m.take_watch_hits().len() == 1,
-        "plus de nouveau déclenchement"
-    );
+    assert!(m.take_watch_hits().len() == 1, "no new trigger");
 }
 
 #[test]
@@ -319,12 +316,12 @@ fn exclusive_accesses_fault_in_ram_but_not_in_flash() {
         .unwrap();
     m.add_region(region("ram", 0x2000_0000, RegionKind::Ram))
         .unwrap();
-    m.add_region(region("noyau", 0x2003_f000, RegionKind::Reserved))
+    m.add_region(region("kernel", 0x2003_f000, RegionKind::Reserved))
         .unwrap();
 
-    // La flash n'est pas partageable : les accès exclusifs y sont permis.
+    // Flash is not shareable: exclusive accesses are allowed there.
     assert_eq!(m.check_exclusive(0x9000_0000, false, Width::U32), Ok(()));
-    // La RAM l'est, et le bus n'a pas de moniteur global : BusFault, en lecture comme en écriture.
+    // RAM is, and the bus has no global monitor: BusFault, for reads as well as writes.
     for (address, write, width) in [
         (0x2000_0010, false, Width::U32),
         (0x2000_0010, true, Width::U8),
@@ -337,14 +334,14 @@ fn exclusive_accesses_fault_in_ram_but_not_in_flash() {
             (address, write, width)
         );
     }
-    // Hors de toute zone, c'est un accès à de la mémoire absente.
+    // Outside every region, it is an access to absent memory.
     assert_eq!(
         m.check_exclusive(0x4000_0000, false, Width::U32)
             .unwrap_err()
             .kind,
         FaultKind::Unmapped
     );
-    // Les tests du processeur contre QEMU, qui n'a pas cette limite, les autorisent.
+    // The processor tests against QEMU, which has no such limit, allow them.
     m.allow_exclusive_accesses(true);
     assert_eq!(m.check_exclusive(0x2000_0010, true, Width::U32), Ok(()));
 }

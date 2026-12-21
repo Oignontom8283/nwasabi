@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""Génère les vecteurs de test du processeur en les faisant exécuter par QEMU.
+"""Generates the processor test vectors by having QEMU run them.
 
-Pour chaque « lot », on écrit un petit programme Thumb-2 qui enchaîne des centaines de cas de test :
-chaque cas charge des valeurs initiales dans r0-r11 et dans les indicateurs, exécute quelques
-instructions, puis copie les registres, les indicateurs et un tampon mémoire dans une zone de
-résultats. QEMU (machine `mps2-an500`, Cortex-M7) exécute le programme ; la zone de résultats est
-sauvegardée. Le test Rust `tests/cpu_vectors.rs` rejoue ensuite les mêmes programmes sur le processeur
-de nwasabi et compare les résultats octet pour octet.
+For each "batch", a small Thumb-2 program is written that chains hundreds of test cases:
+each case loads initial values into r0-r11 and into the flags, runs a few
+instructions, then copies the registers, the flags and a memory buffer into a results
+area. QEMU (machine `mps2-an500`, Cortex-M7) runs the program; the results area is
+saved. The Rust test `tests/cpu_vectors.rs` then replays the same programs on the nwasabi
+processor and compares the results byte for byte.
 
-Fichiers produits dans le dossier de sortie, pour chaque lot `NN_nom` :
-  NN_nom.bin       programme (à charger à l'adresse 0)
-  NN_nom.expected  résultats de QEMU (cas après cas, puis un mot-marqueur)
-  NN_nom.cases     le texte de chaque cas, pour lire les différences
+Files produced in the output folder, for each batch `NN_name`:
+  NN_name.bin       program (to load at address 0)
+  NN_name.expected  QEMU results (case after case, then a marker word)
+  NN_name.cases     the text of each case, to read the differences
 
-Outils nécessaires (variables d'environnement facultatives entre crochets) :
+Required tools (optional environment variables in brackets):
   arm-none-eabi-as / -ld / -objcopy   [ARM_AS, ARM_LD, ARM_OBJCOPY]
-  qemu-system-arm                     [QEMU, QEMU_ARGS : arguments supplémentaires, ex. "-L dossier"]
+  qemu-system-arm                     [QEMU, QEMU_ARGS: extra arguments, e.g. "-L folder"]
 
-Usage : python3 tests/cpu/generate_vectors.py [--out tests/golden/cpu] [--seed 1] [--only motif]
+Usage: python3 tests/cpu/generate_vectors.py [--out tests/golden/cpu] [--seed 1] [--only pattern]
 """
 import argparse
 import os
@@ -28,17 +28,17 @@ import sys
 import tempfile
 import time
 
-BUF = 0x20008000      # tampon de 64 octets, réinitialisé à chaque cas
-OUT = 0x20010000      # zone des résultats
-CASE_WORDS = 29       # r0-r11, APSR, 16 mots de tampon
+BUF = 0x20008000      # 64-byte buffer, reset for each case
+OUT = 0x20010000      # results area
+CASE_WORDS = 29       # r0-r11, APSR, 16 buffer words
 MARKER = 0x00C0FFEE
-FP_CASE_WORDS = 62     # r0-r11, APSR, FPSCR, s0-s31, 16 mots de tampon
+FP_CASE_WORDS = 62     # r0-r11, APSR, FPSCR, s0-s31, 16 buffer words
 
 COND = ['eq', 'ne', 'cs', 'cc', 'mi', 'pl', 'vs', 'vc', 'hi', 'ls', 'ge', 'lt', 'gt', 'le']
 INVERSE = {'eq': 'ne', 'ne': 'eq', 'cs': 'cc', 'cc': 'cs', 'mi': 'pl', 'pl': 'mi', 'vs': 'vc',
            'vc': 'vs', 'hi': 'ls', 'ls': 'hi', 'ge': 'lt', 'lt': 'ge', 'gt': 'le', 'le': 'gt'}
 LOW = list(range(0, 8))
-ANY = list(range(0, 11))   # r11 = tampon, r12 = temporaire, sp/lr/pc exclus
+ANY = list(range(0, 11))   # r11 = buffer, r12 = temporary, sp/lr/pc excluded
 
 SPECIAL = [0, 1, 2, 3, 0x7f, 0x80, 0xff, 0x100, 0x7fff, 0x8000, 0xffff, 0x10000, 0x7fffffff,
            0x80000000, 0x80000001, 0xffffffff, 0xfffffffe, 0x55555555, 0xaaaaaaaa, 0x12345678,
@@ -46,7 +46,7 @@ SPECIAL = [0, 1, 2, 3, 0x7f, 0x80, 0xff, 0x100, 0x7fff, 0x8000, 0xffff, 0x10000,
 
 
 def rv():
-    """Valeur initiale de registre : souvent une valeur « limite », parfois aléatoire."""
+    """Initial register value: often a "limit" value, sometimes random."""
     return random.choice(SPECIAL) if random.random() < 0.6 else random.getrandbits(32)
 
 
@@ -67,7 +67,7 @@ def cond():
 
 
 def modified_immediate():
-    """Constante « modifiée » de Thumb-2 : octet, motifs répétés, ou octet tourné."""
+    """Thumb-2 "modified" constant: byte, repeated patterns, or rotated byte."""
     form = random.randrange(5)
     b = random.randrange(256)
     if form == 0:
@@ -84,7 +84,7 @@ def modified_immediate():
 
 
 # ---------------------------------------------------------------------------------------------
-# Catalogue des cas : chaque fonction renvoie une liste d'extraits d'assembleur
+# Catalogue of cases: each function returns a list of assembler snippets
 # ---------------------------------------------------------------------------------------------
 
 def cases_thumb16():
@@ -357,7 +357,7 @@ FSPECIAL = [0x00000000, 0x80000000, 0x3f800000, 0xbf800000, 0x40000000, 0x3f0000
 
 
 def fv():
-    """Valeur initiale de registre flottant : souvent particulière, parfois aléatoire."""
+    """Initial floating-point register value: often a special one, sometimes random."""
     return random.choice(FSPECIAL) if random.random() < 0.7 else random.getrandbits(32)
 
 
@@ -422,7 +422,7 @@ def cases_fp_core_and_status():
 
 
 def rng(prefix, first, count):
-    """Liste de registres `{s4-s7}` ; un seul registre s'écrit sans tiret."""
+    """Register list `{s4-s7}`; a single register is written without a dash."""
     return f"{{{prefix}{first}}}" if count == 1 else f"{{{prefix}{first}-{prefix}{first + count - 1}}}"
 
 
@@ -471,7 +471,7 @@ def dval():
 
 
 def load_doubles(*names):
-    """Charge des doubles particuliers ou aléatoires dans les registres `dN` donnés."""
+    """Loads special or random doubles into the given `dN` registers."""
     lines = []
     for name in dict.fromkeys(names):
         v = dval()
@@ -480,7 +480,7 @@ def load_doubles(*names):
 
 
 def set_rounding():
-    """Fixe parfois un mode d'arrondi de FPSCR (bits 23-22) pour les conversions."""
+    """Sometimes sets an FPSCR rounding mode (bits 23-22) for the conversions."""
     rm = random.randrange(4)
     return (f"vmrs r0, fpscr\nbic r0, r0, #0xc00000\norr r0, r0, #{rm << 22}\nvmsr fpscr, r0\n"
             if rm else "")
@@ -556,15 +556,15 @@ def cases_fp_half_and_fixed():
 
 
 def cases_exclusive():
-    """ldrex/strex et leurs versions octet et demi-mot, avec ou sans clrex entre les deux."""
+    """ldrex/strex and their byte and halfword versions, with or without clrex between the two."""
     out = []
     for _ in range(200):
         a, d, t, b = regs_distinct(4, list(range(0, 11)))
         o1, o2 = random.sample(range(0, 60, 4), 2)
         h = 2 * random.randrange(0, 30)
         by = random.randrange(0, 62)
-        # Chaque cas part d'un moniteur ouvert : l'état d'un cas précédent ne doit pas fuir dans le suivant
-        # (la taille d'un strex qui suit un ldrex d'une autre taille n'est pas définie par l'architecture).
+        # Each case starts from an open monitor: the state of a previous case must not leak into the next one
+        # (the size of a strex following an ldrex of another size is not defined by the architecture).
         out.append("clrex\n" + random.choice([
             f"ldrex {a}, [r11, #{o1}]",
             f"ldrex {a}, [r11, #{o1}]\nstrex {d}, {t}, [r11, #{o1}]",
@@ -587,7 +587,7 @@ def cases_exclusive():
 
 
 def cases_dsp():
-    """Les instructions de l'extension DSP d'ARMv7E-M : arithmétique parallèle complète, saturations, doubles produits."""
+    """The ARMv7E-M DSP extension instructions: full parallel arithmetic, saturations, doubles products."""
     out = []
     parallel = [p + k for p in ['s', 'q', 'sh', 'u', 'uq', 'uh']
                 for k in ['add16', 'asx', 'sax', 'sub16', 'add8', 'sub8']]
@@ -645,7 +645,7 @@ FAMILIES = [
 ]
 
 # ---------------------------------------------------------------------------------------------
-# Assemblage des lots, exécution par QEMU
+# Assembly of the batches, execution by QEMU
 # ---------------------------------------------------------------------------------------------
 
 PROLOGUE = f"""
@@ -789,7 +789,7 @@ def run_qemu(elf, nbytes, work):
             data = open(out, 'rb').read()
             if len(data) == nbytes and int.from_bytes(data[-4:], 'little') == MARKER:
                 return data
-    raise SystemExit("QEMU n'a pas terminé le programme (marqueur absent)")
+    raise SystemExit("QEMU did not finish the program (marker missing)")
 
 
 def build_and_run(name, cases, outdir, fp=False):
@@ -805,7 +805,7 @@ def build_and_run(name, cases, outdir, fp=False):
                        capture_output=True, text=True)
     if r.returncode:
         sys.stderr.write(r.stderr)
-        raise SystemExit(f'assemblage de {name} impossible (programme laissé dans {asm})')
+        raise SystemExit(f'cannot assemble {name} (program left in {asm})')
     subprocess.run(tool('arm-none-eabi-ld', 'ARM_LD') +
                    ['-T', os.path.join(work, 'link.ld'), '-o', os.path.join(work, 'prog.elf'),
                     os.path.join(work, 'prog.o')], check=True)
@@ -822,7 +822,7 @@ def build_and_run(name, cases, outdir, fp=False):
         for i, c in enumerate(cases):
             f.write(f'#{i}\n{c}\n')
             f.write('; init : ' + ' '.join('%08x' % v for v in inits[i]) + '\n')
-    print(f'{name}: {len(cases)} cas, programme de {os.path.getsize(binfile)} octets')
+    print(f'{name}: {len(cases)} cases, program of {os.path.getsize(binfile)} bytes')
 
 
 def main():
@@ -833,7 +833,7 @@ def main():
     args = ap.parse_args()
     random.seed(args.seed)
     for n, (fam, fn) in enumerate(FAMILIES):
-        cases = fn()   # toujours générés, pour que le choix de --only ne change pas les valeurs
+        cases = fn()   # always generated, so that the --only choice does not change the values
         if args.only and args.only not in fam:
             continue
         build_and_run('%02d_%s' % (n, fam), cases, args.out, fp=fam.startswith('fp_'))

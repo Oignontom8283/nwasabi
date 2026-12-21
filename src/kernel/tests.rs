@@ -1,4 +1,4 @@
-//! Tests des appels système, appelés directement avec des registres choisis.
+//! Tests of the system calls, called directly with chosen registers.
 
 use super::*;
 use crate::cpu::{Cpu, Hooks, SvcAction};
@@ -6,7 +6,7 @@ use crate::emulator::Emulator;
 use crate::link::runtime::{SVC_DRAW_STRING, SVC_EXIT, SVC_SBRK, SVC_WRITE};
 use crate::profile::Model;
 
-/// Un appareil prêt, et un processeur dont la pile pointe dans la RAM des applications.
+/// A ready device, and a processor whose stack points into the apps RAM.
 fn setup() -> (Emulator, Cpu) {
     let emu = Emulator::new(Model::N0110).unwrap();
     let mut cpu = Cpu::new();
@@ -21,7 +21,7 @@ fn call(emu: &mut Emulator, cpu: &mut Cpu, number: u8, args: &[u32]) -> SvcActio
     emu.kernel.on_svc(number, cpu, &mut emu.device.memory)
 }
 
-/// Adresse de RAM libre pour y placer des arguments.
+/// Free RAM address to place arguments in.
 const SCRATCH: u32 = 0x2002_0000;
 
 #[test]
@@ -103,15 +103,15 @@ fn a_custom_frequency_only_counts_in_custom_mode() {
         };
         Emulator::with_profile(FirmwareProfile::default_for(Model::N0120), config).unwrap()
     };
-    // La fréquence choisie est ignorée hors du mode personnalisé.
+    // The chosen frequency is ignored outside the custom mode.
     assert_eq!(build(CpuSpeed::Model).kernel.cycles_per_us(), 540);
     assert_eq!(build(CpuSpeed::Custom).kernel.cycles_per_us(), 100);
     assert_eq!(build(CpuSpeed::Custom).kernel.limit_mhz(), Some(100));
-    // Sans limite : pas de fréquence à appliquer, et le temps virtuel garde celle du modèle.
+    // No limit: no frequency to apply, and virtual time keeps the model's.
     let max = build(CpuSpeed::Max);
     assert_eq!(max.kernel.limit_mhz(), None);
     assert_eq!(max.kernel.cycles_per_us(), 540);
-    // La fréquence par défaut est celle du N0110.
+    // The default frequency is that of the N0110.
     assert_eq!(KernelConfig::default().custom_mhz, 192);
 }
 
@@ -121,10 +121,10 @@ fn virtual_time_follows_the_custom_frequency() {
     let (mut emu, mut cpu) = setup();
     emu.kernel.config.speed = CpuSpeed::Custom;
     emu.kernel.config.custom_mhz = 10;
-    cpu.cycles = 10_000 * 7; // 7 ms à 10 cycles par microseconde
+    cpu.cycles = 10_000 * 7; // 7 ms at 10 cycles per microsecond
     call(&mut emu, &mut cpu, 48, &[]);
     assert_eq!((cpu.regs.r[0], cpu.regs.r[1]), (7, 0));
-    // Une fréquence nulle est ramenée à 1 MHz plutôt que de diviser par zéro.
+    // A zero frequency is brought back to 1 MHz rather than dividing by zero.
     emu.kernel.config.custom_mhz = 0;
     assert_eq!(emu.kernel.cycles_per_us(), 1);
 }
@@ -132,7 +132,7 @@ fn virtual_time_follows_the_custom_frequency() {
 #[test]
 fn time_follows_cycles_and_sleeps() {
     let (mut emu, mut cpu) = setup();
-    cpu.cycles = 192_000 * 5; // 5 ms à 192 cycles par microseconde (N0110)
+    cpu.cycles = 192_000 * 5; // 5 ms at 192 cycles per microsecond (N0110)
     call(&mut emu, &mut cpu, 48, &[]);
     assert_eq!((cpu.regs.r[0], cpu.regs.r[1]), (5, 0));
     call(&mut emu, &mut cpu, 49, &[100]);
@@ -166,7 +166,7 @@ fn event_get_returns_queued_events_and_the_remaining_timeout() {
 #[test]
 fn event_get_waits_then_times_out() {
     let (mut emu, mut cpu) = setup();
-    cpu.regs.pc = 0x9020_0102; // juste après un `svc` de 2 octets
+    cpu.regs.pc = 0x9020_0102; // just after a 2-byte `svc`
     emu.device.memory.write_u32(SCRATCH, 50).unwrap();
 
     assert_eq!(
@@ -179,7 +179,7 @@ fn event_get_waits_then_times_out() {
             remaining_ms: Some(50)
         })
     );
-    assert_eq!(cpu.regs.pc, 0x9020_0100, "l'appel sera refait");
+    assert_eq!(cpu.regs.pc, 0x9020_0100, "the call will be redone");
 
     emu.kernel.advance_time(20_000);
     call(&mut emu, &mut cpu, 23, &[SCRATCH]);
@@ -196,7 +196,7 @@ fn event_get_waits_then_times_out() {
     assert_eq!(emu.device.memory.read_u32(SCRATCH).unwrap(), 0);
 }
 
-/// Un `event_get` avec `timeout_ms` : l'événement rendu, ou `None` si l'application attend.
+/// An `event_get` with `timeout_ms`: the returned event, or `None` if the app waits.
 fn poll(emu: &mut Emulator, cpu: &mut Cpu, timeout_ms: u32) -> Option<u32> {
     cpu.regs.pc = 0x9020_0102;
     emu.device.memory.write_u32(SCRATCH, timeout_ms).unwrap();
@@ -213,10 +213,10 @@ fn a_held_arrow_key_repeats_after_299_ms_then_every_50_ms() {
     assert_eq!(
         poll(&mut emu, &mut cpu, 10_000),
         Some(0),
-        "l'événement de l'appui"
+        "the event of the press"
     );
     assert_eq!(poll(&mut emu, &mut cpu, 10_000), None);
-    // L'application est réveillée au plus tard quand la touche doit se répéter.
+    // The app is woken at the latest when the key must repeat.
     assert_eq!(
         emu.kernel.take_stop(),
         Some(KernelStop::WaitEvent {
@@ -226,11 +226,7 @@ fn a_held_arrow_key_repeats_after_299_ms_then_every_50_ms() {
     emu.kernel.advance_time(298_000);
     assert_eq!(poll(&mut emu, &mut cpu, 10_000), None);
     emu.kernel.advance_time(1_000);
-    assert_eq!(
-        poll(&mut emu, &mut cpu, 10_000),
-        Some(0),
-        "première répétition"
-    );
+    assert_eq!(poll(&mut emu, &mut cpu, 10_000), Some(0), "first repeat");
     call(&mut emu, &mut cpu, 55, &[]);
     assert_eq!(cpu.regs.r[0], 1);
     emu.kernel.advance_time(49_000);
@@ -239,11 +235,11 @@ fn a_held_arrow_key_repeats_after_299_ms_then_every_50_ms() {
     assert_eq!(
         poll(&mut emu, &mut cpu, 10_000),
         Some(0),
-        "puis toutes les 50 ms"
+        "then every 50 ms"
     );
     call(&mut emu, &mut cpu, 55, &[]);
     assert_eq!(cpu.regs.r[0], 2);
-    // Relâchée, la touche ne se répète plus et le compteur retombe.
+    // Once released, the key no longer repeats and the counter falls back.
     emu.kernel.keyboard.release(Key::Left);
     emu.kernel.reset_waits();
     assert_eq!(poll(&mut emu, &mut cpu, 100), None);
@@ -303,7 +299,7 @@ fn shift_arrows_repeat_and_a_new_key_stops_the_repetition() {
 fn event_get_wakes_up_when_a_key_arrives() {
     let (mut emu, mut cpu) = setup();
     cpu.regs.pc = 0x9020_0102;
-    emu.device.memory.write_u32(SCRATCH, u32::MAX).unwrap(); // -1 : sans limite
+    emu.device.memory.write_u32(SCRATCH, u32::MAX).unwrap(); // -1: no limit
     call(&mut emu, &mut cpu, 23, &[SCRATCH]);
     assert_eq!(
         emu.kernel.take_stop(),
@@ -375,7 +371,7 @@ fn sbrk_moves_the_program_break_inside_the_heap() {
     call(&mut emu, &mut cpu, SVC_SBRK, &[0]);
     assert_eq!(cpu.regs.r[0], 0x2002_0800);
     call(&mut emu, &mut cpu, SVC_SBRK, &[0x1000]);
-    assert_eq!(cpu.regs.r[0], u32::MAX, "plus de place");
+    assert_eq!(cpu.regs.r[0], u32::MAX, "no more room");
     call(&mut emu, &mut cpu, SVC_SBRK, &[(-0x800i32) as u32]);
     assert_eq!(emu.kernel.program_break(), 0x2002_0000);
 }
@@ -387,7 +383,11 @@ fn write_collects_stdout_and_shows_it_on_screen() {
     call(&mut emu, &mut cpu, SVC_WRITE, &[1, SCRATCH, 3]);
     assert_eq!(cpu.regs.r[0], 3);
     assert_eq!(emu.kernel.stdout, b"ok!");
-    assert_eq!(emu.kernel.display.get(0, 0), Some(0xffff), "fond blanc");
+    assert_eq!(
+        emu.kernel.display.get(0, 0),
+        Some(0xffff),
+        "white background"
+    );
 }
 
 #[test]
@@ -408,7 +408,7 @@ fn unknown_svc_stops_in_strict_mode_and_is_counted_otherwise() {
     );
     assert_eq!(emu.kernel.take_stop(), Some(KernelStop::UnknownSvc(0x70)));
 
-    // Sur l'appareil, un appel hors de la table est ignoré : les registres ne changent pas.
+    // On the device, a call outside the table is ignored: registers do not change.
     emu.kernel.config.strict_svc = false;
     cpu.regs.r[0] = 0x1234;
     assert_eq!(call(&mut emu, &mut cpu, 0x70, &[]), SvcAction::Handled);
@@ -433,32 +433,32 @@ fn empty_table_entries_are_ignored_and_keep_the_registers() {
 #[test]
 fn event_text_is_copied_like_strlcpy() {
     let (mut emu, mut cpu) = setup();
-    // L'événement 24 (sinus) : « sin( », le marqueur de curseur, « ) » — 6 octets.
+    // Event 24 (sine): "sin(", the cursor marker, ")" — 6 bytes.
     call(&mut emu, &mut cpu, 22, &[24, SCRATCH, 32]);
     assert_eq!(cpu.regs.r[0], 6);
     let copied = emu.device.memory.read_bytes(SCRATCH, 7).unwrap();
     assert_eq!(copied, b"sin(\x11)\0");
-    // Tampon trop court : texte tronqué, zéro final, longueur du texte entier.
+    // Buffer too short: truncated text, final zero, length of the whole text.
     call(&mut emu, &mut cpu, 22, &[24, SCRATCH + 64, 4]);
     assert_eq!(cpu.regs.r[0], 6);
     assert_eq!(
         emu.device.memory.read_bytes(SCRATCH + 64, 4).unwrap(),
         b"sin\0"
     );
-    // Le texte d'une touche, en UTF-8 sur deux octets pour π.
+    // The text of a key, in UTF-8 on two bytes for π.
     call(&mut emu, &mut cpu, 22, &[27, SCRATCH + 128, 8]);
     assert_eq!(cpu.regs.r[0], 2);
-    // Sans texte (Home) ou événement inconnu : 0 et tampon intact.
+    // Without text (Home) or unknown event: 0 and buffer intact.
     emu.device.memory.write_bytes(SCRATCH + 192, b"zz").unwrap();
     for id in [6, 9, 300] {
         call(&mut emu, &mut cpu, 22, &[id, SCRATCH + 192, 8]);
-        assert_eq!(cpu.regs.r[0], 0, "événement {id}");
+        assert_eq!(cpu.regs.r[0], 0, "event {id}");
     }
     assert_eq!(
         emu.device.memory.read_bytes(SCRATCH + 192, 2).unwrap(),
         b"zz"
     );
-    // Tampon hors de la mémoire : 0, sans arrêter l'application.
+    // Buffer outside memory: 0, without stopping the app.
     assert_eq!(
         call(&mut emu, &mut cpu, 22, &[24, 0x7000_0000, 8]),
         SvcAction::Handled
@@ -481,7 +481,7 @@ fn event_numbers_are_defined_like_the_kernel_says() {
         (226, false),
     ] {
         call(&mut emu, &mut cpu, 24, &[id]);
-        assert_eq!(cpu.regs.r[0], u32::from(defined), "événement {id}");
+        assert_eq!(cpu.regs.r[0], u32::from(defined), "event {id}");
     }
 }
 
@@ -494,7 +494,7 @@ fn the_backlight_moves_in_steps_of_16() {
     call(&mut emu, &mut cpu, 2, &[255]);
     call(&mut emu, &mut cpu, 1, &[]);
     assert_eq!(cpu.regs.r[0], 240);
-    // Une valeur choisie par l'hôte est lue de la même façon.
+    // A value chosen by the host is read the same way.
     emu.kernel.status.brightness = 77;
     call(&mut emu, &mut cpu, 1, &[]);
     assert_eq!(cpu.regs.r[0], 64);
@@ -508,9 +508,9 @@ fn home_key_ends_the_application_at_the_next_call() {
     assert_eq!(emu.kernel.take_stop(), Some(KernelStop::HomePressed));
 }
 
-// ---- horloge de l'hôte ---------------------------------------------------------------------------
+// ---- host clock ----------------------------------------------------------------------------------
 
-/// Comme `setup`, avec l'horloge de l'hôte : le temps n'avance que par `advance_time`.
+/// Like `setup`, with the host clock: time only advances through `advance_time`.
 fn setup_host() -> (Emulator, Cpu) {
     let config = KernelConfig {
         clock: ClockMode::Host,
@@ -529,7 +529,7 @@ fn setup_host() -> (Emulator, Cpu) {
 #[test]
 fn the_host_clock_ignores_executed_instructions() {
     let (mut emu, mut cpu) = setup_host();
-    cpu.cycles = 192_000_000; // une seconde à 192 MHz, qui ne doit pas compter
+    cpu.cycles = 192_000_000; // one second at 192 MHz, which must not count
     call(&mut emu, &mut cpu, 48, &[]);
     assert_eq!((cpu.regs.r[0], cpu.regs.r[1]), (0, 0));
     emu.kernel.advance_time(1_500_000);
@@ -548,21 +548,18 @@ fn the_host_clock_is_not_moved_by_a_vblank() {
 #[test]
 fn msleep_lasts_the_requested_host_time_and_never_ends_in_a_pause() {
     let (mut emu, mut cpu) = setup_host();
-    cpu.regs.pc = 0x9020_0102; // juste après un `svc` de 2 octets
-    // Premier appel : l'application dort 100 ms, l'appel sera refait.
+    cpu.regs.pc = 0x9020_0102; // just after a 2-byte `svc`
+    // First call: the app sleeps 100 ms, the call will be redone.
     assert_eq!(
         call(&mut emu, &mut cpu, 49, &[100]),
         SvcAction::HandledAndStop
     );
     assert_eq!(emu.kernel.take_stop(), Some(KernelStop::Sleep { ms: 100 }));
     assert_eq!(cpu.regs.pc, 0x9020_0100);
-    assert_eq!(
-        cpu.regs.r[0], 100,
-        "l'argument est conservé pour la reprise"
-    );
+    assert_eq!(cpu.regs.r[0], 100, "the argument is kept for the resume");
 
-    // La simulation est mise en pause : l'hôte ne fait pas passer de temps, même pendant très longtemps
-    // (et même si le processeur exécutait des instructions entre-temps).
+    // The simulation is paused: the host does not make time pass, even for a very long time
+    // (and even if the processor executed instructions in the meantime).
     for _ in 0..5 {
         cpu.cycles += 10_000_000;
         cpu.regs.pc = 0x9020_0102;
@@ -583,7 +580,7 @@ fn msleep_lasts_the_requested_host_time_and_never_ends_in_a_pause() {
     assert_eq!(call(&mut emu, &mut cpu, 49, &[100]), SvcAction::Handled);
     assert_eq!(emu.kernel.take_stop(), None);
 
-    // L'attente suivante repart de zéro.
+    // The next wait starts from zero.
     cpu.regs.pc = 0x9020_0102;
     assert_eq!(
         call(&mut emu, &mut cpu, 50, &[2000]),
@@ -607,7 +604,7 @@ fn event_timeouts_follow_the_host_clock_only() {
             remaining_ms: Some(50)
         })
     );
-    // Des millions d'instructions sans temps hôte : toujours 50 ms à attendre.
+    // Millions of instructions without host time: still 50 ms to wait.
     cpu.cycles += 500_000_000;
     cpu.regs.pc = 0x9020_0102;
     call(&mut emu, &mut cpu, 23, &[SCRATCH]);
@@ -628,7 +625,7 @@ fn relaunching_forgets_pending_waits() {
     call(&mut emu, &mut cpu, 49, &[1000]);
     emu.kernel.reset_waits();
     assert_eq!(emu.kernel.take_stop(), None);
-    // Une nouvelle attente de 10 ms n'hérite pas de l'ancienne échéance (1000 ms).
+    // A new 10 ms wait does not inherit the old deadline (1000 ms).
     cpu.regs.pc = 0x9020_0102;
     call(&mut emu, &mut cpu, 49, &[10]);
     emu.kernel.advance_time(10_000);
@@ -636,12 +633,12 @@ fn relaunching_forgets_pending_waits() {
     assert_eq!(call(&mut emu, &mut cpu, 49, &[10]), SvcAction::Handled);
 }
 
-// ---- état enregistré (format .nds) -----------------------------------------------------------------
+// ---- saved state (.nds format) ---------------------------------------------------------------
 
 #[test]
 fn the_kernel_state_round_trips_with_both_display_encodings() {
     let (mut emu, _) = setup();
-    // Un écran uni se code en suites ; un écran bruité, en pixels bruts.
+    // A plain screen is encoded as runs; a noisy screen, as raw pixels.
     for noisy in [false, true] {
         let kernel = &mut emu.kernel;
         for y in 0..240u32 {
@@ -680,19 +677,19 @@ fn a_bad_kernel_state_changes_nothing() {
     assert!(emu.kernel.restore_state(&state).is_err());
     assert_eq!(emu.kernel.to_state(), before);
     let mut state = before.clone();
-    state["keyboard"]["state"] = "pas un nombre".into();
+    state["keyboard"]["state"] = "not a number".into();
     assert!(emu.kernel.restore_state(&state).is_err());
     assert_eq!(emu.kernel.to_state(), before);
 }
 
-// ---- clavier shift/alpha et flash externe (appels 26, 28, 30, 32) ---------------------------------
+// ---- shift/alpha keyboard and external flash (calls 26, 28, 30, 32) --------------------------
 
 #[test]
 fn the_shift_alpha_status_is_read_and_set_like_epsilon() {
     let (mut emu, mut cpu) = setup();
     call(&mut emu, &mut cpu, 28, &[]);
     assert_eq!(cpu.regs.r[0], 0);
-    // Alpha verrouillé : l'état 4 (lockAlpha de KhiCAS) ; alpha seul : 2 ; shift seul : 1.
+    // Locked alpha: state 4 (KhiCAS's lockAlpha); alpha only: 2; shift only: 1.
     call(&mut emu, &mut cpu, 26, &[4]);
     call(&mut emu, &mut cpu, 28, &[]);
     assert_eq!(cpu.regs.r[0], 4);
@@ -707,7 +704,7 @@ fn the_shift_alpha_status_is_read_and_set_like_epsilon() {
     assert_eq!(emu.kernel.keyboard.modifiers(), (false, false, false));
 }
 
-/// Un appareil dont la flash de l'application est protégée jusqu'à 0x90200000.
+/// A device whose app flash is protected up to 0x90200000.
 fn setup_flash() -> (Emulator, Cpu) {
     let (mut emu, cpu) = setup();
     emu.kernel.flash_protected_end = 0x9020_0000;
@@ -722,7 +719,7 @@ fn erasing_a_sector_sets_its_bytes_to_ff() {
         .write_bytes(0x9026_0000, &[1, 2, 3])
         .unwrap();
     emu.device.memory.write_bytes(0x9027_0000, &[9]).unwrap();
-    // Le secteur 8 + 0x26 est celui de 0x90260000 (64 Kio chacun à partir de 0x90010000 = secteur 9).
+    // Sector 8 + 0x26 is the one at 0x90260000 (64 KiB each from 0x90010000 = sector 9).
     call(&mut emu, &mut cpu, 30, &[8 + 0x26, 1]);
     assert_eq!(cpu.regs.r[0], 1);
     assert_eq!(
@@ -753,14 +750,14 @@ fn writing_the_flash_only_clears_bits() {
         .memory
         .write_bytes(SCRATCH, &[0xf0, 0x0f, 0xaa])
         .unwrap();
-    // Flash effacée (0xff) : l'écriture donne exactement les octets.
+    // Erased flash (0xff): the write gives exactly the bytes.
     call(&mut emu, &mut cpu, 32, &[0x9030_0000, SCRATCH, 3, 1]);
     assert_eq!(cpu.regs.r[0], 1);
     assert_eq!(
         emu.device.memory.read_bytes(0x9030_0000, 3).unwrap(),
         [0xf0, 0x0f, 0xaa]
     );
-    // Réécrire sans effacer ne peut que passer des bits à 0.
+    // Writing again without erasing can only turn bits to 0.
     emu.device
         .memory
         .write_bytes(SCRATCH, &[0x3c, 0xff, 0x00])

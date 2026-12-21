@@ -1,89 +1,89 @@
-//! Le profil d'un firmware et ses contrôles de cohérence.
+//! The profile of a firmware and its consistency checks.
 
 use thiserror::Error;
 
 use super::Model;
 use super::layout::{EXTERNAL_FLASH_BASE, EXTERNAL_FLASH_SIZE, Slot, SlotLayout};
 
-/// Taille d'une chaîne de version ou de commit dans les en-têtes (octets, NUL compris).
+/// Size of a version or commit string in the headers (bytes, NUL included).
 pub const HEADER_STRING_SIZE: usize = 8;
-/// Longueur du numéro de série copié par l'appel système correspondant.
+/// Length of the serial number copied by the matching system call.
 pub const SERIAL_NUMBER_LEN: usize = 16;
-/// Taille de la zone du nom de l'appareil (octets, NUL compris).
+/// Size of the device name region (bytes, NUL included).
 pub const DEVICE_NAME_SIZE: usize = 1024;
 
-/// D'où viennent les valeurs d'un profil.
+/// Where the values of a profile come from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provenance {
-    /// Valeurs lues dans un vrai firmware.
+    /// Values read from a real firmware.
     Measured { source: &'static str },
-    /// Valeurs déduites d'un profil mesuré, en supposant la même disposition : à confirmer
-    /// avec un vrai firmware du modèle visé.
+    /// Values derived from a measured profile, assuming the same layout: to be confirmed
+    /// with a real firmware of the target model.
     Derived { from: &'static str },
 }
 
-/// Tout ce qui varie entre modèles et versions et que les applications peuvent observer.
+/// Everything that varies between models and versions and that apps can observe.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FirmwareProfile {
     pub model: Model,
     pub provenance: Provenance,
 
-    /// Version d'Epsilon (ex. `26.4.0`).
+    /// Epsilon version (e.g. `26.4.0`).
     pub software_version: String,
-    /// Version du userland que le noyau attend, écrite dans le `UserlandHeader` (identique à
-    /// `software_version` sur un appareil à jour ; elle diffère après une mise à jour partielle).
+    /// Userland version that the kernel expects, written in the `UserlandHeader` (the same as
+    /// `software_version` on an up-to-date device; it differs after a partial update).
     pub expected_userland_version: String,
-    /// Identifiant du commit de compilation (7 caractères).
+    /// Build commit identifier (7 characters).
     pub commit_hash: String,
-    /// Niveau de sécurité du slot (protection contre le retour à une version plus ancienne).
+    /// Security level of the slot (protection against going back to an older version).
     pub security_level: u32,
-    /// Taille de la charge signée du slot, à partir de l'octet 8.
+    /// Size of the signed payload of the slot, starting at byte 8.
     pub payload_length: u32,
 
-    /// Les deux slots (A et B), à des adresses décalées de la moitié de la flash.
+    /// The two slots (A and B), at addresses offset by half of the flash.
     pub slot_a: SlotLayout,
     pub slot_b: SlotLayout,
-    /// Slot que l'appareil exécute : c'est celui que désigne le `SlotInfo` et dont la zone des
-    /// applications est publiée aux applications.
+    /// Slot that the device runs: it is the one that the `SlotInfo` points to and whose apps
+    /// region is published to apps.
     pub active_slot: Slot,
 
-    /// Taille de la SRAM.
+    /// Size of SRAM.
     pub sram_size: u32,
-    /// Taille de la partie de la SRAM réservée au noyau, en fin de SRAM.
+    /// Size of the part of SRAM reserved for the kernel, at the end of SRAM.
     pub kernel_sram_size: u32,
-    /// Adresse du système de fichiers en RAM (son magic de tête) et taille de son tampon.
+    /// Address of the filesystem in RAM (its leading magic) and size of its buffer.
     pub storage_address: u32,
     pub storage_size: u32,
-    /// RAM utilisable par les applications externes `[début, fin)`.
+    /// RAM usable by external apps `[start, end)`.
     pub apps_ram: (u32, u32),
-    /// Valeur initiale du pointeur de pile du userland (et donc de l'application).
+    /// Initial value of the userland stack pointer (and so of the app).
     pub process_stack_start: u32,
-    /// Valeur initiale du pointeur de pile du noyau.
+    /// Initial value of the kernel stack pointer.
     pub kernel_stack_start: u32,
-    /// Fréquence du processeur en fonctionnement normal, en MHz (relevée dans le noyau : SysTick est
-    /// réglé pour elle).
+    /// Processor frequency in normal operation, in MHz (read from the kernel: SysTick is
+    /// set for it).
     pub cpu_mhz: u32,
 
-    /// Identifiant FCC affiché dans « À propos ».
+    /// FCC ID shown in "About".
     pub fcc_id: String,
     pub pcb_version: u32,
-    /// Numéro de série (16 caractères).
+    /// Serial number (16 characters).
     pub serial_number: String,
-    /// Nom de l'appareil (vide tant que l'utilisateur n'en a pas choisi).
+    /// Device name (empty until the user has chosen one).
     pub device_name: String,
 }
 
-/// Une incohérence dans un profil.
+/// An inconsistency in a profile.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum ProfileError {
-    /// Une chaîne est trop longue ou non ASCII.
-    #[error("{field} invalide : {value:?}")]
+    /// A string is too long or not ASCII.
+    #[error("invalid {field}: {value:?}")]
     BadString { field: &'static str, value: String },
-    /// Une adresse ou une plage sort de la zone où elle devrait se trouver.
-    #[error("{field} hors de la zone attendue")]
+    /// An address or a range goes outside the region where it should be.
+    #[error("{field} is outside the expected region")]
     OutOfBounds { field: &'static str },
-    /// Deux plages qui ne doivent pas se chevaucher se chevauchent.
-    #[error("{first} chevauche {second}")]
+    /// Two ranges that must not overlap do overlap.
+    #[error("{first} overlaps {second}")]
     Overlap {
         first: &'static str,
         second: &'static str,
@@ -91,22 +91,22 @@ pub enum ProfileError {
 }
 
 impl FirmwareProfile {
-    /// Début de la SRAM (adresse du `SlotInfo`).
+    /// Start of SRAM (address of the `SlotInfo`).
     pub fn sram_base(&self) -> u32 {
         self.model.sram_base()
     }
 
-    /// Début de la SRAM du noyau (inaccessible aux applications).
+    /// Start of kernel SRAM (inaccessible to apps).
     pub fn kernel_sram_base(&self) -> u32 {
         self.sram_base() + self.sram_size - self.kernel_sram_size
     }
 
-    /// Adresse du `SlotInfo` : la toute première adresse de la SRAM.
+    /// Address of the `SlotInfo`: the very first address of SRAM.
     pub fn slot_info_address(&self) -> u32 {
         self.sram_base()
     }
 
-    /// Disposition du slot demandé.
+    /// Layout of the requested slot.
     pub fn slot(&self, slot: Slot) -> &SlotLayout {
         match slot {
             Slot::A => &self.slot_a,
@@ -114,28 +114,28 @@ impl FirmwareProfile {
         }
     }
 
-    /// Disposition du slot que l'appareil exécute.
+    /// Layout of the slot that the device runs.
     pub fn active(&self) -> &SlotLayout {
         self.slot(self.active_slot)
     }
 
-    /// Adresse de la table de fonctions du userland (`UserlandHeader` + 0x38) du slot actif :
-    /// l'outil de flashage la passe à l'éditeur de liens pour `eadk_display_draw_string`.
+    /// Address of the userland function table (`UserlandHeader` + 0x38) of the active slot:
+    /// the flashing tool passes it to the linker for `eadk_display_draw_string`.
     pub fn trampoline_address(&self) -> u32 {
         self.active().userland_header + 0x38
     }
 
-    /// Début et fin de la zone des applications externes du slot actif.
+    /// Start and end of the external apps region of the active slot.
     pub fn apps_flash(&self) -> (u32, u32) {
         self.active().apps_flash
     }
 
-    /// Zone de RAM des applications : début et taille.
+    /// Apps RAM region: start and size.
     pub fn apps_ram_len(&self) -> u32 {
         self.apps_ram.1 - self.apps_ram.0
     }
 
-    /// Vérifie la cohérence interne du profil.
+    /// Checks the internal consistency of the profile.
     pub fn validate(&self) -> Result<(), Vec<ProfileError>> {
         let mut errors = Vec::new();
         let ascii = |s: &str, max: usize| s.is_ascii() && s.len() <= max && !s.contains('\0');
@@ -194,7 +194,7 @@ impl FirmwareProfile {
             });
         }
 
-        // RAM : SlotInfo, système de fichiers, RAM des applications, pile, partie du noyau.
+        // RAM: SlotInfo, filesystem, apps RAM, stack, kernel part.
         let base = self.sram_base();
         let sram_end = base + self.sram_size;
         let storage_end = self.storage_address + 4 + self.storage_size + 4;
@@ -208,7 +208,7 @@ impl FirmwareProfile {
             || self.kernel_stack_start <= self.kernel_sram_base()
             || self.kernel_stack_start > sram_end
         {
-            errors.push(ProfileError::OutOfBounds { field: "pile" });
+            errors.push(ProfileError::OutOfBounds { field: "stack" });
         }
         if errors.is_empty() {
             Ok(())

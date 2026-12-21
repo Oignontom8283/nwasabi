@@ -1,4 +1,4 @@
-//! Le binaire `nwasabi-cli`, lancé comme le ferait un script.
+//! The `nwasabi-cli` binary, started as a script would.
 
 #![cfg(feature = "cli")]
 
@@ -13,7 +13,7 @@ use nwasabi::json::{self, Value};
 use predicates::str::contains;
 use tempfile::TempDir;
 
-/// Le binaire `nwasabi-cli`, prêt à recevoir ses arguments et ses vérifications (`assert_cmd`).
+/// The `nwasabi-cli` binary, ready to receive its arguments and its checks (`assert_cmd`).
 fn cmd() -> assert_cmd::Command {
     cargo_bin_cmd!("nwasabi-cli")
 }
@@ -26,7 +26,7 @@ fn stdout(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).into_owned()
 }
 
-/// Dossier de travail propre à un test, effacé à la fin du test.
+/// Working folder of a test, deleted at the end of the test.
 fn workdir(name: &str) -> TempDir {
     tempfile::Builder::new()
         .prefix(&format!("nwasabi-cli-{name}-"))
@@ -54,7 +54,7 @@ fn usage_and_exit_codes() {
         .stdout(contains("session"));
     cmd().assert().code(2);
     cmd().arg("nimporte").assert().code(2);
-    // Un argument obligatoire manquant est un mauvais usage (code 2), pas une erreur d'exécution.
+    // A missing required argument is a bad usage (code 2), not a runtime error.
     cmd().arg("run").assert().code(2);
     cmd()
         .args(["run", "a.nwa", "--model", "n9999"])
@@ -108,9 +108,9 @@ fn a_filesystem_image_can_be_edited_from_the_command_line() {
     let v = json::parse(stdout(&stats).trim()).unwrap();
     assert_eq!(v.get("records").and_then(Value::as_i64), Some(1));
 
-    let bad = cli(&["fs", "--image", image, "remove", "absent.py"]);
+    let bad = cli(&["fs", "--image", image, "remove", "missing.py"]);
     assert_eq!(bad.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&bad.stderr).contains("introuvable"));
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("not found"));
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn session_talks_json_lines_over_stdio() {
                 "\n",
                 "{\"cmd\":\"settings_set\",\"name\":\"device_name\",\"value\":\"Test\"}\n",
                 "{\"cmd\":\"inspect\"}\n",
-                "pas du json\n",
+                "not json\n",
                 "{\"cmd\":\"quit\"}\n",
                 "{\"cmd\":\"help\"}\n",
             )
@@ -140,7 +140,7 @@ fn session_talks_json_lines_over_stdio() {
         .unwrap();
     let out = child.wait_with_output().unwrap();
     let lines: Vec<String> = stdout(&out).lines().map(str::to_owned).collect();
-    assert_eq!(lines.len(), 4, "« quit » arrête la session : {lines:?}");
+    assert_eq!(lines.len(), 4, "`quit` stops the session: {lines:?}");
     let first = json::parse(&lines[0]).unwrap();
     assert_eq!(first.get("id").and_then(Value::as_i64), Some(1));
     assert_eq!(first.get("model").and_then(Value::as_str), Some("N0120"));
@@ -163,9 +163,9 @@ fn run_is_deterministic_and_matches_the_reference_screen() {
     let args = ["run", app, "--instructions", "100000000", "--json"];
     let (a, b) = (cli(&args), cli(&args));
     assert_eq!(a.status.code(), Some(0));
-    assert_eq!(a.stdout, b.stdout, "deux exécutions, mêmes octets");
+    assert_eq!(a.stdout, b.stdout, "two runs, same bytes");
     let v = json::parse(stdout(&a).trim()).unwrap();
-    // Même empreinte que tests/golden/screens.tsv.
+    // Same stamp as tests/golden/screens.tsv.
     assert_eq!(
         v.get("screen_crc32").and_then(Value::as_str),
         Some("8876b506")
@@ -199,7 +199,7 @@ fn the_frequency_option_scales_the_virtual_time() {
         let v = json::parse(stdout(&out).trim()).unwrap();
         v.get("time_ms").and_then(Value::as_u64).unwrap()
     };
-    // 19,2 millions d'instructions : 100 ms à 192 MHz (la fréquence du N0110), 200 ms à 96 MHz.
+    // 19.2 million instructions: 100 ms at 192 MHz (the N0110 frequency), 200 ms at 96 MHz.
     assert_eq!(time(&[]), 100);
     assert_eq!(time(&["--mhz", "96"]), 200);
 }
@@ -271,13 +271,13 @@ fn keys_prints_a_mapping_completed_by_the_default() {
     let text = cli(&["keys", "--nmk", &nmk_fixture("wasd")]);
     assert!(text.status.success());
     let text = stdout(&text);
-    assert!(text.contains("mapping : Jeu"), "{text}");
+    assert!(text.contains("mapping: Jeu"), "{text}");
     assert!(
         text.contains("KeyQ") && text.contains("shift + alpha"),
         "{text}"
     );
     assert!(
-        text.contains("swipe_right") && text.contains("tant que le doigt reste posé"),
+        text.contains("swipe_right") && text.contains("while the finger stays down"),
         "{text}"
     );
 
@@ -326,12 +326,12 @@ fn press_accepts_a_host_key_through_the_mapping() {
     ]);
     assert_eq!(unknown.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&unknown.stderr).contains("KeyZ"));
-    // Sans mapping, un nom de touche de l'ordinateur reste une touche inconnue.
+    // Without a mapping, a computer key name stays an unknown key.
     let without = cli(&["run", &app, "--press", "KeyQ"]);
     assert_eq!(without.status.code(), Some(1));
 }
 
-/// Empreinte de l'écran de `keys.nwa` après quelques images, avec les arguments donnés en plus.
+/// Stamp of the `keys.nwa` screen after a few frames, with the given extra arguments.
 fn keys_screen(extra: &[&str]) -> String {
     let app = format!("{}/tests/apps/bin/keys.nwa", env!("CARGO_MANIFEST_DIR"));
     let mut args = vec!["run", &app, "--frames", "4", "--json"];
@@ -351,11 +351,11 @@ fn a_mapped_host_key_reaches_the_application() {
     let nmk = nmk_fixture("wasd");
     let idle = keys_screen(&[]);
     let up = keys_screen(&["--press", "up"]);
-    assert_ne!(idle, up, "la touche haut change l'écran");
-    // Position W du clavier → haut, avec le mapping de jeu.
+    assert_ne!(idle, up, "the up key changes the screen");
+    // Keyboard W position -> up, with the game mapping.
     assert_eq!(keys_screen(&["--nmk", &nmk, "--press", "KeyW"]), up);
     assert_ne!(keys_screen(&["--nmk", &nmk, "--press", "KeyA"]), up);
-    // Une combinaison (shift + alpha) n'est aucune des touches de l'application : écran noir comme au repos.
+    // A combination (shift + alpha) is none of the application's keys: black screen as at rest.
     assert_eq!(keys_screen(&["--nmk", &nmk, "--press", "KeyQ"]), idle);
 }
 
@@ -370,7 +370,7 @@ fn nfs_and_nds_files_go_through_the_cli() {
     )
     .unwrap();
 
-    // Charge des fichiers, exécute, enregistre l'état puis les fichiers.
+    // Loads files, runs, saves the state then the files.
     let saved_nfs = dir.path().join("saved.nfs");
     let out = cli(&[
         "run",
@@ -393,7 +393,7 @@ fn nfs_and_nds_files_go_through_the_cli() {
     let saved: Value = json::parse(&std::fs::read_to_string(&saved_nfs).unwrap()).unwrap();
     assert_eq!(saved["files"][0]["name"], "hello.py");
 
-    // Reprend l'état : sans application en argument, et le temps continue où il s'était arrêté.
+    // Resumes the state: without an application as argument, and time goes on where it had stopped.
     let first = json::parse(stdout(&out).trim()).unwrap();
     let resumed = cli(&[
         "run",
@@ -411,7 +411,7 @@ fn nfs_and_nds_files_go_through_the_cli() {
     let second = json::parse(stdout(&resumed).trim()).unwrap();
     assert!(second["time_ms"].as_u64() > first["time_ms"].as_u64());
 
-    // Sans --nds ni application : erreur d'usage.
+    // Without --nds or application: usage error.
     assert_eq!(cli(&["run"]).status.code(), Some(2));
 }
 
@@ -420,8 +420,8 @@ fn links_in_json_files_are_followed_relative_to_the_file() {
     let dir = workdir("links");
     let bin = format!("{}/tests/apps/bin", env!("CARGO_MANIFEST_DIR"));
     let app = format!("{bin}/keys.nwa");
-    // Un .nfs dont un contenu est un fichier voisin (l'autre, ses octets derrière base64:), et un .nds dont
-    // l'application est un lien.
+    // A .nfs whose content is a neighbouring file (the other, its bytes behind base64:), and a .nds whose
+    // application is a link.
     std::fs::write(dir.path().join("hello.py"), "print(1)").unwrap();
     let nfs = dir.path().join("files.nfs");
     std::fs::write(
@@ -476,17 +476,17 @@ fn links_in_json_files_are_followed_relative_to_the_file() {
         String::from_utf8_lossy(&resumed.stderr)
     );
 
-    // Un lien vers un fichier absent : erreur qui nomme le fichier JSON et le lien.
+    // A link to a missing file: error naming the JSON file and the link.
     std::fs::write(
         &nfs,
-        r#"{"nfs":1,"files":[{"name":"a.py","content":"link:absent.py"}]}"#,
+        r#"{"nfs":1,"files":[{"name":"a.py","content":"link:missing.py"}]}"#,
     )
     .unwrap();
     let failed = cli(&["run", &app, "--frames", "1", "--nfs", nfs.to_str().unwrap()]);
     assert!(!failed.status.success());
     let message = String::from_utf8_lossy(&failed.stderr);
     assert!(
-        message.contains("files.nfs") && message.contains("absent.py"),
+        message.contains("files.nfs") && message.contains("missing.py"),
         "{message}"
     );
 }
@@ -544,7 +544,7 @@ fn fs_export_and_import_use_the_nfs_format() {
     );
 }
 
-// ---- enregistrer et rejouer -------------------------------------------------------------------------------------
+// ---- recording and replaying -------------------------------------------------------------------------------------
 
 fn test_app(name: &str) -> String {
     format!("{}/tests/apps/bin/{name}.nwa", env!("CARGO_MANIFEST_DIR"))
@@ -575,12 +575,12 @@ fn a_run_is_recorded_and_replays_identically() {
     let replayed = cli(&["replay", recording.to_str().unwrap(), &test_app("keys")]);
     assert_eq!(replayed.status.code(), Some(0), "{}", stdout(&replayed));
     assert!(
-        stdout(&replayed).contains("0 différence"),
+        stdout(&replayed).contains("0 difference"),
         "{}",
         stdout(&replayed)
     );
 
-    // Une autre application ne donne pas la même chose : code 4, avec l'endroit de la différence.
+    // Another application does not give the same thing: code 4, with the place of the difference.
     let other = cli(&[
         "replay",
         recording.to_str().unwrap(),
@@ -594,7 +594,7 @@ fn a_run_is_recorded_and_replays_identically() {
         report["warnings"][0]
             .as_str()
             .unwrap()
-            .contains("n'est pas celle")
+            .contains("is not the one")
     );
 }
 
@@ -637,7 +637,7 @@ fn a_session_is_recorded_with_its_keys_and_time() {
     assert_eq!(
         commands,
         ["run", "key", "run", "screen"],
-        "la lecture du processeur n'est pas enregistrée"
+        "the processor read is not recorded"
     );
 
     let replayed = cli(&["replay", recording.to_str().unwrap(), &test_app("keys")]);
@@ -684,7 +684,7 @@ fn an_invalid_recording_is_refused() {
     assert!(String::from_utf8_lossy(&out.stderr).contains(".nrp"));
 }
 
-// ---- données auxiliaires en flash et ELF -------------------------------------------------------------------------
+// ---- auxiliary data in flash and ELF -------------------------------------------------------------------------
 
 #[test]
 fn flash_pack_and_list_round_trip() {
@@ -720,7 +720,7 @@ fn flash_pack_and_list_round_trip() {
     assert_eq!(doc["segments"].as_array().unwrap().len(), 2);
     assert_eq!(doc["segments"][0]["size"], 5);
 
-    // Le fichier produit se charge avec une application.
+    // The produced file loads with an application.
     let run = cli(&[
         "run",
         &test_app("integer"),
@@ -746,17 +746,14 @@ fn flash_pack_refuses_overlaps_and_bad_addresses() {
     for specs in [
         vec![format!("0x90400000={f}"), format!("0x90400010={f}")],
         vec![format!("0x20000000={f}")],
-        vec![format!("pas-une-adresse={f}")],
+        vec![format!("not-an-address={f}")],
         vec!["0x90400000".to_owned()],
     ] {
         let mut args = vec!["flash", "pack", "-o", out.to_str().unwrap()];
         args.extend(specs.iter().map(String::as_str));
         let result = cli(&args);
         assert_eq!(result.status.code(), Some(1), "{specs:?}");
-        assert!(
-            !out.exists(),
-            "aucun fichier ne doit être écrit pour {specs:?}"
-        );
+        assert!(!out.exists(), "no file must be written for {specs:?}");
     }
 }
 

@@ -379,7 +379,7 @@ fn exclusive_instructions_are_decoded() {
             rn,
             offset,
         }) => (op, rt, rd, rn, offset),
-        other => panic!("{hw1:#06x} {hw2:#06x} : {other:?}"),
+        other => panic!("{hw1:#06x} {hw2:#06x}: {other:?}"),
     };
     // ldrex r0, [r1, #4] ; strex r2, r0, [r1, #4] ; ldrexb r0, [r1] ; ldrexh r0, [r1] ;
     // strexb r2, r0, [r1] ; strexh r2, r0, [r1]
@@ -485,7 +485,7 @@ fn a_bus_without_global_monitor_makes_exclusive_accesses_fault() {
                 assert_eq!(fault.kind, FaultKind::ExclusiveUnsupported);
                 assert_eq!(fault.address, DATA);
             }
-            other => panic!("{program:x?} : {other:?}"),
+            other => panic!("{program:x?}: {other:?}"),
         }
         assert_eq!(cpu.exclusive, None, "nothing was acquired");
     }
@@ -571,7 +571,7 @@ fn dsp_instructions_are_decoded() {
         let text = text32(hw1, hw2);
         assert!(
             text.starts_with(name),
-            "{hw1:04x} {hw2:04x} : {text} (attendu {name})"
+            "{hw1:04x} {hw2:04x}: {text} (expected {name})"
         );
     }
 }
