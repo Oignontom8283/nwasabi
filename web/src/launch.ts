@@ -108,7 +108,7 @@ export async function resolveLinks(document: unknown, base: string = location.hr
 export class Base64Error extends Error {
   param: FileParam;
   constructor(param: FileParam) {
-    super(`?${param}= : base64`);
+    super(`?${param}=: base64`);
     this.param = param;
   }
 }
@@ -118,7 +118,7 @@ export class FetchError extends Error {
   url: string;
   reason: string;
   constructor(url: string, reason: string) {
-    super(`${url} : ${reason}`);
+    super(`${url}: ${reason}`);
     this.url = url;
     this.reason = reason;
   }

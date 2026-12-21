@@ -3,9 +3,12 @@
 export const hex = (n: number, width = 8) => (n >>> 0).toString(16).padStart(width, "0");
 export const hex0x = (n: number, width = 8) => `0x${hex(n, width)}`;
 
-/** Readable size: 1536 → "1,5 Kio" (French locale). */
+/** Unit symbols by language (French writes `o` for octet). */
+const BYTE_UNITS: Record<string, string[]> = { fr: ["o", "Kio", "Mio", "Gio"], en: ["B", "KiB", "MiB", "GiB"] };
+
+/** Readable size: 1536 → "1,5 Kio" (French), "1.5 KiB" (English). */
 export function formatBytes(n: number, locale: string): string {
-  const units = ["o", "Kio", "Mio", "Gio"];
+  const units = BYTE_UNITS[locale.split("-")[0] ?? ""] ?? (BYTE_UNITS.en as string[]);
   let value = n;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {

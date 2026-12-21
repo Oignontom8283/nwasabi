@@ -1,11 +1,13 @@
 {
   "common": {
+    "labelled": "{label} : {value}",
     "ok": "OK",
     "cancel": "Annuler",
     "close": "Fermer",
     "dismiss": "Masquer le message",
     "pauseRequired": "Mettez la simulation en pause pour faire cela."
   },
+  "keyNames": { "shift": "Maj", "space": "Espace", "enter": "Entrée", "esc": "Échap" },
   "errors": {
     "recent": "L'application « {name} » n'est plus conservée dans le navigateur.",
     "base64": "?{param}= : les octets écrits en base64 dans l'adresse sont illisibles.",
@@ -63,6 +65,8 @@
     "stepHint": "Avance d'une image (en pause) : l'application s'exécute jusqu'à la prochaine fin d'image et reçoit 1/60 s."
   },
   "watch": {
+    "letterRead": "L",
+    "letterWrite": "É",
     "new": "Nouveau point d'observation",
     "posed": "Points posés",
     "accesses": "Accès relevés, par instruction",
@@ -777,6 +781,7 @@
     }
   },
   "keys": {
+    "quoted": "« {key} »",
     "name": "Nom du mapping",
     "unnamed": "(sans nom)",
     "ownOn": "Cette application (« {app} ») utilise son propre mapping.",

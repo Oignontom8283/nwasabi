@@ -48,7 +48,7 @@ const GESTURE_KEYS: Record<string, string> = {
   tap: "gesture.tap", double_tap: "gesture.double_tap", long_press: "gesture.long_press",
   swipe_left: "gesture.swipe_left", swipe_right: "gesture.swipe_right", swipe_up: "gesture.swipe_up", swipe_down: "gesture.swipe_down",
 };
-const hostLabel = (id: string) => (id.startsWith("key:") ? `« ${id.slice(4)} »` : id);
+const hostLabel = (id: string) => (id.startsWith("key:") ? t("keys.quoted", { key: id.slice(4) }) : id);
 
 // The bound keys are colored only in the mapping view, not on the running calculator.
 function mapped(name: KeyName) {
@@ -60,7 +60,7 @@ function mapped(name: KeyName) {
 function tooltip(key: CalcKey) {
   const s = sources.value[key.name];
   const lines = [`${key.label} (${key.name})`];
-  if (s?.keyboard.length) lines.push(`${t("calc.keyboard")} : ${s.keyboard.map(hostLabel).join(", ")}`);
+  if (s?.keyboard.length) lines.push(t("common.labelled", { label: t("calc.keyboard"), value: s.keyboard.map(hostLabel).join(", ") }));
   for (const rule of s?.rules ?? []) {
     const fingers = rule.fingers > 1 ? ` ×${rule.fingers}` : "";
     lines.push(`${t(GESTURE_KEYS[rule.gesture] ?? rule.gesture)}${fingers}${rule.whileHeld ? ` (${t("calc.held")})` : ""}`);

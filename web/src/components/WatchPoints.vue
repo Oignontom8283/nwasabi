@@ -41,7 +41,6 @@ onMounted(() => {
 });
 onBeforeUnmount(() => stopPolling());
 
-const KIND_LETTER: Record<string, string> = { read: "L", write: "É" };
 </script>
 
 <template>
@@ -87,7 +86,7 @@ const KIND_LETTER: Record<string, string> = { read: "L", write: "É" };
       <div class="gh-rows">
         <div v-for="row in watching.rows" :key="row.key" class="gh-row cols">
           <AddressLink :address="row.pc" view="code" />
-          <span class="mono">{{ KIND_LETTER[row.write ? "write" : "read"] }}{{ row.width * 8 }} {{ hex0x(row.address) }}</span>
+          <span class="mono">{{ t(row.write ? "watch.letterWrite" : "watch.letterRead") }}{{ row.width * 8 }} {{ hex0x(row.address) }}</span>
           <span class="mono">{{ hex0x(row.value, row.width * 2) }}</span>
           <span class="mono">{{ row.count }}</span>
         </div>

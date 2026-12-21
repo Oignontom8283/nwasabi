@@ -3,19 +3,20 @@
 
 import { matchKeybindingPress, parseKeybinding } from "tinykeys";
 import type { KeybindingPress } from "tinykeys";
+import { i18n } from "./i18n.js";
 
 export type ShortcutId = "toggleRun" | "frame" | "restart" | "capture" | "copy" | "gif" | "video" | "fullscreen" | "large" | "panel" | "quickSave" | "quickLoad" | "reload" | "palette";
 
 /** Displayed name of each shortcut. Ctrl (Cmd on Mac): combinations that browsers let us intercept, without touching Ctrl + C, V, X, A or the reserved keys (Ctrl + N, T, W). */
 export const SHORTCUTS: Record<ShortcutId, string> = {
-  toggleRun: "Ctrl + Espace",
+  toggleRun: "Ctrl + Space",
   frame: "Ctrl + .",
-  restart: "Ctrl + Maj + Espace",
+  restart: "Ctrl + Shift + Space",
   capture: "Ctrl + E",
-  copy: "Ctrl + Maj + E",
+  copy: "Ctrl + Shift + E",
   gif: "Ctrl + G",
-  video: "Ctrl + Maj + G",
-  fullscreen: "Ctrl + Entrée",
+  video: "Ctrl + Shift + G",
+  fullscreen: "Ctrl + Enter",
   large: "Ctrl + B",
   panel: "Ctrl + J",
   quickSave: "Ctrl + S",
@@ -24,8 +25,11 @@ export const SHORTCUTS: Record<ShortcutId, string> = {
   palette: "Ctrl + K",
 };
 
+/** A key combination written with English key names, in the UI's language (`keyNames` in the language files). */
+export const keyText = (keys: string): string => keys.replace(/\b(Shift|Space|Enter|Esc)\b/g, (name) => i18n.global.t(`keyNames.${name.toLowerCase()}`));
+
 /** Adds the shortcut to a tooltip: "Resumes the simulation. (Alt + P)". */
-export const keyed = (text: string, id: ShortcutId): string => `${text} (${SHORTCUTS[id]})`;
+export const keyed = (text: string, id: ShortcutId): string => `${text} (${keyText(SHORTCUTS[id])})`;
 
 /**
  * The recognized combinations, in `tinykeys` syntax: Ctrl (or Cmd) + key, and the old Alt + key combinations

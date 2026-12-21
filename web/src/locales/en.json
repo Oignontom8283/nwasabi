@@ -1,11 +1,13 @@
 {
   "common": {
+    "labelled": "{label}: {value}",
     "ok": "OK",
     "cancel": "Cancel",
     "close": "Close",
     "dismiss": "Dismiss message",
     "pauseRequired": "Pause the simulation to do this."
   },
+  "keyNames": { "shift": "Shift", "space": "Space", "enter": "Enter", "esc": "Esc" },
   "errors": {
     "recent": "The application “{name}” is no longer stored in the browser.",
     "base64": "?{param}=: the base64 bytes written in the address cannot be read.",
@@ -63,6 +65,8 @@
     "stepHint": "Advances one frame (while paused): the application runs to the end of the next frame and is given 1/60 s."
   },
   "watch": {
+    "letterRead": "R",
+    "letterWrite": "W",
     "new": "New watchpoint",
     "posed": "Set watchpoints",
     "accesses": "Accesses, by instruction",
@@ -777,6 +781,7 @@
     }
   },
   "keys": {
+    "quoted": "“{key}”",
     "name": "Mapping name",
     "unnamed": "(unnamed)",
     "ownOn": "This application (“{app}”) uses its own mapping.",

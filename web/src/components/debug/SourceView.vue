@@ -266,7 +266,7 @@ function tokens(line: string): Array<{ text: string; id: boolean }> {
         </button>
         <button :disabled="!paused" :title="`${t('source.intoHint')} (F11)`" @click="stepSource('into')"><Icon name="step" :size="14" /> {{ t("source.into") }} <kbd>F11</kbd></button>
         <button :disabled="!paused" :title="`${t('source.overHint')} (F10)`" @click="stepSource('over')">{{ t("debug.over") }} <kbd>F10</kbd></button>
-        <button :disabled="!paused" :title="`${t('source.outHint')} (${t('debug.shiftF11')})`" @click="stepSource('out')">{{ t("debug.out") }} <kbd>Maj F11</kbd></button>
+        <button :disabled="!paused" :title="`${t('source.outHint')} (${t('debug.shiftF11')})`" @click="stepSource('out')">{{ t("debug.out") }} <kbd>{{ t("debug.shiftF11") }}</kbd></button>
       </div>
       <p v-if="message" class="error" role="alert">{{ message }}</p>
 

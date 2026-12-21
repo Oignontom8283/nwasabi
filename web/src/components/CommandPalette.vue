@@ -2,6 +2,7 @@
 // Command palette (Ctrl + K): type a few letters of an action's name, Enter runs it.
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { keyText } from "../shortcuts.js";
 import { searchCommands } from "../paletteSearch.js";
 import FloatingWindow from "./FloatingWindow.vue";
 
@@ -47,7 +48,7 @@ function onKey(event: KeyboardEvent) {
         <ul class="list" role="listbox">
           <li v-for="(c, i) in shown" :key="c.id" role="option" :aria-selected="i === selected" :class="{ on: i === selected }" @pointermove="selected = i" @click="run(c)">
             <span>{{ c.label }}</span>
-            <kbd v-if="c.shortcut">{{ c.shortcut }}</kbd>
+            <kbd v-if="c.shortcut">{{ keyText(c.shortcut) }}</kbd>
           </li>
           <li v-if="!shown.length" class="none muted">{{ t("palette.none") }}</li>
         </ul>

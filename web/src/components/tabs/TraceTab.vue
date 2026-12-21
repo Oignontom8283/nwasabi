@@ -81,7 +81,7 @@ async function copyOutput() {
         </div>
         <p class="flags mono">
           <span v-for="f in flags" :key="f.name" class="flag" :class="{ on: f.on }" :title="t(`trace.flag.${f.name}`)">{{ f.name }}</span>
-          <span class="muted"> · {{ t("trace.instructions") }} : {{ n(cpu.instructions) }}</span>
+          <span class="muted"> · {{ t("common.labelled", { label: t("trace.instructions"), value: n(cpu.instructions) }) }}</span>
         </p>
         <dl class="notes muted">
           <template v-for="id in ROLES" :key="id"><dt class="mono">{{ LABELS[id] ?? id }}</dt><dd>{{ t(`trace.regInfo.${roleKey(id)}`) }}</dd></template>

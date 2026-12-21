@@ -418,7 +418,7 @@ const flags = computed(() => {
         </button>
         <button :disabled="!paused" :title="`${t('debug.stepHint')} (F11)`" @click="step"><Icon name="step" :size="14" /> {{ t("debug.step") }} <kbd>F11</kbd></button>
         <button :disabled="!paused" :title="`${t('debug.overHint')} (F10)`" @click="stepOver">{{ t("debug.over") }} <kbd>F10</kbd></button>
-        <button :disabled="!paused" :title="`${t('debug.outHint')} (${t('debug.shiftF11')})`" @click="stepOut">{{ t("debug.out") }} <kbd>Maj F11</kbd></button>
+        <button :disabled="!paused" :title="`${t('debug.outHint')} (${t('debug.shiftF11')})`" @click="stepOut">{{ t("debug.out") }} <kbd>{{ t("debug.shiftF11") }}</kbd></button>
         <form class="goto" @submit.prevent="goto">
           <input v-model="gotoText" class="mono" :placeholder="t('debug.goto')" :aria-label="t('debug.goto')" :title="t('debug.gotoHint')" data-keep-keys />
         </form>

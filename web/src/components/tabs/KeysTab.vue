@@ -32,7 +32,7 @@ function apply(fn: (map: KeyMap) => KeyMap) {
   }
 }
 
-const label = (id: string) => (id.startsWith("key:") ? `« ${id.slice(4) === " " ? t("keys.space") : id.slice(4)} »` : id);
+const label = (id: string) => (id.startsWith("key:") ? t("keys.quoted", { key: id.slice(4) === " " ? t("keys.space") : id.slice(4) }) : id);
 const calcLabel = (name: string) => name.replace(/_/g, " ");
 const sources = computed(() => (selected.value && map.value ? map.value.sourcesOf(selected.value) : null));
 
