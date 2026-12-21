@@ -22,6 +22,9 @@ use clap::{Parser, ValueEnum};
 use rust_embed::RustEmbed;
 use serde_json::{Value, json};
 
+mod player;
+mod remote;
+
 /// Le site, construit par `build.rs` (dossier donné par `NWASABI_WEB_DIST`).
 #[derive(RustEmbed)]
 #[folder = "$NWASABI_WEB_DIST"]
@@ -123,18 +126,6 @@ fn gdb_session(served: &Served) -> Result<nwasabi::session::Session, String> {
     }
 }
 
-/// Le serveur GDB de la page : un débogueur à la fois, sur l'appareil de la page (voir `nwasabi::gdb::Bridge`).
-fn serve_gdb_page(bridge: &Arc<nwasabi::gdb::Bridge>, listener: std::net::TcpListener) {
-    for stream in listener.incoming().flatten() {
-        bridge.client_connected();
-        let mut device = nwasabi::gdb::PageDebuggee(Arc::clone(bridge));
-        if let Err(e) = nwasabi::gdb::serve_connection(&mut device, stream) {
-            eprintln!("GDB : connexion interrompue : {e}");
-        }
-        bridge.client_gone();
-    }
-}
-
 /// Le serveur GDB sans page : un débogueur à la fois, chacun sur une émulation neuve de l'application.
 fn serve_gdb(served: Arc<Served>, listener: std::net::TcpListener) {
     for stream in listener.incoming().flatten() {
@@ -160,8 +151,8 @@ struct Served {
     nds: Option<PathBuf>,
     model: &'static str,
     firmware: &'static str,
-    /// Le pont vers la page, quand `--gdb` est donné, et le port sur lequel les débogueurs se connectent.
-    bridge: Option<(Arc<nwasabi::gdb::Bridge>, u16)>,
+    /// With `--gdb`: the device run by the server, which the pages show, and the port debuggers connect to.
+    remote: Option<(Arc<remote::Remote>, u16)>,
 }
 
 type Shared = Arc<Served>;
@@ -262,51 +253,39 @@ async fn health() -> Json<Value> {
     Json(json!({ "ok": true }))
 }
 
-/// Ce que la page sait du serveur GDB : s'il y en a un, son port, si elle est branchée dessus et combien de débogueurs sont là.
+/// What the page knows of the GDB server: whether there is one, its port, whether a debugger is accepted and how many are connected.
 async fn gdb_status(State(served): State<Shared>) -> Json<Value> {
-    match &served.bridge {
-        Some((bridge, port)) => Json(
-            json!({ "enabled": true, "port": port, "attached": bridge.attached(), "clients": bridge.clients() }),
+    match &served.remote {
+        Some((remote, port)) => Json(
+            json!({ "enabled": true, "port": port, "attached": remote.accepted(), "clients": remote.clients() }),
         ),
         None => Json(json!({ "enabled": false })),
     }
 }
 
-/// La page attend la prochaine commande d'un débogueur (au plus 20 secondes ; sans commande, 204).
-async fn gdb_next(State(served): State<Shared>) -> Response {
-    let Some((bridge, _)) = served.bridge.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let found = tokio::task::spawn_blocking(move || {
-        bridge.next_request(std::time::Duration::from_secs(20))
-    })
-    .await
-    .ok()
-    .flatten();
-    match found {
-        Some((id, request)) => Json(json!({ "id": id, "request": request })).into_response(),
-        None => StatusCode::NO_CONTENT.into_response(),
-    }
-}
-
-/// La page rend la réponse à une commande : `{ "id": …, "reply": "…" }`.
-async fn gdb_answer(State(served): State<Shared>, Json(body): Json<Value>) -> StatusCode {
-    let Some((bridge, _)) = &served.bridge else {
+/// The page accepts a debugger or not: `{ "on": true | false }`.
+async fn gdb_accept(State(served): State<Shared>, Json(body): Json<Value>) -> StatusCode {
+    let Some((remote, _)) = &served.remote else {
         return StatusCode::NOT_FOUND;
     };
-    let (Some(id), Some(reply)) = (body["id"].as_u64(), body["reply"].as_str()) else {
-        return StatusCode::BAD_REQUEST;
-    };
-    bridge.answer(id, reply.to_owned());
+    remote.set_accepted(body["on"].as_bool().unwrap_or(false));
     StatusCode::NO_CONTENT
 }
 
-/// La page n'accepte plus de débogueur.
-async fn gdb_detach(State(served): State<Shared>) -> StatusCode {
-    if let Some((bridge, _)) = &served.bridge {
-        bridge.detach();
+/// Where the emulation runs: `{ "server": true }` when the server runs it (the page then connects to `/__nwasabi/remote`).
+async fn emulation(State(served): State<Shared>) -> Json<Value> {
+    Json(json!({ "server": served.remote.is_some() }))
+}
+
+/// A page connects to the device run by the server.
+async fn remote_socket(
+    State(served): State<Shared>,
+    ws: axum::extract::ws::WebSocketUpgrade,
+) -> Response {
+    match &served.remote {
+        Some((remote, _)) => remote::upgrade(Arc::clone(remote), ws),
+        None => StatusCode::NOT_FOUND.into_response(),
     }
-    StatusCode::NO_CONTENT
 }
 
 async fn preload(State(served): State<Shared>) -> Response {
@@ -545,7 +524,7 @@ async fn run(options: Options) -> Result<(), String> {
         nds: options.nds.clone(),
         model,
         firmware,
-        bridge: None,
+        remote: None,
     };
     // Tout est vérifié une première fois : un fichier invalide arrête le serveur avant qu'il écoute.
     load_preload(&served)?;
@@ -563,21 +542,21 @@ async fn run(options: Options) -> Result<(), String> {
     }
 
     let mut served = served;
-    // `--gdb` : les débogueurs se branchent sur l'émulation de la page, par un pont (la page vient chercher leurs commandes).
-    let mut bridge_listener = None;
+    // `--gdb`: the server runs the emulation itself; the pages show it and debuggers connect to it directly.
+    let mut gdb_listener = None;
     if let Some(gdb_port) = options.gdb {
         let listener = std::net::TcpListener::bind((options.host.as_str(), gdb_port))
             .map_err(|e| format!("GDB {}:{gdb_port} : {e}", options.host))?;
         let address = listener.local_addr().map_err(|e| e.to_string())?;
-        println!(
-            "GDB : {address} (target remote {address}) ; à activer dans l'onglet Débogage de la page"
-        );
-        served.bridge = Some((nwasabi::gdb::Bridge::new(), address.port()));
-        bridge_listener = Some(listener);
+        println!("GDB: {address} (target remote {address}); to enable in the page's Debugging tab");
+        let remote = remote::Remote::new();
+        remote.spawn_loop();
+        served.remote = Some((remote, address.port()));
+        gdb_listener = Some(listener);
     }
     let served = Arc::new(served);
-    if let (Some(listener), Some((bridge, _))) = (bridge_listener, served.bridge.clone()) {
-        std::thread::spawn(move || serve_gdb_page(&bridge, listener));
+    if let (Some(listener), Some((remote, _))) = (gdb_listener, served.remote.clone()) {
+        std::thread::spawn(move || remote::serve_gdb(remote, listener));
     }
     // `--gdb-headless` : une émulation à part, sans page.
     if let Some(gdb_port) = options.gdb_headless {
@@ -593,9 +572,9 @@ async fn run(options: Options) -> Result<(), String> {
     let app = Router::new()
         .route("/__nwasabi/health", get(health))
         .route("/__nwasabi/gdb", get(gdb_status))
-        .route("/__nwasabi/gdb/next", get(gdb_next))
-        .route("/__nwasabi/gdb/answer", post(gdb_answer))
-        .route("/__nwasabi/gdb/detach", post(gdb_detach))
+        .route("/__nwasabi/gdb/accept", post(gdb_accept))
+        .route("/__nwasabi/emulation", get(emulation))
+        .route("/__nwasabi/remote", get(remote_socket))
         .route("/__nwasabi/preload", get(preload))
         .route("/__nwasabi/version", get(version))
         .route("/__nwasabi/nmk", get(nmk))

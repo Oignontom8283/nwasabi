@@ -1,5 +1,5 @@
 //! Serveur GDB : un débogueur (GDB, LLDB, VS Code…) se branche par TCP comme sur une sonde ST-Link et pilote un appareil émulé, par les
-//! commandes JSON de la session : soit une [`Session`] du même processus, soit celle de la page web, par un [`Bridge`].
+//! commandes JSON de la session : une [`Session`] ou tout autre [`Debuggee`].
 //!
 //! Le protocole est le « GDB Remote Serial Protocol » : des paquets `$données#somme`. Le sous-ensemble géré suffit pour poser des
 //! points d'arrêt et d'observation, avancer pas à pas, lire et écrire registres et mémoire, et reprendre ou interrompre l'exécution.
@@ -10,10 +10,8 @@
 mod arch;
 mod cible;
 mod paquets;
-mod pont;
 
 pub use cible::serve_connection;
-pub use pont::{Bridge, PageDebuggee};
 
 use crate::session::Session;
 

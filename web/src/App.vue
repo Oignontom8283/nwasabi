@@ -293,6 +293,7 @@ function onKeyCapture(event: KeyboardEvent) {
 // en pause). C'est une décision de cette interface, pas de la bibliothèque.
 let pausedByTab = false;
 function onVisibility() {
+  if (state.server) return; // run by the server (`--gdb`): it keeps its pace, a debugger may be driving it
   if (document.hidden) {
     pausedByTab = state.running;
     if (pausedByTab) emulator.stop();
