@@ -10,6 +10,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n";
 import { useRowSelection } from "../../composables/useRowSelection.js";
 import { jumpKind, tooltip } from "../../thumbDocs.js";
+import type { AsmTexts } from "../../thumbDocs.js";
 import type { JumpKind } from "../../thumbDocs.js";
 import { hex } from "../../util.js";
 import Icon from "../Icon.vue";
@@ -38,7 +39,8 @@ const emit = defineEmits<{
   /** Le défilement approche d'un bord : le parent charge la suite (`down`) ou ce qui précède (`up`). */
   more: [direction: "up" | "down"];
 }>();
-const { t } = useI18n();
+const { t, locale, getLocaleMessage } = useI18n();
+const asmTexts = computed(() => ((getLocaleMessage(locale.value) as { asm?: AsmTexts }).asm ?? (getLocaleMessage("en") as { asm: AsmTexts }).asm));
 
 const root = ref<HTMLElement | null>(null);
 const rows = ref<HTMLElement | null>(null);
@@ -49,7 +51,7 @@ const rowOf = (address: number) => rows.value?.querySelector<HTMLElement>(`[data
 
 const kindOf = (l: AsmLine): JumpKind | null => jumpKind(l.mnemonic, l.operands, l.target !== undefined);
 const rowTitle = (l: AsmLine) => {
-  const doc = tooltip(l.mnemonic, l.operands, l.target !== undefined);
+  const doc = tooltip(l.mnemonic, l.operands, l.target !== undefined, asmTexts.value);
   return `${l.mnemonic} ${l.operands}${doc ? "\n" + doc : ""}`.trim();
 };
 

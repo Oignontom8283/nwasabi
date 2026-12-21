@@ -52,6 +52,8 @@ for (const key of used) if (!all.has(key)) problems.push(`utilisée mais absente
 const source = files.map((f) => readFileSync(f, "utf8")).join("\n");
 const prefixes = [...source.matchAll(/[`"']([\w.]+?)\.?\$\{/g)].map((m) => m[1]);
 const suffixes = [...source.matchAll(/\}(\w+)`/g)].map((m) => m[1]);
+// Groups read as a whole object, not key by key: `asm` (the tooltips of thumbDocs.ts, in AsmTable.vue).
+prefixes.push("asm");
 for (const key of all) {
   const written = source.includes(`"${key}"`) || source.includes(`'${key}'`) || source.includes(`\`${key}\``);
   const built = prefixes.some((p) => key === p || key.startsWith(`${p}.`)) || suffixes.some((s) => key.endsWith(s));
