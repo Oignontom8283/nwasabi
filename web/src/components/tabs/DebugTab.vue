@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// L'onglet Débogage : tous les outils pour comprendre ce que fait une application, sous une même barre de navigation.
+// The Debug tab: all the tools to understand what an application does, under a single navigation bar.
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ui } from "../../ui.js";
@@ -19,7 +19,7 @@ import SvcLogCard from "../SvcLogCard.vue";
 import WatchPoints from "../WatchPoints.vue";
 
 const { t } = useI18n();
-// La vue GDB passe par le serveur Nwasabi : sur une page hébergée ailleurs (site statique), elle n'est pas proposée.
+// The GDB view goes through the Nwasabi server: on a page hosted elsewhere (static site), it is not offered.
 const VIEWS = computed<DebugView[]>(() => {
   const views: DebugView[] = ["code", "source", "points", "watch", "console", "profile", "calls"];
   return server.active ? [...views, "gdb"] : views;
@@ -27,7 +27,7 @@ const VIEWS = computed<DebugView[]>(() => {
 const view = computed(() => (VIEWS.value.includes(ui.debugView) ? ui.debugView : "code"));
 const info = ref(false);
 
-// Les informations de débogage du code source se relisent à chaque nouvelle application : la vue Source en dépend.
+// The source-level debug information is read again for each new application: the Source view depends on it.
 const emulator = useEmu();
 watch(
   () => [emulator.state.appName, emulator.state.deviceSeq, emulator.state.loaded] as const,

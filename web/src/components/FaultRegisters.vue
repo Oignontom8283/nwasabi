@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Les registres de faute du processeur simulé (CFSR, HFSR, DFSR, MMFAR, BFAR) : ce qu'un débogueur lirait après un plantage sur
-// une vraie carte. Seuls les bits levés sont listés, avec leur explication.
+// The simulated processor's fault registers (CFSR, HFSR, DFSR, MMFAR, BFAR): what a debugger would read after a crash on
+// a real board. Only the set bits are listed, with their explanation.
 import { onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";
@@ -33,7 +33,7 @@ async function refresh() {
   });
 }
 onMounted(refresh);
-// Une faute arrête l'application : on relit à chaque arrêt.
+// A fault stops the application: we read again at each stop.
 watch(() => [state.stop, state.revision], refresh);
 
 const rows = (): Array<{ reg: string; value: number; bits: ReturnType<typeof setBits> }> => {

@@ -20,7 +20,7 @@ const { state, call, quiet } = emulator;
 
 interface FsFile {
   name: string;
-  /** "python", "system" ou "other" (le type précis après les deux-points est ignoré). */
+    /** "python", "system" or "other" (the precise type after the colon is ignored). */
   kind: string;
   size: number;
 }
@@ -29,7 +29,7 @@ const files = ref<FsFile[]>([]);
 const stats = ref<Reply | null>(null);
 const corrupt = ref<number | null>(null);
 const selected = ref("");
-// Sélection multiple : `marked` (Ctrl ou Cmd + clic, Maj + clic, rectangle dans l'espace libre) ; `selected` est le fichier ouvert dans l'éditeur.
+// Multiple selection: `marked` (Ctrl or Cmd + click, Shift + click, rectangle in free space); `selected` is the file open in the editor.
 const rowsBox = ref<HTMLElement | null>(null);
 const rows = useRowSelection<string>({ container: rowsBox, keys: () => files.value.map((f) => f.name), attribute: "data-file", parse: (raw) => raw });
 const marked = rows.selected;
@@ -39,12 +39,12 @@ const importInput = ref<HTMLInputElement | null>(null);
 const nfsInput = ref<HTMLInputElement | null>(null);
 let lastGeneration = -1;
 
-// L'éditeur : texte d'un script, ou aperçu d'un fichier opaque.
+// The editor: text of a script, or preview of an opaque file.
 const text = ref("");
 const original = ref("");
 const autoImport = ref(false);
 const originalAuto = ref(false);
-// Un fichier qui n'est pas un script se modifie en hexadécimal, sur une copie des octets : « Enregistrer » les écrit.
+// A file that is not a script is edited in hexadecimal, on a copy of the bytes: "Save" writes them.
 const buffer = shallowRef<Uint8Array>(new Uint8Array());
 const originalBuffer = shallowRef<Uint8Array>(new Uint8Array());
 const bufferVersion = ref(0);
@@ -125,8 +125,8 @@ async function save() {
   }
 }
 
-// Créer et renommer se font dans la liste même : une ligne de saisie à la place du nom. Entrée ou quitter la ligne
-// valide, Échap annule ; laisser le nom proposé le garde tel quel.
+// Creating and renaming happen in the list itself: an input row in place of the name. Enter or leaving the row
+// confirms, Esc cancels; leaving the proposed name keeps it as is.
 const editing = ref<{ mode: "new" | "rename"; name: string; value: string } | null>(null);
 let cancelled = false;
 
@@ -139,7 +139,7 @@ function startRename(file: FsFile) {
   editing.value = { mode: "rename", name: file.name, value: file.name };
 }
 
-// Vue rappelle la fonction de référence à chaque rendu : on ne sélectionne le nom qu'à la première fois.
+// Vue calls the reference function again at each render: we select the name only the first time.
 const focused = new WeakSet<HTMLInputElement>();
 function focusName(target: unknown) {
   const el = target as HTMLInputElement | null;
@@ -168,14 +168,14 @@ async function endEdit(commit: boolean) {
   } else {
     const wasOpen = selected.value === edit.name;
     const reply = await call({ cmd: "fs_rename", from: edit.name, to: name });
-    // Le fichier ouvert garde son éditeur (et ce qu'on y a tapé) sous son nouveau nom : la liste se relit après.
+        // The open file keeps its editor (and what was typed in it) under its new name: the list is read again afterwards.
     if (reply.ok && wasOpen) selected.value = name;
     await fail(reply);
   }
 }
 
 function editKey(event: KeyboardEvent) {
-  event.stopPropagation(); // ni Suppr ni F2 ni les flèches ne doivent agir sur la ligne pendant la saisie
+  event.stopPropagation(); // neither Delete nor F2 nor the arrows must act on the row while typing
   if (event.key === "Enter") (event.target as HTMLInputElement).blur();
   else if (event.key === "Escape") {
     cancelled = true;
@@ -192,7 +192,7 @@ function editBlur() {
 
 const targets = (file: FsFile) => (marked.value.has(file.name) ? files.value.filter((f) => marked.value.has(f.name)) : [file]);
 
-/** Supprime des fichiers ; Maj enfoncé : sans demander confirmation. */
+/** Deletes files; with Shift held: without asking for confirmation. */
 async function remove(list: FsFile[], skipConfirm = false) {
   if (!list.length) return;
   const question = list.length === 1 ? t("files.confirmDelete", { name: list[0]?.name ?? "" }) : t("files.confirmDeleteMany", { n: list.length });
@@ -209,7 +209,7 @@ async function clearAll() {
 }
 
 function rowClick(event: MouseEvent, file: FsFile) {
-  if (rows.wasDrag() || getSelection()?.toString()) return; // la fin d'un rectangle (ou d'une sélection de texte) n'est pas un clic
+  if (rows.wasDrag() || getSelection()?.toString()) return; // the end of a rectangle (or of a text selection) is not a click
   if (event.ctrlKey || event.metaKey || event.shiftKey) rows.click(file.name, event);
   else select(file);
 }
@@ -218,13 +218,13 @@ async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
-    /* le presse-papiers peut être refusé */
+    /* the clipboard may be refused */
   }
 }
 
 async function downloadFile(file: FsFile) {
   if (file.kind === "python") {
-    // Le texte du script, sans l'octet d'importation automatique ni le zéro final.
+        // The script's text, without the auto-import byte nor the final zero.
     const script = await call({ cmd: "fs_read", name: file.name, python: true });
     if (script.ok) download(file.name, script.text ?? "", "text/x-python");
     return;
@@ -236,7 +236,7 @@ async function downloadFile(file: FsFile) {
 async function importFiles(event: Event) {
   const input = event.target as HTMLInputElement;
   for (const file of input.files ?? []) {
-    // Un script est écrit comme tel (la calculatrice range un octet d'importation automatique avant le texte et un zéro après).
+        // A script is written as such (the calculator stores an auto-import byte before the text and a zero after).
     const request = file.name.endsWith(".py")
       ? { cmd: "fs_write", name: file.name, python: true, text: await file.text(), auto_import: false }
       : { cmd: "fs_write", name: file.name, content: toBase64(await readBytes(file)) };
@@ -262,7 +262,7 @@ async function importNfs(event: Event) {
     message.value = t("errors.json", { source: file.name });
     return;
   }
-  // Les contenus donnés par un lien `"link:…"` sont téléchargés (adresses relatives à la page).
+    // Contents given by a `"link:…"` link are downloaded (addresses relative to the page).
   try {
     document = await resolveLinks(document);
   } catch (error) {
@@ -311,7 +311,7 @@ const ICON = (f: FsFile) => (f.kind === "python" ? "python" : f.kind === "system
 
 let stopPolling = () => {};
 onMounted(() => {
-  // L'application modifie le stockage en direct : on interroge la « génération » régulièrement.
+    // The application changes the storage live: we poll the "generation" regularly.
   stopPolling = poll(() => refresh(), 400);
 });
 onBeforeUnmount(() => stopPolling());

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Fenêtre qui s'ouvre quand l'application s'arrête sur une faute : ce qui s'est passé en clair, l'instruction fautive, l'état des
-// registres, et un bouton pour l'examiner dans le débogueur.
+// Window that opens when the application stops on a fault: what happened in plain words, the faulting instruction, the state of the
+// registers, and a button to examine it in the debugger.
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";
@@ -29,7 +29,7 @@ const stop = computed(() => state.stop as Record<string, unknown> | null);
 const kind = computed(() => String(stop.value?.fault ?? ""));
 const num = (key: string) => Number(stop.value?.[key] ?? 0);
 
-/** Adresse de l'instruction fautive : celle de la faute, sinon `pc` (laissé sur l'instruction par le processeur). */
+/** Address of the faulting instruction: that of the fault, otherwise `pc` (left on the instruction by the processor). */
 const pc = ref(0);
 
 onMounted(async () => {

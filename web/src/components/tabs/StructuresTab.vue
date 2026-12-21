@@ -36,11 +36,11 @@ const ADDRESS_KEY = /address|base|start|end|header|entry|stack|draw_string|flash
 
 interface Field {
   name: string;
-  value: any; // JSON hétérogène relu depuis la mémoire
+  value: any; // heterogeneous JSON read back from memory
   kind: "range" | "string" | "address" | "number" | "boolean" | "null";
 }
 
-/** Les champs de la section choisie, à plat : { name, value, kind }. */
+/** The fields of the chosen section, flattened: { name, value, kind }. */
 const fields = computed((): Field[] => {
   const data = info.value;
   if (!data) return [];
@@ -78,7 +78,7 @@ async function copy(text: unknown) {
   try {
     await navigator.clipboard.writeText(String(text));
   } catch {
-    /* le presse-papiers peut être refusé */
+    /* the clipboard may be refused */
   }
 }
 const textOf = (f: Field) => (f.kind === "range" ? `${hex0x(f.value.start)}-${hex0x(f.value.end)}` : f.kind === "address" ? hex0x(f.value) : String(f.value));

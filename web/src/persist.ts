@@ -1,7 +1,7 @@
-// Conserver les fichiers de la calculatrice dans le navigateur (réglage facultatif, désactivé par défaut) : à chaque
-// modification ils sont copiés (au format `.nfs`) dans le stockage du site, et remis dans chaque appareil neuf.
-// Ils sont partagés par tout ce qui tourne sur ce site, dans ce navigateur ; l'utilisateur peut tout effacer.
-// En les activant on demande aussi au navigateur de rendre le stockage « persistant » (il ne l'efface plus de lui-même).
+// Keeping the calculator's files in the browser (optional setting, off by default): on each
+// change they are copied (in `.nfs` format) into the site's storage, and put back into each new device.
+// They are shared by everything running on this site, in this browser; the user can erase everything.
+// Turning it on also asks the browser to make the storage "persistent" (it no longer clears it by itself).
 
 import { reactive } from "vue";
 import type { Emulator } from "./emulator.js";
@@ -9,7 +9,7 @@ import { clearRecent } from "./recent.js";
 import { remember } from "./util.js";
 import { poll } from "./poll.js";
 
-/** Un document `.nfs` : seul ce que ce module lit est décrit. */
+/** A `.nfs` document: only what this module reads is described. */
 interface Nfs {
   files?: unknown[];
 }
@@ -20,11 +20,11 @@ const POLL_MS = 1000;
 
 export const keep = reactive({
   enabled: remember.get<boolean | null>(ENABLED, null) === true,
-  /** Le navigateur a-t-il accordé le stockage persistant ? `null` : pas demandé ou pas pris en charge. */
+  /** Did the browser grant persistent storage? `null`: not requested or not supported. */
   persistent: null as boolean | null,
-  /** Ce qui est conservé : nombre de fichiers et taille du stockage utilisée, ou `null`. */
+  /** What is kept: number of files and size of the storage used, or `null`. */
   stored: summary(remember.get<Nfs | null>(KEY, null)),
-  /** Le dernier enregistrement a échoué (stockage plein ou bloqué) ? */
+  /** Did the last save fail (storage full or blocked)? */
   failed: false,
 });
 
@@ -38,42 +38,42 @@ let lastGeneration = -1;
 let lastDevice = -1;
 let stopPolling: () => void = () => {};
 
-/** Donne à l'émulateur les fichiers à remettre dans chaque appareil neuf (il le fait lui-même, avant la première image). */
+/** Gives the emulator the files to put back into each new device (it does it itself, before the first frame). */
 function offerKept(): void {
   emulator?.setKept(keep.enabled ? remember.get<Nfs | null>(KEY, null) : null);
 }
 
 async function save() {
   if (!keep.enabled || !emulator?.state.ready) return;
-  // La « génération » des fichiers repart de zéro dans chaque appareil neuf : elle ne se compare qu'au sein du même appareil.
+  // The files' "generation" starts again from zero in each new device: it is compared only within the same device.
   const device = emulator.state.deviceSeq;
   const list = await emulator.quiet({ cmd: "fs_list" });
   if (!list.ok || (list.generation === lastGeneration && device === lastDevice)) return;
   const reply = await emulator.quiet({ cmd: "fs_export" });
-  // Le réglage a pu changer pendant ces échanges : on n'écrit pas ce qu'on vient d'interdire ou d'effacer.
+  // The setting may have changed during these exchanges: we do not write what we have just forbidden or erased.
   if (!reply.ok || !keep.enabled) return;
   const stored = remember.set(KEY, reply.nfs);
   keep.failed = !stored;
   keep.stored = summary(reply.nfs);
-  // Un enregistrement raté (stockage plein) sera réessayé au relevé suivant.
+  // A failed save (storage full) will be retried at the next poll.
   if (stored) {
     lastGeneration = list.generation;
     lastDevice = device;
   }
 }
 
-/** Branche la conservation sur l'émulateur : à appeler une fois. */
+/** Plugs the persistence into the emulator: to call once. */
 export function attachPersistence(target: Emulator): void {
   emulator = target;
   offerKept();
-  // Une modification faite dans l'onglet Fichiers est copiée tout de suite, sans attendre le relevé suivant : recharger la page juste
-  // après ne doit rien perdre.
+  // A change made in the Files tab is copied right away, without waiting for the next poll: reloading the page just
+  // after must lose nothing.
   target.onFilesChanged(() => void save());
   stopPolling();
   stopPolling = poll(save, POLL_MS);
 }
 
-/** Le visiteur n'a pas encore répondu : le site pose la question à la première visite. */
+/** The visitor has not answered yet: the site asks the question on the first visit. */
 export const needsAnswer = (): boolean => remember.get<boolean | null>(ENABLED, null) === null;
 
 export async function enableKeeping() {
@@ -95,13 +95,13 @@ export function disableKeeping() {
   offerKept();
 }
 
-/** Efface les fichiers conservés (pas ceux de l'appareil en cours). */
+/** Erases the kept files (not those of the current device). */
 export async function clearKept() {
   remember.remove(KEY);
   void clearRecent();
   keep.stored = null;
   offerKept();
-  // Ce qui est dans l'appareil en cours n'est pas recopié tout de suite : seule une modification le fera.
+  // What is in the current device is not copied again right away: only a change will do it.
   lastGeneration = (await emulator?.quiet({ cmd: "fs_list" }))?.generation ?? -1;
   lastDevice = emulator?.state.deviceSeq ?? -1;
 }

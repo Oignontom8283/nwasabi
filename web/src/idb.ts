@@ -1,6 +1,6 @@
-// Petit stockage clé-valeur dans IndexedDB : pour ce qui est trop gros pour `localStorage` (états enregistrés, applications
-// récentes). Toutes les fonctions rendent `null` ou `false` au lieu de lever une erreur quand le stockage est indisponible
-// (navigation privée, stockage bloqué) : l'interface s'en passe.
+// Small key-value storage in IndexedDB: for what is too big for `localStorage` (saved states, recent applications).
+// All functions return `null` or `false` instead of throwing when storage is unavailable
+// (private browsing, blocked storage): the interface does without.
 
 const DB = "nwasabi";
 const STORE = "kv";
@@ -25,7 +25,7 @@ async function run<T>(mode: IDBTransactionMode, task: (store: IDBObjectStore) =>
   return new Promise((resolve) => {
     try {
       const request = task(db.transaction(STORE, mode).objectStore(STORE));
-      // La connexion se ferme après chaque opération : elles ne s'accumulent pas et ne bloquent pas une future version de la base.
+      // The connection closes after each operation: they do not pile up and do not block a future version of the database.
       request.onsuccess = () => (db.close(), resolve(request.result));
       request.onerror = () => (db.close(), resolve(null));
     } catch {

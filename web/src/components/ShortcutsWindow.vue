@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// La liste des raccourcis clavier, par thème : on la trouve dans la palette de commandes (Ctrl + K) ou avec la touche « ? ».
+// The keyboard shortcuts list, by theme: it is found in the command palette (Ctrl + K) or with the "?" key.
 import { useI18n } from "vue-i18n";
 import { SHORTCUTS } from "../shortcuts.js";
 import FloatingWindow from "./FloatingWindow.vue";

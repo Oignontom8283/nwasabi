@@ -36,14 +36,14 @@ provide("emulator", emulator);
 const { state } = emulator;
 
 let dataBytes: Uint8Array | null = null;
-/** Le mapping en vigueur est celui d'une application, et le mapping général à rétablir ensuite. */
+/** The key mapping in effect is that of an application; the general mapping is to be restored afterwards. */
 let appMap = false;
 let generalMap: KeyMap | null = null;
 let lastApp: { bytes: Uint8Array; name: string } | null = null;
-/** Les octets à placer en flash à côté de l'application (document `.nfd`), s'il y en a. */
+/** The bytes to place in flash next to the application (`.nfd` document), if any. */
 let flashDoc: unknown = null;
 
-// ---- ce que l'on charge ----------------------------------------------------------------------------
+// ---- what is loaded ----------------------------------------------------------------------------
 
 function fail(message: string) {
   state.error = message;
@@ -51,7 +51,7 @@ function fail(message: string) {
 
 async function loadApp(bytes: Uint8Array, name: string) {
   lastApp = { bytes, name };
-  // Le mapping propre à l'application, s'il existe ; en le quittant on revient au mapping général.
+    // The application's own mapping, if there is one; when leaving it we go back to the general mapping.
   const own = loadAppKeymap(name);
   if (own) {
     if (!appMap) generalMap = emulator.keymap();
@@ -76,7 +76,7 @@ async function loadData(bytes: Uint8Array, name: string) {
   if (lastApp) await emulator.load(lastApp.bytes, lastApp.name, dataBytes, flashDoc);
 }
 
-/** Des octets à placer en flash (fichier `.nfd`) ; l'application chargée est relancée avec eux. */
+/** Bytes to place in flash (`.nfd` file); the loaded application is restarted with them. */
 async function loadFlashText(text: string, source: string, base?: string): Promise<boolean> {
   const document = await readDocument(text, source, base);
   if (!document) return false;
@@ -89,7 +89,7 @@ async function loadFlashText(text: string, source: string, base?: string): Promi
 function loadKeymapText(text: string, source: string): boolean {
   try {
     emulator.setKeyMap(KeyMap.parse(text));
-    // Un mapping chargé à la main devient le mapping général : on ne le remplacera pas par un plus ancien en changeant d'application.
+        // A mapping loaded by hand becomes the general mapping: it will not be replaced by an older one when changing application.
     appMap = false;
     generalMap = null;
     state.error = "";
@@ -109,7 +109,7 @@ function parseJson(text: string, source: string): unknown {
   }
 }
 
-/** Un document JSON, ses liens `"link:…"` suivis (relatifs à `base`, la page par défaut) ; `null` après une erreur affichée. */
+/** A JSON document, its `"link:…"` links followed (relative to `base`, the page by default); `null` after a displayed error. */
 async function readDocument(text: string, source: string, base?: string): Promise<unknown> {
   const document = parseJson(text, source);
   if (!document) return null;
@@ -126,7 +126,7 @@ async function loadStateText(text: string, source: string, base?: string): Promi
   if (!document) return false;
   const ok = (await emulator.restore(document)) ?? false;
   if (ok) {
-    lastApp = null; // le dump porte son application ; « Relancer » la reprend du lecteur
+    lastApp = null; // the dump carries its application; "Restart" takes it back from the player
     state.error = "";
   }
   return ok;
@@ -143,7 +143,7 @@ async function loadFilesText(text: string, source: string, base?: string): Promi
   return reply.ok;
 }
 
-/** Charge un fichier d'après son extension. */
+/** Loads a file according to its extension. */
 async function openFile(file: File): Promise<unknown> {
   const name = file.name;
   const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
@@ -152,7 +152,7 @@ async function openFile(file: File): Promise<unknown> {
   if (ext === "nds") return loadStateText(await file.text(), name);
   if (ext === "nfs") return loadFilesText(await file.text(), name);
   if (ext === "nfd") return loadFlashText(await file.text(), name);
-  // L'application attend des données externes : tout autre fichier en est une.
+    // The application expects external data: any other file is some.
   if (state.needsData) return loadData(await readBytes(file), name);
   fail(t("errors.unknownFile", { name }));
 }
@@ -170,7 +170,7 @@ function onDrop(event: DragEvent) {
   for (const file of event.dataTransfer?.files ?? []) openFile(file);
 }
 
-// ---- adresse de la page et serveur -----------------------------------------------------------------
+// ---- page address and server -----------------------------------------------------------------
 
 function describe(error: unknown): string {
   if (error instanceof Base64Error) return t("errors.base64", { param: error.param });
@@ -200,7 +200,7 @@ async function loadFromAddress() {
 
 const decode = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
-/** L'application du serveur (`--nwa`, `--data`) ; `initial` : premier chargement, qui fixe aussi le modèle. */
+/** The server's application (`--nwa`, `--data`); `initial`: first load, which also sets the model. */
 async function serverApp(initial: boolean) {
   const got = await fetchPart("__nwasabi/preload");
   if (got && "error" in got) return fail(got.error);
@@ -213,7 +213,7 @@ async function serverApp(initial: boolean) {
   await loadApp(decode(preload.nwa), preload.name);
 }
 
-/** Une partie de ce que le serveur donne : l'application, les octets en flash `.nfd`, le mapping `.nmk`, les fichiers `.nfs` ou l'état `.nds`. */
+/** A part of what the server provides: the application, the `.nfd` flash bytes, the `.nmk` mapping, the `.nfs` files or the `.nds` state. */
 async function serverPart(part: Part) {
   if (part === "app") return serverApp(false);
   const got = await fetchPart(`__nwasabi/${part}`);
@@ -227,13 +227,13 @@ async function serverPart(part: Part) {
   else loadKeymapText(text, source);
 }
 
-/** Ce que le serveur `nwasabi` précharge (`--nwa`, `--flash`, `--nmk`, `--nfs`, `--nds`) ; une page hébergée ailleurs n'a rien. */
+/** What the `nwasabi` server preloads (`--nwa`, `--flash`, `--nmk`, `--nfs`, `--nds`); a page hosted elsewhere has nothing. */
 async function loadFromServer() {
   await baseline();
   // With `--gdb`, the server has already loaded the app, its flash data, the state and the files: only the key mapping
   // (which lives in the page) is loaded here, and a page that opens restarts nothing.
   if (!state.server) {
-    await serverPart("flash"); // avant l'application : elle se lance avec
+    await serverPart("flash"); // before the application: it starts with it
     await serverApp(true);
     for (const part of ["nds", "nfs"] as const) await serverPart(part);
   }
@@ -243,10 +243,10 @@ async function loadFromServer() {
   watch((part) => (byServer(part) ? undefined : serverPart(part)), () => ui.autoReload || server.autoReload);
 }
 
-// ---- clavier global, plein écran, onglet caché -----------------------------------------------------
+// ---- global keyboard, full screen, hidden tab -----------------------------------------------------
 
-// En plein écran, Espace quitte et n'est jamais donné à l'application (même s'il est dans le mapping).
-/** Fait ce que dit le raccourci ; rend faux s'il n'y a rien à faire (alors la touche garde son effet habituel). */
+// In full screen, Space exits and is never given to the application (even if it is in the mapping).
+/** Does what the shortcut says; returns false if there is nothing to do (then the key keeps its usual effect). */
 function runShortcut(id: ShortcutId): boolean {
   const loaded = state.loaded;
   switch (id) {
@@ -268,22 +268,22 @@ function runShortcut(id: ShortcutId): boolean {
 }
 
 function onKeyCapture(event: KeyboardEvent) {
-  // Ctrl + K (ou Cmd + K) ouvre la palette de commandes.
+    // Ctrl + K (or Cmd + K) opens the command palette.
   if ((event.ctrlKey || event.metaKey) && event.code === "KeyK") {
     event.preventDefault();
     if (event.type === "keydown") palette.value = !palette.value;
     return;
   }
-  // « ? » ouvre la liste des raccourcis (sauf dans un champ de saisie ou sur la calculatrice).
+    // "?" opens the shortcuts list (except in an input field or on the calculator).
   if (event.key === "?" && event.type === "keydown" && !event.altKey && !event.ctrlKey && !(event.target as Element | null)?.closest?.("input, textarea, select, [contenteditable], [data-calc-key], [data-keep-keys]")) {
     event.preventDefault();
     shortcutsOpen.value = !shortcutsOpen.value;
     return;
   }
-  // Les raccourcis Ctrl + touche (voir `shortcuts.ts`).
+    // The Ctrl + key shortcuts (see `shortcuts.ts`).
   const shortcut = event.type === "keydown" ? shortcutOf(event) : null;
   if (shortcut && runShortcut(shortcut)) {
-    // La touche ne doit pas aussi presser la touche de la calculatrice qu'elle représente.
+        // The key must not also press the calculator key it represents.
     event.preventDefault();
     event.stopPropagation();
     return;
@@ -295,9 +295,9 @@ function onKeyCapture(event: KeyboardEvent) {
   }
 }
 
-// Quand l'onglet est caché, le navigateur suspend l'animation : on met la simulation en pause pour que
-// l'application ne voie pas le temps passer, et on la reprend au retour (sauf si elle était déjà
-// en pause). C'est une décision de cette interface, pas de la bibliothèque.
+// When the tab is hidden, the browser suspends the animation: we pause the simulation so that
+// the application does not see time pass, and resume it on return (unless it was already
+// paused). This is a decision of this interface, not of the library.
 let pausedByTab = false;
 function onVisibility() {
   if (state.server) return; // run by the server (`--gdb`): it keeps its pace, a debugger may be driving it
@@ -315,7 +315,7 @@ const onResize = () => {
   ui.winWidth = innerWidth;
   ui.winHeight = innerHeight;
 };
-// Les écouteurs de la page entière : `useEventListener` les retire tout seul quand le composant disparaît.
+// The page-wide listeners: `useEventListener` removes them by itself when the component disappears.
 useEventListener(window, "resize", onResize);
 useEventListener(window, "keydown", onKeyCapture, true);
 useEventListener(window, "keyup", onKeyCapture, true);
@@ -326,13 +326,13 @@ onMounted(async () => {
   attachPersistence(emulator);
   void refreshQuick();
   void refreshRecent();
-  // Les champs de saisie, listes, éditeurs et touches de la calculatrice gardent le clavier pour eux.
+    // Input fields, lists, editors and calculator keys keep the keyboard for themselves.
   detachKeyboard = emulator.attachKeyboard(window, (e) =>
     !!(e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable], dialog, [data-calc-key], [data-keep-keys]"),
   );
   await loadFromServer();
   await loadFromAddress();
-  // Première visite : le site demande s'il peut conserver les fichiers de la calculatrice dans ce navigateur.
+    // First visit: the site asks whether it may keep the calculator's files in this browser.
   if (needsAnswer()) {
     const yes = await confirmDialog(t("keepPrompt.message"), { title: t("keepPrompt.title"), accept: t("keepPrompt.accept"), cancel: t("keepPrompt.decline") });
     if (yes) await enableKeeping();
@@ -347,7 +347,7 @@ onBeforeUnmount(() => {
 
 const stageStyle = computed(() => ({ right: ui.panelOpen && !isNarrow() ? `${panelPixels()}px` : "0px" }));
 
-// Le titre de l'onglet du navigateur porte le nom de l'application : on retrouve la bonne parmi plusieurs onglets.
+// The browser tab's title carries the application's name: the right one can be found among several tabs.
 watchValue(
   () => (state.loaded && state.appName ? `${state.appName} — Nwasabi` : "Nwasabi"),
   (title) => (document.title = title),
@@ -356,7 +356,7 @@ watchValue(
 
 const palette = ref(false);
 const shortcutsOpen = ref(false);
-// La fenêtre de faute s'ouvre à chaque nouvel arrêt sur une faute (et pas quand on rouvre le même arrêt).
+// The fault window opens on each new stop on a fault (and not when the same stop is reopened).
 const faultOpen = ref(false);
 watchValue(
   () => state.stop,
@@ -448,7 +448,7 @@ provide("pick", pick);
 <style scoped>
 .app { height: 100%; display: flex; flex-direction: column; }
 .workspace { position: relative; flex: 1; min-height: 0; overflow: hidden; }
-/* La calculatrice est centrée dans la zone qui reste : toute la largeur quand le grand panneau est fermé. */
+/* The calculator is centered in the remaining area: the whole width when the large panel is closed. */
 .stage { position: absolute; left: 0; top: 0; bottom: 0; padding: 10px; }
 .fit { width: 100%; height: 100%; container-type: size; display: grid; place-items: center; }
 .tools-fab { position: absolute; right: 12px; bottom: 12px; z-index: 10; box-shadow: var(--shadow); }

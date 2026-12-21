@@ -1,9 +1,9 @@
-// Instantanés de la mémoire : on photographie les zones modifiables (RAM), puis on compare avec l'état du moment pour voir
-// ce qui a changé, par plage d'octets.
+// Memory snapshots: we photograph the writable areas (RAM), then compare with the current state to see
+// what changed, by byte range.
 
 export interface Snapshot {
   takenAt: number;
-  /** Une copie par zone : adresse de départ et octets. */
+  /** One copy per area: start address and bytes. */
   parts: Array<{ base: number; bytes: Uint8Array }>;
 }
 
@@ -14,7 +14,7 @@ export interface Change {
   after: Uint8Array;
 }
 
-/** Les plages d'octets qui diffèrent entre deux copies de la même zone. Des différences séparées de moins de `gap` octets forment une plage. */
+/** The byte ranges that differ between two copies of the same area. Differences less than `gap` bytes apart form one range. */
 export function diffBytes(base: number, before: Uint8Array, after: Uint8Array, gap = 4): Change[] {
   const changes: Change[] = [];
   const length = Math.min(before.length, after.length);
@@ -35,7 +35,7 @@ export function diffBytes(base: number, before: Uint8Array, after: Uint8Array, g
   return changes;
 }
 
-/** Toutes les différences entre un instantané et l'état actuel (mêmes zones, dans le même ordre). */
+/** All the differences between a snapshot and the current state (same areas, same order). */
 export function compare(snapshot: Snapshot, now: Array<{ base: number; bytes: Uint8Array }>): Change[] {
   return snapshot.parts.flatMap((part, i) => (now[i] ? diffBytes(part.base, part.bytes, now[i].bytes) : []));
 }

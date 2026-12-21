@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// Représentation horizontale de la mémoire : les zones côte à côte, ce qu'elles contiennent, les repères des
-// structures principales (qui renvoient à l'onglet « Structures »), et ce qui est réel ou simulé.
+// Horizontal representation of memory: the areas side by side, what they contain, the markers of the
+// main structures (which refer to the "Structures" tab), and what is real or simulated.
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { showInMemory, showStructure } from "../ui.js";
 import { formatBytes, hex0x } from "../util.js";
 
-// Les données viennent des réponses JSON du module (`regions`, `inspect`, `usage`) : leurs champs ne sont pas typés.
+// The data come from the module's JSON answers (`regions`, `inspect`, `usage`): their fields are not typed.
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const props = defineProps<{ regions: Json[]; structures: Json | null; app: Json | null; usage: Json | null }>();
 const { t, locale } = useI18n();
@@ -18,13 +18,13 @@ interface Region {
   kind: string;
 }
 interface Block extends Region {
-  /** Largeur de la zone sur la carte, en % de la largeur totale. */
+    /** Width of the area on the map, in % of the total width. */
   width: number;
 }
 interface Segment {
   start: number;
   end: number;
-  /** "real" (comme sur la calculatrice) ou "simulated" (fabriqué par l'émulateur). */
+    /** "real" (as on the calculator) or "simulated" (made by the emulator). */
   kind: "real" | "simulated";
   label: string;
   cls: string;
@@ -40,17 +40,17 @@ interface Marker {
   section: string;
   label: string;
   address: number;
-  /** Position sur la carte, en % de la largeur. */
+    /** Position on the map, in % of the width. */
   left: number;
-  /** Fin de la plage sur la carte (en %), pour une structure qui a une étendue ; `null` pour un simple repère. */
+    /** End of the range on the map (in %), for a structure that has an extent; `null` for a simple marker. */
   end: number | null;
-  /** Taille de la plage, en octets. */
+    /** Size of the range, in bytes. */
   size: number | null;
 }
 interface Entry {
   section: string;
   label: string;
-  /** Adresse, ou plage `début → fin · taille`. */
+    /** Address, or range `start → end · size`. */
   where: string;
 }
 interface Tip {
@@ -61,7 +61,7 @@ interface Tip {
   y: number;
 }
 
-// Largeur d'une zone : logarithmique, pour que la petite RAM du noyau reste visible à côté des 8 Mio de flash.
+// Width of an area: logarithmic, so that the kernel's small RAM stays visible next to the 8 MiB of flash.
 const blocks = computed((): Block[] => {
   const sorted = [...(props.regions as Region[])].sort((a, b) => a.base - b.base);
   const weights = sorted.map((r) => Math.max(6, Math.log2(r.size) - 9));
@@ -69,8 +69,8 @@ const blocks = computed((): Block[] => {
   return sorted.map((r, i) => ({ ...r, width: ((weights[i] ?? 0) / total) * 100 }));
 });
 
-// Les segments connus, avec leur nature : "real" (ce que voit la calculatrice : code de l'application, sa RAM, ses fichiers)
-// ou "simulated" (fabriqué par l'émulateur : en-têtes et tables du système, RAM du noyau, mémoires du système).
+// The known segments, with their nature: "real" (what the calculator sees: application code, its RAM, its files)
+// or "simulated" (made by the emulator: system headers and tables, kernel RAM, system memories).
 function segments(): Segment[] {
   const out: Segment[] = [];
   const s = props.structures;
@@ -108,8 +108,8 @@ const markers = computed(() => {
   return list.flatMap(([section, label, address]) => (typeof address === "number" ? [{ section, label, address }] : []));
 });
 
-// Les repères au-dessus de la carte : un trait par structure (une accolade quand elle a une étendue, comme les fichiers) ;
-// ceux qui se toucheraient sont fusionnés en un seul libellé.
+// The markers above the map: one stroke per structure (a brace when it has an extent, like the files);
+// those that would touch are merged into a single label.
 function positionOf(address: number): number | null {
   const index = blocks.value.findIndex((b) => address >= b.base && address < b.base + b.size);
   const block = blocks.value[index];
@@ -117,7 +117,7 @@ function positionOf(address: number): number | null {
   const before = blocks.value.slice(0, index).reduce((sum, b) => sum + b.width, 0);
   return before + ((address - block.base) / block.size) * block.width;
 }
-const MERGE = 14; // écart minimal entre deux libellés, en % de la largeur
+const MERGE = 14; // minimum gap between two labels, in % of the width
 const align = (left: number) => (left < 12 ? "start" : left > 88 ? "end" : "mid");
 function located(): Marker[] {
   const sizes: Record<string, number | undefined> = { storage: props.structures?.storage?.size };
@@ -132,8 +132,8 @@ const entryOf = (m: Marker): Entry => ({
   label: m.label,
   where: m.size ? `${hex0x(m.address)} → ${hex0x(m.address + m.size - 1)} · ${formatBytes(m.size, locale.value)}` : hex0x(m.address),
 });
-// Les repères ponctuels proches sont fusionnés en un seul libellé (qui déroule la liste de ce qu'il regroupe) ; les plages
-// (les fichiers) ne le sont jamais : elles ont leur libellé sur une ligne à elles, relié à leur accolade par un trait.
+// Nearby point markers are merged into a single label (which unrolls the list of what it groups); the ranges
+// (the files) never are: they have their label on a line of their own, linked to their brace by a stroke.
 const marks = computed(() => {
   const points = located()
     .filter((m) => m.end === null)
@@ -167,7 +167,7 @@ function layout(block: Block, onlyReal = false): Placed[] {
   });
 }
 
-// ---- l'infobulle qui suit la souris ----------------------------------------------------------------
+// ---- the tooltip that follows the mouse ----------------------------------------------------------------
 
 const root = ref<HTMLElement | null>(null);
 const tip = ref<Tip | null>(null);
@@ -294,7 +294,7 @@ const blockTip = (b: Block): Omit<Tip, "x" | "y"> => ({
 .mark.start .lab { transform: none; left: -6px; }
 .mark.end .lab { transform: none; left: auto; right: -6px; }
 .mark .stem { position: absolute; left: 0; top: 18px; bottom: 0; width: 1px; background: var(--muted); }
-/* Une plage : libellé sur la ligne du bas, trait vertical jusqu'au milieu de l'accolade. */
+/* A range: label on the bottom line, vertical stroke to the middle of the brace. */
 .range { position: absolute; bottom: 0; height: 44px; min-width: 6px; }
 .range .lab { position: absolute; top: 0; left: 50%; transform: translateX(-50%); }
 .range.start .lab { left: 0; transform: none; }
@@ -304,7 +304,7 @@ const blockTip = (b: Block): Omit<Tip, "x" | "y"> => ({
 .range:hover .brace, .mark:hover .stem { border-color: var(--accent); background-color: var(--accent); }
 .range:hover .brace { background-color: transparent; }
 .range:hover .rstem { background: var(--accent); }
-/* La liste qui se déroule sous le libellé : une barre verte courte en haut, comme une fiche. */
+/* The list that unrolls under the label: a short green bar at the top, like a card. */
 .pop { display: none; position: absolute; z-index: 6; top: 18px; min-width: 210px; padding: 6px 0 4px; background: var(--surface); color: var(--text); border: 1px solid var(--text); border-radius: 3px; box-shadow: 3px 3px 0 rgb(0 0 0 / 18%); }
 .pop::before { content: ""; position: absolute; left: -1px; top: -1px; width: 40px; height: 3px; background: var(--accent); }
 .mark .pop { left: 0; transform: translateX(-50%); }
@@ -319,7 +319,7 @@ const blockTip = (b: Block): Omit<Tip, "x" | "y"> => ({
 .pop .muted { font-size: 11px; }
 .title { margin: 6px 0 2px; font-size: 12px; color: var(--muted); }
 .title.second { margin-top: 20px; }
-/* Un seul rectangle arrondi par carte ; les zones de la mémoire y sont côte à côte, séparées d'un trait. */
+/* A single rounded rectangle per map; the memory areas sit side by side in it, separated by a stroke. */
 .strip { display: flex; height: 32px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; background: var(--surface-2); }
 .block { position: relative; flex: none; background: var(--surface-2); }
 .block + .block { border-left: 2px solid var(--surface); }
@@ -342,7 +342,7 @@ const blockTip = (b: Block): Omit<Tip, "x" | "y"> => ({
 .structs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .structs button { font-size: 12px; }
 .note { margin: 14px 0 0; font-size: 12px; }
-/* L'infobulle : une boîte carrée, avec une petite pointe vers le curseur, qui suit la souris. */
+/* The tooltip: a square box, with a small tip toward the cursor, that follows the mouse. */
 .tip {
   position: absolute; z-index: 5; width: 262px; display: grid; gap: 3px; padding: 7px 9px; pointer-events: none; font-size: 12px; line-height: 1.35;
   background: var(--surface); color: var(--text); border: 1px solid var(--text); border-radius: 3px; box-shadow: 3px 3px 0 rgb(0 0 0 / 18%);

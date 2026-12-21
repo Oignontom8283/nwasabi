@@ -1,19 +1,19 @@
-// Les messages entre la page et le fil d'exécution qui fait tourner l'émulation (`emulator.worker.ts`).
-// L'émulation occupe un processeur presque entier quand l'application calcule sans attendre : sur le fil de la page,
-// elle figerait toute l'interface. Elle tourne donc dans un Worker ; la page lui parle par ces messages et reçoit en
-// retour les changements de l'état du lecteur. L'écran est dessiné par le Worker lui-même (OffscreenCanvas), puis envoyé à la page image par image.
+// The messages between the page and the thread that runs the emulation (`emulator.worker.ts`).
+// The emulation takes almost a whole processor when the application computes without waiting: on the page's thread,
+// it would freeze the whole interface. It therefore runs in a Worker; the page talks to it with these messages and receives
+// the changes of the player's state in return. The screen is drawn by the Worker itself (OffscreenCanvas), then sent to the page frame by frame.
 
 import type { PlayerState, Reply, Request } from "@nwasabi/js";
 
-/** Les champs de l'état du lecteur qui ont changé, plus les mesures de vitesse que le Worker ajoute. */
+/** The player state fields that changed, plus the speed measurements the Worker adds. */
 export type StatePatch = Partial<PlayerState> & {
-  /** Millions d'instructions émulées par seconde, mesurés sur la dernière demi-seconde (0 en pause). */
+  /** Millions of emulated instructions per second, measured over the last half second (0 when paused). */
   mips?: number;
-  /** L'émulation n'a pas pu suivre le modèle émulé pendant la dernière demi-seconde. */
+  /** The emulation could not keep up with the emulated model during the last half second. */
   slow?: boolean;
 };
 
-/** Les méthodes du lecteur que la page peut appeler. */
+/** The player methods the page can call. */
 export type PlayerMethod =
   | "load"
   | "restart"
@@ -30,27 +30,27 @@ export type PlayerMethod =
   | "dump"
   | "restore";
 
-/** Ce que la page offre au Worker : il l'appelle pour lui donner les changements d'état et l'écran. */
+/** What the page offers the Worker: it calls it to give the changes of state and the screen. */
 export interface PageApi {
-  /** Les champs de l'état du lecteur qui ont changé depuis le dernier appel. */
+  /** The player state fields that changed since the last call. */
   state(patch: StatePatch): void;
-  /** L'écran, à dessiner dans le canvas de la page (le Worker le transfère : la page doit le fermer). */
+  /** The screen, to draw in the page's canvas (the Worker transfers it: the page must close it). */
   screen(bitmap: ImageBitmap): void;
 }
 
-/** Ce que le Worker offre à la page : des fonctions qu'elle appelle comme les siennes (`comlink` s'occupe des messages). */
+/** What the Worker offers the page: functions it calls like its own (`comlink` handles the messages). */
 export interface WorkerApi {
-  /** Charge le module WebAssembly et prépare le lecteur ; `page` reçoit ensuite l'état et l'écran. */
+  /** Loads the WebAssembly module and prepares the player; `page` then receives the state and the screen. */
   init(wasmUrl: string, page: PageApi): Promise<true>;
-  /** Appelle une méthode du lecteur. */
+  /** Calls a player method. */
   player(method: PlayerMethod, args: unknown[]): unknown;
-  /** Envoie une requête au module ; `quiet` : une erreur n'est pas affichée par le lecteur. */
+  /** Sends a request to the module; `quiet`: an error is not shown by the player. */
   request(request: Request, quiet: boolean): Reply;
-  /** Les fichiers à remettre dans chaque appareil neuf (`.nfs`), ou `null`. */
+  /** The files to put back in each new device (`.nfs`), or `null`. */
   kept(document: unknown | null): void;
-  /** L'écran en image PNG. */
+  /** The screen as a PNG image. */
   capture(): Promise<Blob | null>;
-  /** Enregistrement de l'écran en GIF : `start` le commence (rend `false` si c'est impossible), `stop` le termine et rend le fichier. */
+  /** Screen recording as a GIF: `start` begins it (returns `false` if impossible), `stop` ends it and returns the file. */
   record(action: "start" | "stop"): boolean | Uint8Array | null;
 }
 

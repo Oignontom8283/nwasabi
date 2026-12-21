@@ -1,12 +1,12 @@
-// Langues de l'interface : un fichier par langue dans `locales/`.
-// Choix de la langue, dans l'ordre : `?lang=fr` dans l'adresse, le dernier choix de l'utilisateur, la langue du
-// navigateur, sinon l'anglais.
+// The interface's languages: one file per language in `locales/`.
+// Language choice, in order: `?lang=fr` in the address, the user's last choice, the browser's
+// language, otherwise English.
 
 import { createI18n } from "vue-i18n";
 import en from "./locales/en.json";
 import fr from "./locales/fr.json";
 
-/** Langues proposées : [code, nom dans sa propre langue]. */
+/** Offered languages: [code, name in its own language]. */
 export const LOCALES = [
   ["fr", "Français"],
   ["en", "English"],
@@ -14,7 +14,7 @@ export const LOCALES = [
 const CODES = LOCALES.map(([code]) => code);
 const STORAGE_KEY = "nwasabi.lang";
 
-/** Le code de langue pris en charge qui correspond à `tag` (`fr-CA` → `fr`), ou `undefined`. */
+/** The supported language code that matches `tag` (`fr-CA` → `fr`), or `undefined`. */
 export function matchLocale(tag: string | null | undefined): string | undefined {
   const code = String(tag ?? "").toLowerCase().split(/[-_]/)[0];
   return CODES.includes(code) ? code : undefined;
@@ -24,7 +24,7 @@ function remembered() {
   try {
     return matchLocale(localStorage.getItem(STORAGE_KEY));
   } catch {
-    return undefined; // stockage indisponible : on s'en passe
+    return undefined; // storage unavailable: we do without
   }
 }
 
@@ -43,7 +43,7 @@ export const i18n = createI18n({
 
 document.documentElement.lang = i18n.global.locale.value;
 
-/** Change de langue (et s'en souvient). */
+/** Changes the language (and remembers it). */
 export function setLocale(code: string): void {
   if (!CODES.includes(code)) return;
   i18n.global.locale.value = code as "fr" | "en";
@@ -51,6 +51,6 @@ export function setLocale(code: string): void {
   try {
     localStorage.setItem(STORAGE_KEY, code);
   } catch {
-    /* rien à faire */
+    /* nothing to do */
   }
 }

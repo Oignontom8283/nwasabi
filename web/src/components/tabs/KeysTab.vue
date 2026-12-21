@@ -18,7 +18,7 @@ const map = computed(() => (state.keymapVersion >= 0 ? emulator.keymap() : null)
 const selected = ref<KeyName | "">("");
 const message = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
-const capturing = ref<{ chord: KeyName[] } | null>(null); // on attend une touche de l'ordinateur
+const capturing = ref<{ chord: KeyName[] } | null>(null); // waiting for a computer key
 const byPosition = ref(true);
 
 function apply(fn: (map: KeyMap) => KeyMap) {
@@ -36,7 +36,7 @@ const label = (id: string) => (id.startsWith("key:") ? `« ${id.slice(4) === " "
 const calcLabel = (name: string) => name.replace(/_/g, " ");
 const sources = computed(() => (selected.value && map.value ? map.value.sourcesOf(selected.value) : null));
 
-// ---- clavier ---------------------------------------------------------------------------------------
+// ---- keyboard ---------------------------------------------------------------------------------------
 
 let stopListening = () => {};
 function capture(chord: KeyName[]) {
@@ -70,7 +70,7 @@ function removeFromChord(id: string, key: KeyName) {
   apply((m) => m.withBinding(id, bindingsOf(id).filter((k) => k !== key)));
 }
 
-// ---- gestes ----------------------------------------------------------------------------------------
+// ---- gestures ----------------------------------------------------------------------------------------
 
 function ruleAdd() {
   const used = new Set((map.value?.rules ?? []).filter((r) => r.fingers === 1).map((r) => r.gesture));
@@ -100,14 +100,14 @@ const SETTINGS: Array<[keyof TouchSettings, string, number, number, string]> = [
   ["pressMs", "keys.pressMs", 10, 5000, "ms"],
 ];
 
-/** Le menu « + » : ajoute la touche choisie à la combinaison, puis revient sur « + ». */
+/** The "+" menu: adds the chosen key to the combination, then goes back to "+". */
 function chosen(event: Event, add: (key: KeyName) => void) {
   const select = event.target as HTMLSelectElement;
   if (select.value) add(select.value as KeyName);
   select.value = "";
 }
 
-// ---- fichier ---------------------------------------------------------------------------------------
+// ---- file ---------------------------------------------------------------------------------------
 
 async function load(event: Event) {
   const input = event.target as HTMLInputElement;

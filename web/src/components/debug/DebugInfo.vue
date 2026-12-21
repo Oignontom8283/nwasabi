@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// Fenêtre « i » du débogage : à quoi servent les outils, ce qu'ils ne font pas, et le lien vers la documentation complète.
+// The debugging "i" window: what the tools are for, what they do not do, and the link to the full documentation.
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { server } from "../../serverLink.js";
 import FloatingWindow from "../FloatingWindow.vue";
 
 const emit = defineEmits<{ close: [] }>();
-// La vue GDB n'existe que servie par Nwasabi.
+// The GDB view exists only when served by Nwasabi.
 const VIEWS = computed(() => (server.active ? ["code", "source", "points", "watch", "console", "profile", "calls", "gdb"] : ["code", "source", "points", "watch", "console", "profile", "calls"]));
 const { t, locale } = useI18n();
 

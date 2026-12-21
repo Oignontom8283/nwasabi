@@ -1,5 +1,5 @@
-// Un mapping de touches propre à une application : retenu dans le navigateur sous le nom de l'application, il remplace le
-// mapping général quand cette application est chargée.
+// A key mapping specific to an application: remembered in the browser under the application's name, it replaces the
+// general mapping when that application is loaded.
 
 import { reactive } from "vue";
 import { KeyMap } from "@nwasabi/js";
@@ -7,7 +7,7 @@ import { remember } from "./util.js";
 
 const PREFIX = "nwasabi.keymap.";
 
-/** Applications qui ont leur mapping (pour que l'interface se mette à jour quand on en retient ou oublie un). */
+/** Applications that have their mapping (so that the interface updates when one is remembered or forgotten). */
 export const appKeymaps = reactive({ version: 0 });
 
 export function hasAppKeymap(app: string): boolean {
@@ -15,7 +15,7 @@ export function hasAppKeymap(app: string): boolean {
   return app !== "" && remember.get<unknown>(PREFIX + app, null) !== null;
 }
 
-/** Le mapping retenu pour cette application, ou `null` (absent ou illisible). */
+/** The mapping remembered for this application, or `null` (absent or unreadable). */
 export function loadAppKeymap(app: string): KeyMap | null {
   const stored = remember.get<unknown>(PREFIX + app, null);
   if (stored === null) return null;

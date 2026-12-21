@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Console de commandes à la GDB : mêmes actions que les autres vues, au clavier, dans un terminal (xterm.js, avec son apparence par défaut).
-// xterm.js est chargé à l'ouverture de cette vue seulement : il ne pèse pas sur le démarrage de l'émulateur.
+// GDB-style command console: same actions as the other views, from the keyboard, in a terminal (xterm.js, with its default appearance).
+// xterm.js is loaded only when this view opens: it does not weigh on the emulator's startup.
 import { useEventListener } from "@vueuse/core";
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { FitAddon } from "@xterm/addon-fit";
@@ -17,15 +17,15 @@ const { t } = useI18n();
 const emulator = useEmu();
 const { state } = emulator;
 
-/** L'invite, en vert et en gras (les séquences `\x1b[…m` sont des couleurs du terminal). */
+/** The prompt, in green and bold (the `\x1b[…m` sequences are terminal colors). */
 const PROMPT = "\x1b[1;32m(nwasabi)\x1b[0m ";
-/** Largeur du terminal en colonnes : assez large pour qu'une ligne ne soit jamais coupée ; au-delà de l'écran, on fait défiler. */
+/** Width of the terminal in columns: wide enough that a line is never cut; beyond the screen, it scrolls. */
 const COLS = 240;
 const MIN_HEIGHT = 120;
-/** Hauteur de la zone, réglée par le poignée en bas à droite et gardée d'une visite à l'autre. */
+/** Height of the area, set by the handle at the bottom right and kept from one visit to the next. */
 const height = ref(remember.get("nwasabi.consoleHeight", 380));
 let fit: FitAddon | null = null;
-/** Fond de la zone (celui du terminal, pour que le pourtour ait la même couleur). */
+/** Background of the area (that of the terminal, so that the border has the same color). */
 const background = ref("");
 const host = ref<HTMLElement | null>(null);
 const frame = ref<HTMLElement | null>(null);
@@ -49,7 +49,7 @@ const backend: Backend = {
   frame: { get: () => source.frame, set: (index) => void (source.frame = index) },
 };
 
-/** Écrit du texte (les fins de ligne `\n` deviennent `\r\n`) et le garde pour la prochaine ouverture de la vue. */
+/** Writes text (the `\n` line ends become `\r\n`) and keeps it for the next time the view opens. */
 function print(text: string, remember = true) {
   if (text.startsWith("Erreur")) text = `\x1b[31m${text}\x1b[0m`;
   if (remember) consoleLog.push(text);
@@ -57,7 +57,7 @@ function print(text: string, remember = true) {
   term?.write(`${text.replace(/\r?\n/g, "\r\n")}\r\n`);
 }
 
-/** Réaffiche la ligne en cours de saisie, curseur à sa place. */
+/** Redraws the line being typed, cursor in place. */
 function redraw() {
   term?.write(`\r\x1b[2K${PROMPT}${line}`);
   if (cursor < line.length) term?.write(`\x1b[${line.length - cursor}D`);
@@ -125,7 +125,7 @@ function onData(data: string) {
       term?.write("^C\r\n");
       return prompt();
   }
-  // Texte saisi ou collé (sans caractères de contrôle).
+    // Typed or pasted text (without control characters).
   const text = data.replace(/[\x00-\x1f\x7f]/g, "");
   if (!text) return;
   line = line.slice(0, cursor) + text + line.slice(cursor);
@@ -133,7 +133,7 @@ function onData(data: string) {
   redraw();
 }
 
-/** Les palettes des terminaux de Visual Studio Code : « Dark+ » et « Light+ ». */
+/** The palettes of the Visual Studio Code terminals: "Dark+" and "Light+". */
 const DARK = {
   background: "#1e1e1e", foreground: "#cccccc", cursor: "#aeafad", cursorAccent: "#1e1e1e", selectionBackground: "#264f78",
   black: "#000000", red: "#cd3131", green: "#0dbc79", yellow: "#e5e510", blue: "#2472c8", magenta: "#bc3fbc", cyan: "#11a8cd", white: "#e5e5e5",
@@ -145,22 +145,22 @@ const LIGHT = {
   brightBlack: "#666666", brightRed: "#cd3131", brightGreen: "#1b7f3b", brightYellow: "#b5ba00", brightBlue: "#0451a5", brightMagenta: "#bc05bc", brightCyan: "#0598bc", brightWhite: "#a5a5a5",
 };
 
-/** Le thème de la page : celui choisi par l'utilisateur, sinon celui du système. */
+/** The page's theme: the one chosen by the user, otherwise the system's. */
 function colors() {
   const dark = ui.theme === "dark" || (ui.theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
   return dark ? DARK : LIGHT;
 }
 
-/** Ajuste le nombre de lignes à la hauteur de la zone, sans toucher aux colonnes. */
+/** Adjusts the number of rows to the height of the area, without touching the columns. */
 function fitRows() {
   const rows = fit?.proposeDimensions()?.rows;
   if (term && rows && rows !== term.rows) term.resize(COLS, rows);
 }
 
 /**
- * Copier et coller. Avec du texte sélectionné, Ctrl + C (ou Ctrl + Maj + C, ou Cmd + C) le copie : sans sélection, Ctrl + C reste
- * l'interruption de la saisie. Ctrl + V et Ctrl + Maj + V collent (le navigateur donne le texte à xterm). Ctrl + Maj + C ne doit
- * pas ouvrir les outils du navigateur.
+ * Copy and paste. With selected text, Ctrl + C (or Ctrl + Shift + C, or Cmd + C) copies it: without a selection, Ctrl + C remains
+ * the interruption of the input. Ctrl + V and Ctrl + Shift + V paste (the browser gives the text to xterm). Ctrl + Shift + C must
+ * not open the browser's tools.
  */
 function onKey(event: KeyboardEvent): boolean {
   if (event.type !== "keydown") return true;
@@ -178,9 +178,9 @@ function onKey(event: KeyboardEvent): boolean {
       event.preventDefault();
       return false;
     }
-    return true; // Ctrl + C sans sélection : interruption (traitée par onData)
+    return true; // Ctrl + C without a selection: interruption (handled by onData)
   }
-  // Coller : on laisse le navigateur faire, xterm reçoit le texte collé.
+    // Paste: we let the browser do it, xterm receives the pasted text.
   if (modifier && key === "v") return false;
   return true;
 }
@@ -194,7 +194,7 @@ async function open() {
   term.loadAddon(fit);
   term.open(host.value);
   fitRows();
-  // Seule la hauteur s'adapte à la zone ; la largeur reste de COLS colonnes (pas de retour à la ligne).
+    // Only the height adapts to the area; the width stays at COLS columns (no line wrapping).
   resize = new ResizeObserver(() => {
     height.value = Math.max(MIN_HEIGHT, Math.round(frame.value?.getBoundingClientRect().height ?? height.value));
     fitRows();
@@ -208,7 +208,7 @@ async function open() {
   term.focus();
 }
 
-// Le terminal s'ouvre dès qu'il y a une application (la zone n'existe pas avant).
+// The terminal opens as soon as there is an application (the area does not exist before).
 onMounted(() => {
   background.value = colors().background;
   void openWhenLoaded();
@@ -218,7 +218,7 @@ async function openWhenLoaded() {
   await nextTick();
   if (state.loaded && !term) await open();
 }
-// Le thème change (choix de l'utilisateur ou réglage du système) : le terminal reprend les couleurs de la page.
+// The theme changes (user's choice or system setting): the terminal takes the page's colors again.
 const media = matchMedia("(prefers-color-scheme: dark)");
 const retheme = () =>
   void nextTick(() => {
@@ -250,7 +250,7 @@ const clear = () => {
 </script>
 
 <script lang="ts">
-// Hors du composant : ce que la console a déjà affiché ne disparaît pas quand on change d'onglet.
+// Outside the component: what the console has already displayed does not disappear when changing tab.
 const consoleLog: string[] = [];
 const consoleHistory: string[] = [];
 </script>
@@ -268,7 +268,7 @@ const consoleHistory: string[] = [];
 <style scoped>
 .console { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
 .empty { padding: 24px 8px; text-align: center; margin: 0; }
-/* La zone : sa hauteur se règle à la poignée en bas à droite ; plus large que l'écran, elle défile en travers (pas de retour à la ligne). */
+/* The area: its height is set with the handle at the bottom right; wider than the screen, it scrolls sideways (no line wrapping). */
 .frame { min-width: 0; min-height: 120px; resize: vertical; overflow-x: auto; overflow-y: hidden; border: 1px solid var(--line); border-radius: 3px; }
 .terminal { height: 100%; width: max-content; padding: 4px; }
 .small { margin: 0; font-size: 12px; }

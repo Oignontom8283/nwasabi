@@ -18,12 +18,12 @@ const ICONS: Record<string, string> = { files: "folder", memory: "chip", structu
 
 const width = computed(() => panelPixels());
 
-// Les onglets restent en mémoire (`KeepAlive`) : on retrouve la mémoire où on l'avait laissée, la liste de fichiers, une saisie…
-// Le panneau fermé reste lui aussi en mémoire ; ce qu'il contient cesse de relever l'appareil (voir `poll`).
+// The tabs stay in memory (`KeepAlive`): memory is found where it was left, the file list, a typed input...
+// The closed panel also stays in memory; what it contains stops polling the device (see `poll`).
 provide("panelActive", computed(() => ui.panelOpen));
 
-// Les zones qui défilent (le panneau, l'éditeur hexadécimal, les listes…) retrouvent leur position : un élément retiré de la page par
-// `KeepAlive`, ou masqué, la perd. On la relève avant le changement d'onglet ou la fermeture du panneau, et on la remet après.
+// The scrolling areas (the panel, the hex editor, the lists...) recover their position: an element removed from the page by
+// `KeepAlive`, or hidden, loses it. It is read before the tab change or the panel closing, and put back afterwards.
 const root = ref<HTMLElement | null>(null);
 const body = ref<HTMLElement | null>(null);
 type Saved = Array<[HTMLElement, number, number]>;
@@ -43,8 +43,8 @@ watch(() => ui.panelOpen, async (open) => {
   restore(saved[`panel:${ui.tab}`]);
 });
 
-// Redimensionnement à la souris (ou au doigt) par la poignée de gauche, et au clavier. Pendant le glissement, la
-// largeur n'est appliquée qu'une fois par image : suivre chaque événement du pointeur fait inutilement du travail.
+// Resizing with the mouse (or finger) by the left handle, and with the keyboard. During the drag, the
+// width is applied only once per frame: following every pointer event does needless work.
 let dragging = false;
 let wanted = 0;
 let frame = 0;

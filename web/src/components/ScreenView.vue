@@ -15,11 +15,11 @@ const { state } = emulator;
 const wrap = ref<HTMLElement | null>(null);
 const canvas = ref<HTMLCanvasElement | null>(null);
 const showClose = ref(false);
-const over = ref(false); // un fichier est glissé au-dessus de la zone de dépôt
-/** Luminosité réglée (0 à 240, par pas de 16) : l'application et les Réglages la modifient. */
+const over = ref(false); // a file is dragged over the drop zone
+/** Set brightness (0 to 240, in steps of 16): the application and the Settings change it. */
 const brightness = ref(240);
 let stopBrightness = () => {};
-// Une luminosité nulle laisse l'écran à peine lisible, comme sur l'appareil, au lieu de le noircir tout à fait.
+// A zero brightness leaves the screen barely readable, like on the device, instead of blackening it entirely.
 const screenFilter = computed(() => (ui.backlight ? `brightness(${(0.2 + 0.8 * (brightness.value / 240)).toFixed(3)})` : "none"));
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -58,7 +58,7 @@ async function exit() {
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
 }
 
-// Un petit bouton « fermer » apparaît quand la souris passe en haut au milieu de l'écran plein.
+// A small "close" button appears when the mouse moves to the top middle of the full screen.
 function onMove(event: PointerEvent) {
   if (!ui.fullscreen) return;
   const inZone = event.clientY < 90 && Math.abs(event.clientX - innerWidth / 2) < 160;
@@ -69,7 +69,7 @@ function onMove(event: PointerEvent) {
   }
 }
 
-// L'écran est dessiné par le Worker de l'émulation : c'est lui qui encode l'image, la page ne fait que l'enregistrer.
+// The screen is drawn by the emulation's Worker: it is the one that encodes the image, the page only saves it.
 async function capture() {
   const blob = await emulator.capture();
   if (blob) download(`${stem(state.appName || "nwasabi")}.png`, blob);
@@ -98,8 +98,8 @@ async function toggleRecording() {
   else notify(t("screen.recordEmpty"));
 }
 
-// Une vidéo : le navigateur enregistre un flux tiré d'un canvas. L'écran fait 320 × 240 pixels, trop petit pour une vidéo : on le recopie
-// trois fois plus grand, pixel contre pixel (sans lissage), dans un canvas qui n'est pas affiché, et c'est celui-là qu'on enregistre.
+// A video: the browser records a stream taken from a canvas. The screen is 320 × 240 pixels, too small for a video: we copy it
+// three times larger, pixel for pixel (without smoothing), into a canvas that is not displayed, and that is the one we record.
 const VIDEO_TYPES = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
 const VIDEO_SCALE = 3;
 let video: { recorder: MediaRecorder; chunks: Blob[]; frame: number; type: string; keep: boolean } | null = null;
@@ -134,7 +134,7 @@ function toggleVideo() {
   videoRecording.on = true;
 }
 
-/** Termine la vidéo ; `keep` : la télécharger (faux quand la page se ferme). */
+/** Ends the video; `keep`: download it (false when the page closes). */
 function stopVideo(keep: boolean) {
   if (!video) return;
   const current = video;
@@ -168,7 +168,7 @@ function stopVideo(keep: boolean) {
       <span>{{ state.needsData ? t("screen.dropDataSub") : t("screen.dropAppSub") }}</span>
       <button v-if="state.needsData" class="primary" @click.stop="emulator.runWithoutData()">{{ t("screen.runWithout") }}</button>
     </div>
-    <!-- pointerdown.stop : sinon l'écran capte le pointeur (gestes tactiles) et le clic n'arrive jamais au bouton. -->
+        <!-- pointerdown.stop: otherwise the screen captures the pointer (touch gestures) and the click never reaches the button. -->
     <button v-if="ui.fullscreen" class="close" :class="{ shown: showClose }" @pointerdown.stop :aria-label="t('screen.exitFullscreen')" :title="t('screen.exitFullscreen')" @click="exit"><Icon name="close" /> {{ t("screen.exitFullscreen") }}</button>
     <p v-if="ui.fullscreen" class="sr-only">{{ t("screen.exitHint") }}</p>
   </div>
@@ -190,7 +190,7 @@ canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; 
 }
 .drop { transition: border-color 0.12s, background 0.12s; }
 .drop:hover, .drop:focus-visible { border-color: #8cc152; color: #fff; }
-/* Un fichier est au-dessus : traits plus épais et fond teinté, pour montrer qu'on peut le lâcher ici. */
+/* A file is over it: thicker strokes and tinted background, to show it can be dropped here. */
 .drop.over { border-width: 4px; border-color: #8cc152; background: #1f2a17; color: #fff; }
 .drop > * { pointer-events: none; }
 .drop > button { pointer-events: auto; }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Points d'observation : on choisit une plage de mémoire, et l'on voit quelles instructions de l'application la lisent ou
-// l'écrivent. Avec « interrompre », l'application s'arrête juste après le premier accès.
+// Watchpoints: you choose a memory range, and see which instructions of the application read or
+// write it. With "stop", the application stops right after the first access.
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";

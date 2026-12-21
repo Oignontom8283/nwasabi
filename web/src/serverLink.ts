@@ -1,33 +1,33 @@
-// Lien avec le serveur `nwasabi` (`--nwa`, `--flash`, `--nmk`, `--nfs`, `--nds`) : il relit ses fichiers à chaque requête et donne
-// leur empreinte sur `__nwasabi/version`. La page les compare une fois par seconde ; quand l'un a changé, elle le recharge
-// tout de suite (si le réglage « recharger automatiquement » est activé) ou propose de le faire (bouton, ou Ctrl + R).
-// Une page hébergée ailleurs n'a pas ce lien : rien n'est alors surveillé.
+// Link with the `nwasabi` server (`--nwa`, `--flash`, `--nmk`, `--nfs`, `--nds`): it re-reads its files on each request and gives
+// their fingerprint on `__nwasabi/version`. The page compares them once per second; when one has changed, it reloads it
+// right away (if the "reload automatically" setting is on) or offers to do it (button, or Ctrl + R).
+// A page hosted elsewhere does not have this link: nothing is then watched.
 
 import { reactive } from "vue";
 
-/** Ce que recharge chaque fichier : l'application (avec ses données), le mapping, les fichiers, l'état. */
+/** What each file reloads: the application (with its data), the mapping, the files, the state. */
 export type Part = "app" | "flash" | "nmk" | "nfs" | "nds";
 type Stamps = Record<keyof typeof PARTS, string | null>;
 
 const PARTS = { nwa: "app", data: "app", flash: "flash", nmk: "nmk", nfs: "nfs", nds: "nds" } as const;
 
 export const server = reactive<{ active: boolean; stale: Part[]; autoReload: boolean }>({
-  /** Le serveur `nwasabi` répond-il ? */
+  /** Does the `nwasabi` server answer? */
   active: false,
   /** The server was started with `--auto-reload`: automatic reload whatever the setting (not remembered). */
   autoReload: false,
-  /** Ce qui a changé sur le disque sans être rechargé. */
+  /** What changed on disk without being reloaded. */
   stale: [],
 });
 
 const POLL_MS = 1000;
-let known: Stamps | null = null; // empreintes de ce qui est chargé dans la page
-let latest: Stamps | null = null; // empreintes vues au dernier relevé
+let known: Stamps | null = null; // fingerprints of what is loaded in the page
+let latest: Stamps | null = null; // fingerprints seen at the last poll
 let timer: ReturnType<typeof setInterval> | undefined;
 let onChange: (part: Part) => Promise<void> | void = () => {};
 let auto: () => boolean = () => false;
 
-/** Une réponse JSON de `nwasabi`, ou `null` (autre serveur, hors ligne). */
+/** A JSON answer from `nwasabi`, or `null` (other server, offline). */
 async function json(path: string): Promise<Response | null> {
   try {
     const reply = await fetch(path, { cache: "no-store" });
@@ -42,7 +42,7 @@ async function stamps(): Promise<Stamps | null> {
   return reply?.ok ? reply.json() : null;
 }
 
-/** Relevé de ce que la page va charger ; à faire avant le premier chargement. */
+/** Snapshot of what the page is about to load; to do before the first load. */
 export async function baseline() {
   known = latest = await stamps();
   server.active = known !== null;
@@ -51,7 +51,7 @@ export async function baseline() {
 }
 
 /**
- * Lance la surveillance. `onChange(part)` recharge une partie ; `autoReload()` dit si le réglage est activé.
+ * Starts watching. `onChange(part)` reloads one part; `autoReload()` says whether the setting is on.
  */
 export function watch(change: (part: Part) => Promise<void> | void, autoReload: () => boolean): void {
   onChange = change;
@@ -72,7 +72,7 @@ async function poll() {
   if (changed.length && auto()) await reload();
 }
 
-/** Recharge tout ce qui a changé. */
+/** Reloads everything that changed. */
 export async function reload() {
   const parts = [...server.stale];
   if (!parts.length) return;
@@ -85,7 +85,7 @@ export function stop() {
   clearInterval(timer);
 }
 
-/** Lit une réponse du serveur : le texte, ou l'erreur (`{ error }` du code 422), ou `null` si le serveur ne l'a pas. */
+/** Reads a server answer: the text, or the error (`{ error }` with code 422), or `null` if the server does not have it. */
 export async function fetchPart(path: string): Promise<{ reply: Response } | { error: string } | null> {
   const reply = await json(path);
   if (reply?.ok) return { reply };

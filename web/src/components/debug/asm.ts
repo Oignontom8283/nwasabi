@@ -1,14 +1,14 @@
-// Une instruction désassemblée, telle que la commande `disasm` du module la rend.
+// A disassembled instruction, as the module's `disasm` command returns it.
 export interface AsmLine {
   address: number;
   size: number;
-  /** Les demi-mots de l'instruction, en hexadécimal. */
+  /** The half-words of the instruction, in hexadecimal. */
   hex: string;
   mnemonic: string;
   operands: string;
-  /** Adresse visée par un saut, un appel ou une lecture relative au PC. */
+  /** Address targeted by a jump, a call or a PC-relative read. */
   target?: number;
   target_symbol?: string;
-  /** Nom de la fonction qui commence ici. */
+  /** Name of the function that starts here. */
   label?: string;
 }

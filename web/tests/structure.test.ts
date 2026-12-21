@@ -1,5 +1,5 @@
-// La structure HTML (balises, classes, attributs, textes) des composants : une référence enregistrée garde l'interface identique
-// pendant les remaniements. Ce n'est pas une comparaison de pixels : le CSS, lui, n'est pas touché par ces tests.
+// The HTML structure (tags, classes, attributes, texts) of the components: a recorded reference keeps the interface identical
+// during refactors. This is not a pixel comparison: the CSS is not touched by these tests.
 import { mount } from "@vue/test-utils";
 import { reactive } from "vue";
 import { describe, expect, it } from "vitest";
@@ -14,11 +14,11 @@ function fakeEmulator() {
 
 const global = () => ({ plugins: [i18n], provide: { emulator: fakeEmulator() }, stubs: { ScreenView: true } });
 
-describe("structure des composants", () => {
-  it("la calculatrice (mode jeu)", () => {
+describe("components structure", () => {
+  it("the calculator (play mode)", () => {
     expect(mount(CalculatorSvg, { global: global() }).html()).toMatchSnapshot();
   });
-  it("la calculatrice (vue du mapping)", () => {
+  it("the calculator (mapping view)", () => {
     expect(mount(CalculatorSvg, { props: { mode: "map" }, global: global() }).html()).toMatchSnapshot();
   });
 });

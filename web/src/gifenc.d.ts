@@ -1,11 +1,11 @@
-// Types de la partie de `gifenc` qu'utilise l'enregistreur de GIF (la bibliothèque n'en fournit pas).
+// Types of the part of `gifenc` used by the GIF recorder (the library provides none).
 declare module "gifenc" {
   export type Palette = number[][];
   export interface FrameOptions {
     palette?: Palette;
-    /** Durée de l'image, en millisecondes. */
+    /** Duration of the frame, in milliseconds. */
     delay?: number;
-    /** Nombre de répétitions : 0 pour toujours, -1 pour une seule fois. */
+    /** Number of repetitions: 0 for forever, -1 for once. */
     repeat?: number;
   }
   export interface Encoder {

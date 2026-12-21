@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Instantanés : on photographie la RAM, on laisse l'application faire quelque chose, puis on compare pour voir quels octets ont
-// changé. C'est la version « par plage » de la recherche de valeurs « modifiée / inchangée ».
+// Snapshots: we photograph the RAM, let the application do something, then compare to see which bytes
+// changed. This is the "by range" version of the "changed / unchanged" value search.
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";
@@ -22,7 +22,7 @@ const changes = ref<Change[]>([]);
 const busy = ref(false);
 const error = ref("");
 
-/** Les zones modifiables lues par l'instantané. */
+/** The writable areas read by the snapshot. */
 const rams = computed(() => props.regions.filter((r) => r.kind === "ram"));
 
 async function readAll(): Promise<Array<{ base: number; bytes: Uint8Array }> | null> {

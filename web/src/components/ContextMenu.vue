@@ -14,7 +14,7 @@ const props = defineProps<{ items: MenuItem[]; x: number; y: number }>();
 const emit = defineEmits<{ close: [] }>();
 const menu = ref<HTMLElement | null>(null);
 const pos = ref({ left: props.x, top: props.y });
-// Le focus revient à l'élément d'où le menu a été ouvert quand il se ferme.
+// Focus returns to the element the menu was opened from when it closes.
 const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
 onMounted(async () => {

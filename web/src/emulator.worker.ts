@@ -1,5 +1,5 @@
-// Le Worker qui fait tourner l'émulation (voir `worker-protocol.ts`). Il possède le lecteur de @nwasabi/js, le module
-// WebAssembly et l'écran (un OffscreenCanvas) ; la page ne voit de lui que ses réponses et les changements d'état.
+// The Worker that runs the emulation (see `worker-protocol.ts`). It owns the @nwasabi/js player, the WebAssembly module
+// and the screen (an OffscreenCanvas); the page sees only its answers and the state changes.
 
 import * as Comlink from "comlink";
 import { GifRecorder } from "./gif.js";
@@ -8,12 +8,12 @@ import type { Scheduler } from "@nwasabi/js";
 import type { PageApi, PlayerMethod, StatePatch, WorkerApi } from "./worker-protocol.js";
 
 const FRAME_MS = 1000 / 60;
-/** Instructions au plus par tranche : entre deux tranches, le Worker traite les messages de la page (touches, requêtes). */
+/** At most this many instructions per slice: between two slices, the Worker handles the page's messages (keys, requests). */
 const SLICE = 100_000;
 
-// Le rythme : une image toutes les 1/60 s, mais une application qui calcule sans attendre utilise toute l'image, puis la
-// suivante démarre aussitôt (MessageChannel : pas d'attente minimale d'un `setTimeout`). Une application qui attend
-// l'image suivante dort jusqu'à elle. Le Worker n'a pas d'interface à ménager : toute l'image est pour l'émulation.
+// The pace: one frame every 1/60 s, but an application that computes without waiting uses the whole frame, then the
+// next one starts right away (MessageChannel: no minimum wait of a `setTimeout`). An application that waits for
+// the next frame sleeps until then. The Worker has no interface to spare: the whole frame goes to the emulation.
 const immediate = new MessageChannel();
 const waiting: Array<() => void> = [];
 immediate.port1.onmessage = () => waiting.shift()?.();
@@ -42,14 +42,14 @@ const scheduler: Scheduler = {
   },
 };
 
-/** La page, pour lui donner l'état et l'écran. */
+/** The page, to give it the state and the screen. */
 let page: Comlink.Remote<PageApi> | null = null;
 let player: Player | null = null;
 let canvas: OffscreenCanvas | null = null;
 let kept: unknown = null;
 let recorder: GifRecorder | null = null;
 
-/** Si un GIF est en cours, y ajoute l'écran tel qu'il est maintenant. */
+/** If a GIF is being recorded, adds the screen as it is now. */
 function record(): void {
   if (!recorder || !canvas) return;
   const context = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D | null;
@@ -59,7 +59,7 @@ let sent: Record<string, unknown> = {};
 
 let showing = false;
 let showAgain = false;
-/** Envoie l'écran à la page. Un canvas ne se partage pas entre fils : on lui envoie une image, et les images qui arrivent pendant l'envoi n'en font qu'une. */
+/** Sends the screen to the page. A canvas cannot be shared between threads: we send it an image, and the images that arrive during the send count as one. */
 function show(): void {
   if (!canvas) return;
   if (showing) {
@@ -79,7 +79,7 @@ function show(): void {
     });
 }
 
-/** Deux petits objets simples (l'arrêt, par exemple) ont-ils les mêmes champs ? */
+/** Do two small simple objects (the stop, for example) have the same fields? */
 function shallowEqual(a: Record<string, unknown>, b: unknown): boolean {
   if (typeof b !== "object" || b === null) return false;
   const other = b as Record<string, unknown>;
@@ -88,14 +88,14 @@ function shallowEqual(a: Record<string, unknown>, b: unknown): boolean {
 }
 
 /**
- * Les compteurs qui changent à chaque image (images, instructions, temps) ne sont envoyés que dix fois par seconde au plus :
- * la page ne gagne rien à se redessiner soixante fois par seconde pour un compteur. Le reste de l'état part tout de suite.
+ * The counters that change on every frame (frames, instructions, time) are sent at most ten times per second:
+ * the page gains nothing by redrawing sixty times per second for a counter. The rest of the state is sent right away.
  */
 const COUNTERS = new Set(["frames", "instructions", "timeMs"]);
 const COUNTER_MS = 100;
 let counterSentAt = 0;
 
-// Vitesse mesurée : instructions exécutées par seconde réelle, relevées toutes les demi-secondes.
+// Measured speed: instructions executed per real second, sampled every half second.
 const STATS_MS = 500;
 let statsAt = 0;
 let statsInstructions = 0;
@@ -116,7 +116,7 @@ function measure(state: Record<string, unknown>): void {
   statsHits = hits;
 }
 
-/** Envoie à la page les champs de l'état qui ont changé. */
+/** Sends the page the state fields that changed. */
 function flush(): void {
   if (!player) return;
   const state = player.state as unknown as Record<string, unknown>;
@@ -130,7 +130,7 @@ function flush(): void {
   const counters = performance.now() - counterSentAt >= COUNTER_MS;
   for (const [key, value] of Object.entries(state)) {
     if (COUNTERS.has(key) && !counters) continue;
-    if (key === "keymapName") continue; // le mapping des touches vit dans la page
+    if (key === "keymapName") continue; // the key mapping lives in the page
     const before = sent[key];
     const same = typeof value === "object" && value !== null ? shallowEqual(value as Record<string, unknown>, before) : Object.is(value, before);
     if (!same) patch[key] = value;
@@ -142,42 +142,42 @@ function flush(): void {
 }
 
 /**
- * Les fichiers de la calculatrice passent d'un appareil à l'autre : charger une autre application, la relancer ou changer de modèle
- * crée un appareil neuf, et il reprend les fichiers de l'ancien (relevés juste avant). Les fichiers conservés par la page ne servent
- * qu'au départ, pour le tout premier appareil.
+ * The calculator's files pass from one device to the next: loading another application, restarting it or changing model
+ * creates a new device, and it takes over the old one's files (collected just before). The files kept by the page are used
+ * only at the start, for the very first device.
  */
 let carried: unknown = null;
 let keptApplied = false;
 
-/** Relève les fichiers de l'appareil actuel, avant qu'un appareil neuf ne le remplace. */
+/** Collects the files of the current device, before a new one replaces it. */
 function carryFiles(): void {
   if (!player) return;
   const exported = player.nwasabi.request({ cmd: "fs_export" });
   if (exported.ok) carried = exported.nfs;
 }
 
-/** Dans tout appareil neuf (avec ou sans application), on remet les fichiers repris, avant la première image. */
+/** In every new device (with or without an application), the taken-over files are put back, before the first frame. */
 function restoreFiles(): void {
   const document = carried ?? kept;
   if (document && player) player.nwasabi.request({ cmd: "fs_import", nfs: document, replace: true });
 }
 
 /**
- * Les points d'arrêt suivent l'application d'un appareil à l'autre : relancer, changer de modèle ou recharger la même application les
- * remet en place avant la première instruction, comme dans un débogueur d'ordinateur. Une autre application les oublie.
+ * Breakpoints follow the application from one device to the next: restarting, changing model or reloading the same application puts
+ * them back before the first instruction, as in a desktop debugger. Another application forgets them.
  */
 let breakpoints: Array<{ address: number; condition?: unknown }> = [];
 let breakpointsApp = "";
 const BREAK_COMMANDS = new Set(["break", "unbreak", "break_line", "unbreak_line", "break_function"]);
 
-/** Relève les points d'arrêt de l'appareil actuel, après une commande qui les change. */
+/** Collects the breakpoints of the current device, after a command that changes them. */
 function noteBreakpoints(): void {
   if (!player) return;
   const reply = player.nwasabi.request({ cmd: "breaks" });
   if (reply.ok) breakpoints = (reply.details as typeof breakpoints) ?? [];
 }
 
-/** Dans tout appareil neuf, on remet les points d'arrêt connus. */
+/** In every new device, the known breakpoints are put back. */
 function restoreBreakpoints(): void {
   if (!player) return;
   for (const b of breakpoints) player.nwasabi.request({ cmd: "break", address: b.address, condition: b.condition ?? null });
@@ -185,13 +185,13 @@ function restoreBreakpoints(): void {
 
 const NEW_DEVICE: ReadonlySet<PlayerMethod> = new Set(["load", "restart", "runWithoutData", "changeModel"]);
 
-const NOT_READY = "émulateur pas encore prêt";
+const NOT_READY = "emulator not ready yet";
 
 const api: WorkerApi = {
   async init(wasmUrl, remote) {
-    page = remote as unknown as Comlink.Remote<PageApi>; // ce que la page a donné à `Comlink.proxy` : ses fonctions deviennent asynchrones ici
+    page = remote as unknown as Comlink.Remote<PageApi>; // what the page gave to `Comlink.proxy`: its functions become asynchronous here
     const wasm = await fetch(wasmUrl);
-    // L'écran : le lecteur dessine dans un canvas du Worker, dont chaque image part ensuite à la page (voir `show`).
+    // The screen: the player draws into a canvas of the Worker, each frame of which is then sent to the page (see `show`).
     canvas = new OffscreenCanvas(320, 240);
     player = await Player.create(wasm, { scheduler, slice: SLICE, maxWallMs: FRAME_MS });
     player.attach(canvas as never);
@@ -201,15 +201,15 @@ const api: WorkerApi = {
       show();
       flush();
     });
-    setInterval(flush, 250); // le temps de l'application continue de défiler même sans nouvelle image
+    setInterval(flush, 250); // the application's time keeps running even without a new frame
     flush();
     return true;
   },
 
   kept(document) {
     kept = document;
-    // La première fois (au démarrage), les fichiers conservés vont dans l'appareil déjà là ; ensuite, changer le réglage ne doit pas
-    // écraser les fichiers de l'appareil en cours avec une copie plus ancienne.
+    // The first time (at startup), the kept files go into the device already there; then, changing the setting must not
+    // overwrite the current device's files with an older copy.
     if (!keptApplied) restoreFiles();
     keptApplied = true;
     flush();
@@ -232,7 +232,7 @@ const api: WorkerApi = {
       const method = (player as unknown as Record<string, (...args: unknown[]) => unknown>)[name];
       if (NEW_DEVICE.has(name)) carryFiles();
       if (name === "load") {
-        // Une autre application : ses points d'arrêt ne sont pas ceux de la précédente.
+        // Another application: its breakpoints are not those of the previous one.
         const appName = String(args[1] ?? "");
         if (appName !== breakpointsApp) breakpoints = [];
         breakpointsApp = appName;

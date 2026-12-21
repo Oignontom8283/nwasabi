@@ -59,7 +59,7 @@ const stack = computed(() => {
   return { used, size, percent: percent(used, size), mark: u.sp };
 });
 
-// Enregistrer l'état (.nds) : on choisit ce qu'il contient ; tout est coché par défaut.
+// Save the state (.nds): you choose what it contains; everything is checked by default.
 const paused = computed(() => !state.running && state.loaded);
 async function saveState() {
   const chosen = await choiceDialog(

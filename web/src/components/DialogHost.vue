@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Les confirmations, saisies et choix de l'interface : des fenêtres flottantes (déplaçables, redimensionnables) qui
-// bloquent le reste de la page jusqu'à la réponse.
+// The interface's confirmations, inputs and choices: floating windows (movable, resizable) that
+// block the rest of the page until the answer.
 import { nextTick, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { closeDialog, dialogState } from "../dialogs.js";

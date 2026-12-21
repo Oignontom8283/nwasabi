@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Les signets : des raccourcis nommés vers des zones de la mémoire de l'application en cours (« score », « vies »…).
-// Ils ne changent rien à l'application par eux-mêmes : ils servent à retrouver vite un endroit, à lire ce qu'il contient et,
-// si l'on veut, à le modifier (comme dans la liste de la recherche de valeurs).
+// Bookmarks: named shortcuts to areas of the running application's memory ("score", "lives"...).
+// They change nothing in the application by themselves: they serve to find a place quickly, to read what it contains and,
+// if wanted, to change it (as in the value search list).
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";
@@ -22,7 +22,7 @@ const { readValue, writeValue } = memoryAccess(emulator);
 watch(() => state.appName, (name) => loadBookmarks(state.loaded ? name : ""), { immediate: true });
 watch(() => state.loaded, (loaded) => loadBookmarks(loaded ? state.appName : ""));
 
-/** Valeur lue à chaque signet, par identifiant (`null` : illisible). */
+/** Value read at each bookmark, by identifier (`null`: unreadable). */
 const values = ref<Record<number, number | null>>({});
 const message = ref("");
 

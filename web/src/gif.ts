@@ -1,12 +1,12 @@
-// Enregistrement de l'écran en GIF animé : la palette de 256 couleurs est choisie sur la première image (l'écran d'une calculatrice a peu
-// de couleurs) et la compression est faite par `gifenc`. Une image identique à la précédente n'est pas répétée : on rallonge la durée
-// de la précédente.
+// Recording the screen as an animated GIF: the 256-color palette is chosen from the first frame (a calculator screen has few
+// colors) and the compression is done by `gifenc`. A frame identical to the previous one is not repeated: the duration
+// of the previous one is extended.
 
 import { applyPalette, GIFEncoder, quantize } from "gifenc";
 import type { Encoder, Palette } from "gifenc";
 
 const MAX_COLORS = 256;
-/** Durée minimale d'une image, en millisecondes (un GIF compte en centièmes de seconde). */
+/** Minimum duration of a frame, in milliseconds (a GIF counts in hundredths of a second). */
 const MIN_DELAY = 20;
 
 export class GifRecorder {
@@ -19,11 +19,11 @@ export class GifRecorder {
   constructor(
     private readonly width: number,
     private readonly height: number,
-    /** Durée minimale entre deux images retenues, en millisecondes (le GIF est plus léger qu'à 60 images par seconde). */
+    /** Minimum duration between two kept frames, in milliseconds (the GIF is lighter than at 60 frames per second). */
     private readonly interval = 40,
   ) {}
 
-  /** Ajoute une image (RGBA, `width × height`), vue à l'instant `now` (millisecondes). Les images trop rapprochées sont ignorées. */
+  /** Adds a frame (RGBA, `width × height`), seen at time `now` (milliseconds). Frames too close together are ignored. */
   add(rgba: Uint8ClampedArray, now: number): void {
     if (this.frames > 0 && now - this.lastAt < this.interval) return;
     if (!this.palette) this.palette = quantize(rgba, MAX_COLORS);
@@ -42,18 +42,18 @@ export class GifRecorder {
     this.pending = { indices, delay: 0 };
   }
 
-  /** Écrit l'image en attente, avec la durée pendant laquelle elle est restée à l'écran. */
+  /** Writes the pending frame, with the time it stayed on screen. */
   private flush(extraDelay: number): void {
     const frame = this.pending;
     if (!frame || !this.palette) return;
     const delay = Math.max(MIN_DELAY, frame.delay + extraDelay);
-    // La première image porte la palette (globale) et la boucle infinie ; les suivantes l'utilisent.
+    // The first frame carries the (global) palette and the infinite loop; the following ones use it.
     const first = this.encoder.bytes().length === 0;
     this.encoder.writeFrame(frame.indices, this.width, this.height, first ? { palette: this.palette, delay, repeat: 0 } : { delay });
     this.pending = null;
   }
 
-  /** Termine l'enregistrement et rend le fichier GIF. */
+  /** Ends the recording and returns the GIF file. */
   finish(): Uint8Array {
     if (this.pending) this.flush(this.interval);
     this.encoder.finish();

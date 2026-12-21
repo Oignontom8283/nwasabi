@@ -1,22 +1,22 @@
 <script setup lang="ts">
-// Un champ qui montre une valeur de la mémoire et la modifie : on tape, Entrée l'écrit, Échap annule. Tant qu'on saisit, la
-// valeur relue ne remplace pas le texte. Il sert partout où une valeur se modifie sur place (recherche de valeurs, signets…) :
-// le parent lit et écrit la mémoire, le champ ne s'occupe que de la saisie.
+// A field that shows a memory value and changes it: you type, Enter writes it, Esc cancels. While typing, the
+// value read again does not replace the text. It is used wherever a value is edited in place (value search, bookmarks...):
+// the parent reads and writes memory, the field only handles the input.
 import { computed, ref } from "vue";
 import { formatValue, parseValue } from "../scan.js";
 import type { ScanType } from "../scan.js";
 
 const props = defineProps<{
-  /** Valeur actuelle (`null` : illisible). */
+    /** Current value (`null`: unreadable). */
   value: number | null;
   type: ScanType;
   disabled?: boolean;
   label?: string;
 }>();
 const emit = defineEmits<{
-  /** La valeur saisie est valide : à écrire. */
+  /** The typed value is valid: to write. */
   commit: [value: number];
-  /** Ce qui a été saisi n'est pas une valeur de ce type. */
+  /** What was typed is not a value of this type. */
   invalid: [text: string];
 }>();
 

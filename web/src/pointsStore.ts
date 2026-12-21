@@ -1,5 +1,5 @@
-// Les points d'arrêt et d'observation vus ensemble. Le cœur ne connaît que les points actifs ; ceux qu'on désactive sont retirés
-// du cœur et gardés ici, pour être reposés à la réactivation.
+// Breakpoints and watchpoints seen together. The core only knows the active points; those that are disabled are removed
+// from the core and kept here, to be set again on reactivation.
 
 import { reactive } from "vue";
 import type { Emulator } from "./emulator.js";
@@ -26,7 +26,7 @@ export const points = reactive({
   breaks: [] as BreakPoint[],
   watches: [] as WatchPoint[],
   disabled: [] as DisabledPoint[],
-  /** Adresse à proposer dans le formulaire de la vue Points (demandée depuis le code). */
+  /** Address to offer in the Points view's form (requested from the code). */
   pending: null as number | null,
 });
 
@@ -39,7 +39,7 @@ export async function refreshPoints(emulator: Emulator): Promise<void> {
   if (JSON.stringify(watches) !== JSON.stringify(points.watches)) points.watches = watches;
 }
 
-/** Pose un point d'arrêt (avec sa condition éventuelle) ; rend le message d'erreur du cœur, ou `null`. */
+/** Sets a breakpoint (with its optional condition); returns the core's error message, or `null`. */
 export async function addBreak(emulator: Emulator, address: number, condition?: Condition): Promise<string | null> {
   const reply = await emulator.quiet({ cmd: "break", address, condition: condition ?? null });
   if (!reply.ok) return String(reply.error);
@@ -57,14 +57,14 @@ export async function removeWatchPoint(emulator: Emulator, id: number): Promise<
   await refreshPoints(emulator);
 }
 
-/** Change ce qui se passe à l'accès : interrompre l'application ou seulement le relever (le cœur repose le point). */
+/** Changes what happens on access: stop the application or only record it (the core sets the point again). */
 export async function setStop(emulator: Emulator, w: WatchPoint, stop: boolean): Promise<void> {
   await emulator.quiet({ cmd: "unwatch", id: w.id });
   await emulator.quiet({ cmd: "watch", address: w.address, length: w.length, kind: w.kind, stop });
   await refreshPoints(emulator);
 }
 
-/** Désactive un point actif : il quitte le cœur mais reste dans la liste. */
+/** Disables an active point: it leaves the core but stays in the list. */
 export async function disable(emulator: Emulator, entry: DisabledPoint): Promise<void> {
   if (entry.kind === "break") await emulator.quiet({ cmd: "unbreak", address: entry.point.address });
   else {
@@ -75,7 +75,7 @@ export async function disable(emulator: Emulator, entry: DisabledPoint): Promise
   await refreshPoints(emulator);
 }
 
-/** Réactive un point désactivé (le repose dans le cœur). */
+/** Enables a disabled point again (sets it again in the core). */
 export async function enable(emulator: Emulator, index: number): Promise<void> {
   const [entry] = points.disabled.splice(index, 1);
   if (!entry) return;
@@ -84,10 +84,10 @@ export async function enable(emulator: Emulator, index: number): Promise<void> {
   await refreshPoints(emulator);
 }
 
-/** Vide la liste des points désactivés (nouvelle application, par exemple). */
+/** Empties the list of disabled points (new application, for example). */
 export const forgetDisabled = (): void => void (points.disabled = []);
 
-/** `reg op valeur` : la condition d'un `break … if …`, ou une erreur. */
+/** `reg op value`: the condition of a `break … if …`, or an error. */
 export function parseCondition(text: string): Condition | null {
   const m = /^\s*\$?(r\d{1,2}|sp|lr|pc)\s*(==|!=|<=|>=|<|>|&)\s*(0x[0-9a-f]+|\d+)\s*$/i.exec(text);
   return m ? { register: (m[1] as string).toLowerCase(), op: m[2] as string, value: Number(m[3]) } : null;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Une variable (ou un champ, un élément) du programme, avec son type et sa valeur ; les structures et les tableaux se déplient.
-// Double-clic sur une valeur de variable en mémoire : la modifier (en pause).
+// A variable (or a field, an element) of the program, with its type and its value; structures and arrays unfold.
+// Double-click on the value of a variable in memory: change it (when paused).
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { VarValue } from "../../sourceStore.js";
@@ -12,7 +12,7 @@ const { t } = useI18n();
 
 const depth = props.depth ?? 0;
 const editing = ref<string | null>(null);
-/** Les éléments à montrer en dessous : les champs ou éléments, ou ce que pointe un pointeur (lu à la demande). */
+/** The elements to show below: the fields or elements, or what a pointer points to (read on demand). */
 const kids = (): VarValue[] => {
   if (props.item.children?.length) return props.item.children;
   const pointed = props.derefs[props.path];
@@ -21,7 +21,7 @@ const kids = (): VarValue[] => {
 };
 const isPointer = () => props.item.pointer !== undefined && !(props.item.children?.length);
 const expandable = () => (props.item.children?.length ?? 0) > 0 || isPointer();
-/** L'expression de l'élément `child` : champ, élément de tableau, ou objet pointé. */
+/** The expression of the element `child`: field, array element, or pointed object. */
 const childExpr = (child: VarValue, i: number) => {
   const base = isPointer() ? `(*${props.expr})` : props.expr;
   if (child.name === "*") return base;

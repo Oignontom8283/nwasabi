@@ -1,6 +1,6 @@
-// Le débogage du code source : ce que dit le cœur des informations DWARF de l'application (fichiers, lignes, pile, variables),
-// et le texte des fichiers source, que le navigateur ne peut pas lire tout seul : l'utilisateur les donne (choix ou glisser-déposer),
-// et ils sont gardés dans le stockage du site, par application.
+// Source-level debugging: what the core says about the application's DWARF information (files, lines, stack, variables),
+// and the text of the source files, which the browser cannot read by itself: the user gives them (pick or drag and drop),
+// and they are kept in the site's storage, per application.
 
 import { reactive } from "vue";
 import type { Emulator } from "./emulator.js";
@@ -22,7 +22,7 @@ export interface FrameInfo {
   estimated?: boolean;
 }
 
-/** Une valeur lue par le cœur : son résumé, et ses champs ou éléments. */
+/** A value read by the core: its summary, and its fields or elements. */
 export interface VarValue {
   name?: string;
   type: string;
@@ -36,25 +36,25 @@ export interface VarValue {
 }
 
 export const source = reactive({
-  /** L'application a des informations de débogage du code source. */
+  /** The application has source-level debug information. */
   available: false,
   files: [] as SourceFile[],
-  /** Texte des fichiers déjà donnés, par chemin DWARF. */
+  /** Text of the files already given, by DWARF path. */
   texts: {} as Record<string, string>,
-  /** Le fichier affiché. */
+  /** The displayed file. */
   current: null as string | null,
-  /** Le cadre de la pile choisi (0 : l'instruction en cours). */
+  /** The selected stack frame (0: the current instruction). */
   frame: 0,
-  /** Les lignes qui ont du code, par chemin. */
+  /** The lines that have code, by path. */
   codeLines: {} as Record<string, number[]>,
-  /** Expressions suivies en permanence. */
+  /** Expressions watched permanently. */
   watches: [] as string[],
   app: "",
 });
 
 const key = (app: string, path: string) => `nwasabi.source.${app}.${path}`;
 
-/** Relit les informations de débogage de l'application chargée. */
+/** Reads the loaded application's debug information again. */
 export async function refreshDebugInfo(emulator: Emulator, app: string): Promise<void> {
   const info = await emulator.quiet({ cmd: "debug_info" });
   source.app = app;
@@ -67,13 +67,13 @@ export async function refreshDebugInfo(emulator: Emulator, app: string): Promise
   for (const file of source.files) {
     const stored = await idbGet<string>(key(app, file.path));
     if (typeof stored === "string") source.texts[file.path] = stored;
-    // Le serveur local (option --src) donne le texte des sources : le plus à jour, il remplace celui qu'on avait gardé.
+    // The local server (`--src` option) gives the text of the sources: the most up to date, it replaces the one we had kept.
     const served = await fetchServedSource(file.path);
     if (served !== null) source.texts[file.path] = served;
     const lines = await emulator.quiet({ cmd: "source_lines", file_id: file.id });
     if (lines.ok) source.codeLines[file.path] = lines.lines as number[];
   }
-  // Le fichier qui définit `main`, s'il est connu, est un meilleur départ que le premier venu.
+  // The file that defines `main`, if known, is a better start than the first one found.
   const main = await emulator.quiet({ cmd: "break_function", name: "main" });
   if (main.ok && typeof main.path === "string") {
     await emulator.quiet({ cmd: "unbreak", address: main.address });
@@ -81,7 +81,7 @@ export async function refreshDebugInfo(emulator: Emulator, app: string): Promise
   }
 }
 
-/** Le texte d'un fichier source, si le serveur Nwasabi a été lancé avec `--src` ; `null` sinon (autre serveur, fichier inconnu). */
+/** The text of a source file, if the Nwasabi server was started with `--src`; `null` otherwise (other server, unknown file). */
 async function fetchServedSource(path: string): Promise<string | null> {
   try {
     const reply = await fetch(`__nwasabi/source?name=${encodeURIComponent(path)}`, { cache: "no-store" });
@@ -91,7 +91,7 @@ async function fetchServedSource(path: string): Promise<string | null> {
   }
 }
 
-/** Relit les sources du serveur (après une recompilation, par exemple) ; rend le nombre de fichiers mis à jour. */
+/** Reads the server's sources again (after a recompilation, for example); returns the number of files updated. */
 export async function reloadServedSources(): Promise<number> {
   let n = 0;
   for (const file of source.files) {
@@ -106,7 +106,7 @@ export async function reloadServedSources(): Promise<number> {
 
 const basename = (path: string) => path.replace(/\\/g, "/").split("/").pop() ?? path;
 
-/** Associe des fichiers donnés par l'utilisateur aux chemins du DWARF (par le nom du fichier, ou le chemin relatif s'il y en a un). */
+/** Matches files given by the user to the DWARF paths (by file name, or by relative path if there is one). */
 export async function addSourceFiles(files: File[]): Promise<number> {
   let matched = 0;
   for (const file of files) {
@@ -114,7 +114,7 @@ export async function addSourceFiles(files: File[]): Promise<number> {
     const relative = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
     const candidates = source.files.filter((f) => basename(f.path) === file.name);
     if (!candidates.length) continue;
-    // Plusieurs fichiers de même nom : celui dont le chemin se termine comme le chemin relatif.
+    // Several files with the same name: the one whose path ends like the relative path.
     const best =
       candidates.find((c) => c.path.replace(/\\/g, "/").endsWith(relative.replace(/\\/g, "/"))) ??
       candidates.find((c) => source.texts[c.path] === undefined) ??
@@ -133,7 +133,7 @@ export const sourceLines = (path: string | null): string[] | null => {
   return text === undefined ? null : text.replace(/\r\n?/g, "\n").split("\n");
 };
 
-/** Les valeurs visibles à un cadre : paramètres, variables locales. */
+/** The values visible at a frame: parameters, local variables. */
 export async function readLocals(emulator: Emulator, frame: number): Promise<{ params: VarValue[]; locals: VarValue[] }> {
   const reply = await emulator.quiet({ cmd: "locals", frame });
   if (!reply.ok) return { params: [], locals: [] };

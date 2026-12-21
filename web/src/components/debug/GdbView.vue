@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Le débogueur GDB : brancher un débogueur externe (GDB, LLDB, VS Code…) sur l'émulation de cette page.
+// The GDB debugger: connect an external debugger (GDB, LLDB, VS Code...) to this page's emulation.
 import { onBeforeUnmount, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../../emulator.js";
@@ -15,7 +15,7 @@ onMounted(() => (stopPolling = poll(probeGdb, 2000)));
 onBeforeUnmount(() => stopPolling());
 const address = () => `127.0.0.1:${gdb.port}`;
 const elfName = () => `${emulator.state.appName.replace(/\.nwa$/i, "") || "application"}.elf`;
-/** L'application liée en ELF : GDB y lit les symboles, les lignes de source et les variables (`file application.elf`). */
+/** The application linked as ELF: GDB reads the symbols, source lines and variables from it (`file application.elf`). */
 async function exportElf() {
   const reply = await emulator.quiet({ cmd: "export_elf" });
   if (!reply.ok) return;

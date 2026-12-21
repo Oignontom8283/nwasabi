@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Licence et conditions d'utilisation, dans une fenêtre flottante.
+// License and terms of use, in a floating window.
 import { useI18n } from "vue-i18n";
 import FloatingWindow from "./FloatingWindow.vue";
 import Icon from "./Icon.vue";

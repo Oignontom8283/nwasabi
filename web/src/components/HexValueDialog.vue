@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Fenêtre qui écrit une valeur en mémoire : on choisit le type et la façon de la saisir (décimal ou hexadécimal).
-// Deux usages, avec la même fenêtre : remplir la sélection en répétant la valeur, ou modifier une valeur précise à partir
-// de la première adresse sélectionnée (clic dans le tableau des valeurs).
+// Window that writes a value to memory: you choose the type and the way to type it (decimal or hexadecimal).
+// Two uses, with the same window: fill the selection by repeating the value, or change a precise value starting from
+// the first selected address (click in the values table).
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { SCAN_TYPES, SIZE, valueBytes } from "../scan.js";
@@ -11,9 +11,9 @@ import FloatingWindow from "./FloatingWindow.vue";
 
 const props = defineProps<{
   mode: "fill" | "edit";
-  /** Première adresse écrite. */
+    /** First address written. */
   address: number;
-  /** Octets de la sélection (pour `fill`). */
+    /** Bytes of the selection (for `fill`). */
   length: number;
   type: ScanType;
   base: Base;
@@ -42,7 +42,7 @@ function submit() {
 </script>
 
 <template>
-  <!-- Hors du panneau : un conteneur à `contain: layout` ferait de lui le repère des positions fixes. -->
+    <!-- Outside the panel: a container with `contain: layout` would make it the reference for fixed positions. -->
   <Teleport to="body">
   <FloatingWindow modal :width="400" :resizable="false" :title="mode === 'fill' ? t('hex.fillTitle') : t('hex.editTitle')" @close="emit('close')">
     <form class="form" @submit.prevent="submit">

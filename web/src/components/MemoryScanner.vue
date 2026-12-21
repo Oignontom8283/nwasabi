@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Les réglages de la recherche et son déroulement. Les résultats et la liste sont des composants à part (ils relisent la
-// mémoire plusieurs fois par seconde) : ainsi les menus de cette partie ne sont jamais redessinés par leurs relevés.
+// The search settings and its progress. The results and the list are separate components (they read the
+// memory several times per second): this way the menus of this part are never redrawn by their polls.
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";
@@ -27,7 +27,7 @@ const aligned = ref(true);
 const message = ref("");
 
 const COMPARES: Compare[] = ["exact", "greater", "less", "between", "changed", "unchanged", "increased", "decreased", "unknown"];
-/** Avant la première recherche on ne compare qu'à une valeur (ou on garde tout) ; ensuite « inconnue » n'a plus de sens. */
+/** Before the first search we only compare to a value (or keep everything); afterwards "unknown" no longer makes sense. */
 const available = computed(() => COMPARES.filter((c) => (store.started ? c !== "unknown" : !NEEDS_PREVIOUS.has(c))));
 watch(
   () => store.started,
@@ -84,7 +84,7 @@ function reset() {
   store.revision++;
   message.value = "";
 }
-// Une autre application : les adresses trouvées ne veulent plus rien dire.
+// Another application: the addresses found no longer mean anything.
 watch(() => state.appName, reset);
 
 const inputs = computed(() => ({ one: NEEDS_VALUE.has(compare.value), two: compare.value === "between" }));

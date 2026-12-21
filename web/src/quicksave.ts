@@ -1,5 +1,5 @@
-// Sauvegarde rapide de l'état de l'émulation dans le navigateur (un emplacement), sans passer par un fichier `.nds`.
-// Ctrl + S enregistre, Ctrl + O recharge. L'état est celui de `Player.dump` : application, mémoire, fichiers, processeur.
+// Quick save of the emulation state in the browser (one slot), without going through a `.nds` file.
+// Ctrl + S saves, Ctrl + O reloads. The state is that of `Player.dump`: application, memory, files, processor.
 
 import { reactive } from "vue";
 import type { Emulator } from "./emulator.js";
@@ -11,14 +11,14 @@ const META = "quick-state-meta";
 
 export const quick = reactive<{ savedAt: number | null; appName: string }>({ savedAt: null, appName: "" });
 
-/** Relit ce qui est conservé (date et nom de l'application), sans charger l'état lui-même. */
+/** Reads what is kept (date and application name), without loading the state itself. */
 export async function refreshQuick(): Promise<void> {
   const meta = await idbGet<{ savedAt: number; appName: string }>(META);
   quick.savedAt = meta?.savedAt ?? null;
   quick.appName = meta?.appName ?? "";
 }
 
-/** Enregistre l'état. Le lecteur refuse d'enregistrer en marche : on le met en pause un instant, puis on le relance. */
+/** Saves the state. The player refuses to save while running: we pause it for a moment, then resume. */
 export async function quickSave(emulator: Emulator, messages: { saved: string; failed: string }): Promise<boolean> {
   const { state } = emulator;
   if (!state.loaded) return false;
@@ -37,7 +37,7 @@ export async function quickSave(emulator: Emulator, messages: { saved: string; f
   return saved;
 }
 
-/** Recharge l'état enregistré (l'application qu'il contient remplace celle qui tourne) puis reprend la simulation. */
+/** Reloads the saved state (the application it contains replaces the one that is running) then resumes the simulation. */
 export async function quickLoad(emulator: Emulator, messages: { loaded: string; none: string; failed: string }): Promise<boolean> {
   const document = await idbGet<unknown>(KEY);
   if (!document) {

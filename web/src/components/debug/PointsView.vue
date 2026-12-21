@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Tous les points d'arrêt et d'observation au même endroit : on les pose, on les désactive sans les perdre, on les retire.
+// All breakpoints and watchpoints in one place: you set them, disable them without losing them, remove them.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../../emulator.js";
@@ -23,7 +23,7 @@ const value = ref("0");
 const error = ref("");
 const names = ref<Record<number, string>>({});
 
-// Une adresse demandée depuis le code (clic droit « point d'arrêt conditionnel ») remplit le formulaire.
+// An address requested from the code (right click "conditional breakpoint") fills the form.
 watch(
   () => points.pending,
   (address) => {
