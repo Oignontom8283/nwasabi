@@ -16,23 +16,19 @@ hero:
       link: /emulator/?lang=en
       target: _self
     - theme: alt
-      text: Documentation (French)
-      link: /fr/guide/
+      text: Guide
+      link: /en/guide/
     - theme: alt
       text: Source code
       link: https://github.com/Oignontom8283/nwasabi
 features:
   - title: In the browser or locally
     details: The web emulator, a local server that reloads the app on every build, a command line for scripts and a JavaScript library.
-    link: /fr/guide/
+    link: /en/guide/
   - title: A real debugger
     details: Breakpoints, exact call stack, variables, C expressions, going back in time and GDB, for C, C++ and Rust.
-    link: /fr/guide/debug-c-cpp-rust
+    link: /en/guide/debug-c-cpp-rust
   - title: Understood end to end
     details: A Cortex-M7 processor (Thumb-2, DSP, FPv5), a linker rebuilt like the official tool and a simulated kernel, explained for whoever wants to read about them.
-    link: /fr/internals/
+    link: /en/internals/
 ---
-
-::: info The documentation is being translated
-The English documentation is not written yet: the guides and reference are [in French](/fr/guide/) for now.
-:::

@@ -70,7 +70,7 @@ export default withMermaid(defineConfig({
       `(() => { const p = new URLSearchParams(location.search); if (${JSON.stringify(EMULATOR_PARAMS)}.some((k) => p.has(k))) location.replace(${JSON.stringify(`${base}emulator/`)} + location.search + location.hash); })()`,
     ],
   ],
-  // Une langue par dossier : `docs/fr/` donne `/fr/…`, et l'anglais viendra dans `docs/en/` (`/en/…`). Les adresses ont toutes un
+  // Une langue par dossier : `docs/fr/` donne `/fr/…`, `docs/en/` donne `/en/…`, avec les mêmes chemins. Les adresses ont toutes un
   // préfixe de langue, pour qu'un lien écrit aujourd'hui reste valable quand une langue s'ajoute ; `/` choisit la langue du
   // navigateur (docs/index.md). L'émulateur, à `/emulator/`, est commun aux langues.
   locales: {
@@ -242,7 +242,6 @@ export default withMermaid(defineConfig({
         editLink: { pattern: "https://github.com/Oignontom8283/nwasabi/edit/main/docs/:path", text: "Modifier cette page" },
       },
     },
-    // L'anglais n'a encore que sa page d'accueil, qui renvoie vers la documentation française.
     en: {
       label: "English",
       lang: "en",
@@ -252,16 +251,165 @@ export default withMermaid(defineConfig({
       themeConfig: {
         nav: [
           { text: "Emulator", link: "/emulator/?lang=en", target: "_self" },
-          { text: "Documentation (French)", link: "/fr/guide/" },
+          { text: "Guide", link: "/en/guide/" },
+          { text: "Reference", link: "/en/reference/compatibility" },
+          { text: "How it works", link: "/en/internals/" },
         ],
+        sidebar: {
+          "/en/guide/": [
+            {
+              text: "Guide",
+              items: [
+                { text: "Getting started", link: "/en/guide/" },
+                { text: "Writing an app", link: "/en/guide/write-an-app" },
+                { text: "The web emulator", link: "/en/guide/web-emulator" },
+                { text: "The server", link: "/en/guide/server" },
+                { text: "The command line", link: "/en/guide/cli" },
+              ],
+            },
+            {
+              text: "Debugging",
+              items: [
+                { text: "In the emulator", link: "/en/guide/debug-in-emulator" },
+                { text: "In C, C++ and Rust", link: "/en/guide/debug-c-cpp-rust" },
+              ],
+            },
+            {
+              text: "Apps",
+              items: [{ text: "Running KhiCAS", link: "/en/guide/khicas" }],
+            },
+          ],
+          "/en/reference/": [
+            {
+              text: "Reference",
+              items: [
+                { text: "Compatibility and limits", link: "/en/reference/compatibility" },
+                { text: "Supported technologies", link: "/en/reference/technologies" },
+                { text: "Models and memory", link: "/en/reference/models-and-memory" },
+                { text: "System calls", link: "/en/reference/system-calls" },
+                { text: "Auxiliary flash data", link: "/en/reference/flash-data" },
+                { text: "Session protocol", link: "/en/reference/session-protocol" },
+                { text: "JavaScript library", link: "/en/reference/js-library" },
+              ],
+            },
+            {
+              text: "File formats",
+              link: "/en/reference/formats/",
+              items: [
+                { text: "Overview", link: "/en/reference/formats/" },
+                { text: ".nmk: keys", link: "/en/reference/formats/nmk" },
+                { text: ".nfs: files", link: "/en/reference/formats/nfs" },
+                { text: ".nfd: flash data", link: "/en/reference/formats/nfd" },
+                { text: ".nds: state", link: "/en/reference/formats/nds" },
+                { text: ".nrp: recording", link: "/en/reference/formats/nrp" },
+              ],
+            },
+          ],
+          "/en/internals/": [
+            {
+              text: "How it works",
+              items: [{ text: "Overview", link: "/en/internals/" }],
+            },
+            {
+              text: "Introduction to emulation",
+              collapsed: false,
+              items: [
+                { text: "Overview", link: "/en/internals/introduction/" },
+                { text: "A processor", link: "/en/internals/introduction/processor" },
+                { text: "Memory", link: "/en/internals/introduction/memory" },
+                { text: "From source to program", link: "/en/internals/introduction/from-source-to-program" },
+                { text: "Emulating", link: "/en/internals/introduction/emulating" },
+              ],
+            },
+            {
+              text: "Processor",
+              collapsed: false,
+              items: [
+                { text: "The processor", link: "/en/internals/processor/" },
+                { text: "Decoding and cache", link: "/en/internals/processor/decoding" },
+                { text: "Execution", link: "/en/internals/processor/execution" },
+                { text: "Floating point", link: "/en/internals/processor/floating-point" },
+                { text: "Exceptions and faults", link: "/en/internals/processor/exceptions" },
+                { text: "Disassembler", link: "/en/internals/processor/disassembler" },
+              ],
+            },
+            {
+              text: "Memory and device",
+              collapsed: false,
+              items: [
+                { text: "Memory", link: "/en/internals/memory/" },
+                { text: "The device", link: "/en/internals/memory/device" },
+              ],
+            },
+            {
+              text: "Simulated kernel",
+              collapsed: false,
+              items: [
+                { text: "The kernel", link: "/en/internals/kernel/" },
+                { text: "System calls", link: "/en/internals/kernel/system-calls" },
+                { text: "Screen and font", link: "/en/internals/kernel/screen-and-font" },
+                { text: "Keyboard and events", link: "/en/internals/kernel/keyboard" },
+                { text: "Files", link: "/en/internals/kernel/files" },
+              ],
+            },
+            {
+              text: "Linking",
+              collapsed: false,
+              items: [
+                { text: "Overview", link: "/en/internals/linking/" },
+                { text: "Reading ELF", link: "/en/internals/linking/elf" },
+                { text: "Symbols and sections", link: "/en/internals/linking/symbols" },
+                { text: "Layout", link: "/en/internals/linking/placement" },
+                { text: "Relocations", link: "/en/internals/linking/relocations" },
+                { text: "The EADK runtime", link: "/en/internals/linking/runtime" },
+                { text: "App and ELF", link: "/en/internals/linking/application" },
+              ],
+            },
+            {
+              text: "Execution",
+              collapsed: false,
+              items: [{ text: "Cooperative execution", link: "/en/internals/execution/" }],
+            },
+            {
+              text: "Debugging",
+              collapsed: false,
+              items: [
+                { text: "Overview", link: "/en/internals/debugging/" },
+                { text: "DWARF", link: "/en/internals/debugging/dwarf" },
+                { text: "Call stack", link: "/en/internals/debugging/stack" },
+                { text: "Expressions", link: "/en/internals/debugging/expressions" },
+                { text: "C++ and Rust", link: "/en/internals/debugging/languages" },
+                { text: "History", link: "/en/internals/debugging/history" },
+                { text: "The session", link: "/en/internals/debugging/session" },
+                { text: "GDB server", link: "/en/internals/debugging/gdb" },
+              ],
+            },
+            {
+              text: "Hosts",
+              collapsed: false,
+              items: [
+                { text: "Overview", link: "/en/internals/hosts/" },
+                { text: "WebAssembly", link: "/en/internals/hosts/wasm" },
+                { text: "The web page", link: "/en/internals/hosts/web" },
+                { text: "The server", link: "/en/internals/hosts/server" },
+                { text: "JavaScript library", link: "/en/internals/hosts/js-library" },
+              ],
+            },
+            {
+              text: "Verification",
+              items: [{ text: "Verification", link: "/en/internals/verification/" }],
+            },
+          ],
+        },
+        outline: { level: [2, 3] },
+        editLink: { pattern: "https://github.com/Oignontom8283/nwasabi/edit/main/docs/:path", text: "Edit this page" },
       },
     },
   },
   themeConfig: {
     logo: "/logo.svg",
-    // Le sélecteur de langue mène à l'accueil de l'autre langue, pas à la même page : tant que les pages anglaises ne sont pas
-    // écrites, la même page n'existe pas. À passer à `true` quand les deux langues ont les mêmes pages.
-    i18nRouting: false,
+    // Le sélecteur de langue mène à la même page dans l'autre langue : les deux langues ont les mêmes chemins.
+    i18nRouting: true,
     search: { provider: "local" },
     socialLinks: [{ icon: "github", link: "https://github.com/Oignontom8283/nwasabi" }],
   },
