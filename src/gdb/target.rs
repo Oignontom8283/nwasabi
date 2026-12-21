@@ -36,14 +36,14 @@ enum Action {
 }
 
 /// L'appareil piloté par un débogueur.
-pub(super) struct Cible<'a> {
+pub(super) struct GdbTarget<'a> {
     session: &'a mut dyn Debuggee,
     /// Points d'observation posés : (genre, adresse, longueur) → identifiant dans la session.
     watches: HashMap<(u8, u32, u32), u32>,
     action: Option<Action>,
 }
 
-impl<'a> Cible<'a> {
+impl<'a> GdbTarget<'a> {
     pub(super) fn new(session: &'a mut dyn Debuggee) -> Self {
         Self {
             session,
@@ -166,7 +166,7 @@ impl<'a> Cible<'a> {
     }
 }
 
-impl Target for Cible<'_> {
+impl Target for GdbTarget<'_> {
     type Arch = CortexM;
     type Error = String;
 
@@ -190,7 +190,7 @@ impl Target for Cible<'_> {
     }
 }
 
-impl SingleThreadBase for Cible<'_> {
+impl SingleThreadBase for GdbTarget<'_> {
     fn read_registers(&mut self, regs: &mut CoreRegisters) -> TargetResult<(), Self> {
         regs.0 = self.registers().ok_or(TargetError::NonFatal)?;
         Ok(())
@@ -247,7 +247,9 @@ impl SingleThreadBase for Cible<'_> {
 }
 
 /// Lire ou écrire un seul registre (paquets `p` et `P`), sans passer par les 17.
-impl gdbstub::target::ext::base::single_register_access::SingleRegisterAccess<()> for Cible<'_> {
+impl gdbstub::target::ext::base::single_register_access::SingleRegisterAccess<()>
+    for GdbTarget<'_>
+{
     fn read_register(
         &mut self,
         _tid: (),
@@ -275,7 +277,7 @@ impl gdbstub::target::ext::base::single_register_access::SingleRegisterAccess<()
     }
 }
 
-impl SingleThreadResume for Cible<'_> {
+impl SingleThreadResume for GdbTarget<'_> {
     fn resume(&mut self, _signal: Option<Signal>) -> Result<(), String> {
         self.action = Some(Action::Continue);
         Ok(())
@@ -300,28 +302,28 @@ impl SingleThreadResume for Cible<'_> {
     }
 }
 
-impl SingleThreadSingleStep for Cible<'_> {
+impl SingleThreadSingleStep for GdbTarget<'_> {
     fn step(&mut self, _signal: Option<Signal>) -> Result<(), String> {
         self.action = Some(Action::Step);
         Ok(())
     }
 }
 
-impl ReverseStep<()> for Cible<'_> {
+impl ReverseStep<()> for GdbTarget<'_> {
     fn reverse_step(&mut self, _tid: ()) -> Result<(), String> {
         self.action = Some(Action::ReverseStep);
         Ok(())
     }
 }
 
-impl ReverseCont<()> for Cible<'_> {
+impl ReverseCont<()> for GdbTarget<'_> {
     fn reverse_cont(&mut self) -> Result<(), String> {
         self.action = Some(Action::ReverseContinue);
         Ok(())
     }
 }
 
-impl Breakpoints for Cible<'_> {
+impl Breakpoints for GdbTarget<'_> {
     fn support_sw_breakpoint(
         &mut self,
     ) -> Option<gdbstub::target::ext::breakpoints::SwBreakpointOps<'_, Self>> {
@@ -341,7 +343,7 @@ impl Breakpoints for Cible<'_> {
     }
 }
 
-impl Cible<'_> {
+impl GdbTarget<'_> {
     fn set_breakpoint(&mut self, address: u32, set: bool) -> TargetResult<bool, Self> {
         let cmd = if set { "break" } else { "unbreak" };
         let reply = self.ask(&format!(r#"{{"cmd":"{cmd}","address":{address}}}"#));
@@ -350,7 +352,7 @@ impl Cible<'_> {
 }
 
 // Points d'arrêt logiciels et matériels : la session les traite pareil.
-impl SwBreakpoint for Cible<'_> {
+impl SwBreakpoint for GdbTarget<'_> {
     fn add_sw_breakpoint(&mut self, addr: u32, _kind: usize) -> TargetResult<bool, Self> {
         self.set_breakpoint(addr, true)
     }
@@ -360,7 +362,7 @@ impl SwBreakpoint for Cible<'_> {
     }
 }
 
-impl HwBreakpoint for Cible<'_> {
+impl HwBreakpoint for GdbTarget<'_> {
     fn add_hw_breakpoint(&mut self, addr: u32, _kind: usize) -> TargetResult<bool, Self> {
         self.set_breakpoint(addr, true)
     }
@@ -370,7 +372,7 @@ impl HwBreakpoint for Cible<'_> {
     }
 }
 
-impl HwWatchpoint for Cible<'_> {
+impl HwWatchpoint for GdbTarget<'_> {
     fn add_hw_watchpoint(
         &mut self,
         addr: u32,
@@ -418,7 +420,7 @@ impl HwWatchpoint for Cible<'_> {
 /// `monitor reset`: the app starts again from its entry point and stays paused, so that the debugger sets its breakpoints
 /// before anything runs (what an editor sends right after connecting). The device answers the `gdb_reset` command; one that
 /// does not know it (the headless server, which starts again at each connection) says so.
-impl gdbstub::target::ext::monitor_cmd::MonitorCmd for Cible<'_> {
+impl gdbstub::target::ext::monitor_cmd::MonitorCmd for GdbTarget<'_> {
     fn handle_monitor_cmd(
         &mut self,
         cmd: &[u8],
@@ -450,15 +452,15 @@ impl gdbstub::target::ext::monitor_cmd::MonitorCmd for Cible<'_> {
 }
 
 /// L'attente d'un arrêt : l'appareil avance par tranches, et la connexion est regardée entre deux tranches (Ctrl+C).
-struct Boucle<'a>(std::marker::PhantomData<&'a ()>);
+struct EventLoop<'a>(std::marker::PhantomData<&'a ()>);
 
-impl<'a> BlockingEventLoop for Boucle<'a> {
-    type Target = Cible<'a>;
+impl<'a> BlockingEventLoop for EventLoop<'a> {
+    type Target = GdbTarget<'a>;
     type Connection = TcpStream;
     type StopReason = SingleThreadStopReason<u32>;
 
     fn wait_for_stop_reason(
-        target: &mut Cible<'a>,
+        target: &mut GdbTarget<'a>,
         conn: &mut TcpStream,
     ) -> Result<Event<Self::StopReason>, WaitForStopReasonError<String, std::io::Error>> {
         match target.action.take() {
@@ -475,7 +477,7 @@ impl<'a> BlockingEventLoop for Boucle<'a> {
                     return Ok(Event::IncomingData(byte));
                 }
                 let reply = target.ask(&format!(r#"{{"cmd":"run","instructions":{SLICE}}}"#));
-                if !Cible::ok(&reply) {
+                if !GdbTarget::ok(&reply) {
                     return Ok(Event::TargetStopped(SingleThreadStopReason::Signal(
                         Signal::SIGABRT,
                     )));
@@ -488,13 +490,13 @@ impl<'a> BlockingEventLoop for Boucle<'a> {
                         target.ask(r#"{"cmd":"advance","ms":16}"#);
                         std::thread::sleep(Duration::from_millis(4));
                     }
-                    _ => return Ok(Event::TargetStopped(Cible::stop_reason(&stop))),
+                    _ => return Ok(Event::TargetStopped(GdbTarget::stop_reason(&stop))),
                 }
             },
         }
     }
 
-    fn on_interrupt(_target: &mut Cible<'a>) -> Result<Option<Self::StopReason>, String> {
+    fn on_interrupt(_target: &mut GdbTarget<'a>) -> Result<Option<Self::StopReason>, String> {
         Ok(Some(SingleThreadStopReason::Signal(Signal::SIGINT)))
     }
 }
@@ -509,8 +511,8 @@ pub fn serve_connection(session: &mut dyn Debuggee, stream: TcpStream) -> std::i
     if !recording {
         session.exchange(r#"{"cmd":"history","action":"start"}"#);
     }
-    let mut target = Cible::new(session);
-    let result = GdbStub::new(stream).run_blocking::<Boucle>(&mut target);
+    let mut target = GdbTarget::new(session);
+    let result = GdbStub::new(stream).run_blocking::<EventLoop>(&mut target);
     if !recording {
         target.ask_raw(r#"{"cmd":"history","action":"stop"}"#);
     }

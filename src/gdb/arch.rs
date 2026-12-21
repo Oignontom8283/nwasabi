@@ -5,7 +5,7 @@ use std::num::NonZeroUsize;
 
 use gdbstub::arch::{Arch, RegId, Registers};
 
-use super::paquets::TARGET_XML;
+use super::packets::TARGET_XML;
 
 /// Nombre de registres, dans l'ordre du paquet `g` : r0 à r12, sp, lr, pc, xpsr.
 pub(super) const REGISTER_COUNT: usize = 17;

@@ -125,11 +125,11 @@ the files at each load (`/__nwasabi/source`), and it only serves files from that
 |---|---|---|
 | [`session/mod.rs`](code:src/session/mod.rs) | the session and its entry | [`Session`](code:src/session/mod.rs#Session), [`handle`](code:src/session/mod.rs#handle) |
 | [`session/dispatch.rs`](code:src/session/dispatch.rs) | the routing: the text of `cmd` designates the function that handles the command | [`dispatch`](code:src/session/dispatch.rs#dispatch) |
-| [`session/appareil.rs`](code:src/session/appareil.rs) | creation, loading, launching, saved state, flash data | [`load`](code:src/session/appareil.rs#load), [`dump`](code:src/session/appareil.rs#dump), [`restore`](code:src/session/appareil.rs#restore) |
+| [`session/device.rs`](code:src/session/device.rs) | creation, loading, launching, saved state, flash data | [`load`](code:src/session/device.rs#load), [`dump`](code:src/session/device.rs#dump), [`restore`](code:src/session/device.rs#restore) |
 | [`session/execution.rs`](code:src/session/execution.rs) | execution, time, keys, step by step, breakpoints | [`run`](code:src/session/execution.rs#run), [`step`](code:src/session/execution.rs#step), [`advance`](code:src/session/execution.rs#advance) |
 | [`session/observation.rs`](code:src/session/observation.rs) | processor, memory, watchpoints, system calls, symbols, disassembly | [`cpu`](code:src/session/observation.rs#cpu), [`memory_read`](code:src/session/observation.rs#memory_read), [`disasm`](code:src/session/observation.rs#disasm) |
-| [`session/fichiers.rs`](code:src/session/fichiers.rs), [`session/reglages.rs`](code:src/session/reglages.rs) | calculator files; device settings | [`fs`](code:src/session/fichiers.rs#fs), [`settings`](code:src/session/reglages.rs#settings) |
-| [`session/aide.rs`](code:src/session/aide.rs) | the list of commands for `help` | [`COMMANDS`](code:src/session/aide.rs#COMMANDS) |
+| [`session/files.rs`](code:src/session/files.rs), [`session/settings.rs`](code:src/session/settings.rs) | calculator files; device settings | [`fs`](code:src/session/files.rs#fs), [`settings`](code:src/session/settings.rs#settings) |
+| [`session/help.rs`](code:src/session/help.rs) | the list of commands for `help` | [`COMMANDS`](code:src/session/help.rs#COMMANDS) |
 | [`session/source.rs`](code:src/session/source.rs) | source-level debugging | [`COMMANDS`](code:src/session/source.rs#COMMANDS), [`step_source`](code:src/session/source.rs#step_source), [`debug_of`](code:src/session/source.rs#debug_of), [`frames_of`](code:src/session/source.rs#frames_of), [`STEP_BUDGET`](code:src/session/source.rs#STEP_BUDGET) |
 | [`session/history.rs`](code:src/session/history.rs) | the history | see [History](./history.md) |
 | [`session/debug.rs`](code:src/session/debug.rs) | stops, symbols, estimated stack, profile | [`stop_json`](code:src/session/debug.rs#stop_json), [`backtrace`](code:src/session/debug.rs#backtrace) |
@@ -146,7 +146,7 @@ Each host could have talked to `Emulator` directly. We chose a **single text pro
 **Add a session command**:
 
 1. A function in the file of its domain (see the table above) that reads its fields with the helpers of [`json.rs`](code:src/json.rs) and returns a `Reply`, and a line in [`dispatch`](code:src/session/dispatch.rs#dispatch) (or in [`COMMANDS`](code:src/session/source.rs#COMMANDS) if it concerns source code).
-2. Add it to the [`COMMANDS`](code:src/session/aide.rs#COMMANDS) list of the `help` command.
+2. Add it to the [`COMMANDS`](code:src/session/help.rs#COMMANDS) list of the `help` command.
 3. **Classify it** in [`effect_of`](code:src/session/history.rs#effect_of): read (`None`), replayable input (`Input`), advancement (`Forward`) or modification (the default, `Reset`).
 4. Document it in the [protocol](../../reference/session-protocol.md).
 5. Test it in [`session.rs`](code:tests/session.rs) and, if the page uses it, in [`tests/wasm/`](code:tests/wasm/) (native/WebAssembly parity).

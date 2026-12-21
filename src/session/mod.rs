@@ -18,15 +18,15 @@
 //! `history`, `step_back`, `reverse_continue`, `history_goto`, `profile`, `backtrace`, `symbol`, `symbols`, `step`, `break`, `unbreak`, `breaks`, `cpu_set`, `disasm`, `watch_list`, `watch_hits`, `svc_stats`, `svc_log`, `fs_list`, `fs_stats`, `fs_read`, `fs_write`, `fs_remove`,
 //! `fs_rename`, `flash_load`, `flash_export`, `settings_get`, `settings_set`, `help`.
 
-mod aide;
-mod appareil;
 mod debug;
+mod device;
 mod dispatch;
 mod execution;
-mod fichiers;
+mod files;
+mod help;
 mod history;
 mod observation;
-mod reglages;
+mod settings;
 mod source;
 mod views;
 

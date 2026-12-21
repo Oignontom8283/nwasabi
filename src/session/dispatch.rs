@@ -1,14 +1,14 @@
 //! L'aiguillage des commandes : le texte de `cmd` désigne la fonction qui la traite. Le code de chaque commande est dans le fichier de
 //! son domaine ; ici, seul le `match`.
 
-use super::{Reply, Session, aide, source, text};
+use super::{Reply, Session, help, source, text};
 use crate::json::Value;
 
 impl Session {
     pub(super) fn dispatch(&mut self, req: &Value) -> Reply {
         let cmd = text(req, "cmd")?;
         match cmd {
-            "help" => aide::help(),
+            "help" => help::help(),
             "new" => self.new_device(req),
             "load" => self.load(req),
             "launch" => self.launch(),

@@ -8,10 +8,10 @@
 //! exactement ce que voit l'interface web, sans second chemin d'exécution à maintenir.
 
 mod arch;
-mod cible;
-mod paquets;
+mod packets;
+mod target;
 
-pub use cible::serve_connection;
+pub use target::serve_connection;
 
 use crate::session::Session;
 

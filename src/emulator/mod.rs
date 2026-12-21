@@ -21,12 +21,12 @@ use crate::profile::{FirmwareProfile, Model};
 use crate::settings::Settings;
 use crate::storage::{Fs, Storage};
 
-mod arrets;
-mod erreur;
+mod error;
+mod stops;
 mod usage;
 
-pub use arrets::{Breakpoint, Compare, Condition, Fault, RunStop};
-pub use erreur::EmulatorError;
+pub use error::EmulatorError;
+pub use stops::{Breakpoint, Compare, Condition, Fault, RunStop};
 pub use usage::{Span, Usage};
 
 /// Nombre d'instructions entre deux relevés du profil d'exécution (environ).

@@ -46,7 +46,7 @@ A packet that `gdbstub` or the target do not handle gets an **empty reply**, the
 
 ## Stops
 
-[`stop_reason`](code:src/gdb/cible.rs#stop_reason) translates the session's stop (`stop.kind`) into a GDB stop reason; `gdbstub` turns it into the reply:
+[`stop_reason`](code:src/gdb/target.rs#stop_reason) translates the session's stop (`stop.kind`) into a GDB stop reason; `gdbstub` turns it into the reply:
 
 | `stop.kind` | GDB stop reason |
 |---|---|
@@ -70,7 +70,7 @@ flowchart TD
   D -- "other (breakpoint, watchpoint,<br/>fault, exited…)" --> F(["stop_reason: swbreak, watch, signal, exit"])
 ```
 
-The wait ([`Boucle`](code:src/gdb/cible.rs#Boucle)) loops on `run` in slices of **200,000 instructions** (`SLICE`): between two slices, it checks whether the debugger asked for an interrupt. `wait_event` (the application waits for a key) makes **16 ms** of virtual time pass and sleeps 4 ms, so as not to hog the whole processor.
+The wait ([`EventLoop`](code:src/gdb/target.rs#EventLoop)) loops on `run` in slices of **200,000 instructions** (`SLICE`): between two slices, it checks whether the debugger asked for an interrupt. `wait_event` (the application waits for a key) makes **16 ms** of virtual time pass and sleeps 4 ms, so as not to hog the whole processor.
 
 ## Going backward
 
@@ -110,13 +110,13 @@ and `backtrace` work without a protocol extension. Expressions are evaluated **b
 
 | Where | What |
 |---|---|
-| [`src/gdb/`](code:src/gdb/) | `mod.rs` (the interface), `arch.rs` (the Cortex-M as GDB sees it: 17 registers), `cible.rs` (the device as `gdbstub` sees it: read, write, advance, breakpoints, waiting for a stop), `paquets.rs` (the register description) |
-| [`serve_connection`](code:src/gdb/cible.rs#serve_connection) | serves a client: starts `gdbstub` on the connection |
+| [`src/gdb/`](code:src/gdb/) | `mod.rs` (the interface), `arch.rs` (the Cortex-M as GDB sees it: 17 registers), `target.rs` (the device as `gdbstub` sees it: read, write, advance, breakpoints, waiting for a stop), `packets.rs` (the register description) |
+| [`serve_connection`](code:src/gdb/target.rs#serve_connection) | serves a client: starts `gdbstub` on the connection |
 | [`Debuggee`](code:src/gdb/mod.rs#Debuggee) | "something that answers JSON commands" |
-| [`Cible`](code:src/gdb/cible.rs#Cible) | the device: the functions that `gdbstub` calls (registers, memory, breakpoints and watchpoints, steps) |
-| [`Boucle`](code:src/gdb/cible.rs#Boucle) | the wait for a stop, in slices, checking the connection between two (Ctrl+C) |
-| [`stop_reason`](code:src/gdb/cible.rs#stop_reason) | the session's stop reason translated for GDB |
-| [`TARGET_XML`](code:src/gdb/paquets.rs#TARGET_XML), [`CortexM`](code:src/gdb/arch.rs#CortexM) | the register description |
+| [`GdbTarget`](code:src/gdb/target.rs#GdbTarget) | the device: the functions that `gdbstub` calls (registers, memory, breakpoints and watchpoints, steps) |
+| [`EventLoop`](code:src/gdb/target.rs#EventLoop) | the wait for a stop, in slices, checking the connection between two (Ctrl+C) |
+| [`stop_reason`](code:src/gdb/target.rs#stop_reason) | the session's stop reason translated for GDB |
+| [`TARGET_XML`](code:src/gdb/packets.rs#TARGET_XML), [`CortexM`](code:src/gdb/arch.rs#CortexM) | the register description |
 | [`Debugged`](code:src/server/remote.rs#Debugged), [`serve_gdb`](code:src/server/remote.rs#serve_gdb) | `--gdb`: the server's device |
 | [`serve_gdb`](code:src/server/main.rs#serve_gdb), [`gdb_session`](code:src/server/main.rs#gdb_session) | `--gdb-headless`: a separate emulation |
 | [`gdbBridge.ts`](code:web/src/gdbBridge.ts), [`GdbView.vue`](code:web/src/components/debug/GdbView.vue) | the page side |
@@ -124,13 +124,13 @@ and `backtrace` work without a protocol extension. Expressions are evaluated **b
 
 ## Why a library for the protocol, and the session for the rest
 
-The GDB **protocol** (packets, checksums, negotiation, target description, reverse execution, no-ack mode…) is maintained by the [`gdbstub`](https://crates.io/crates/gdbstub) library: its updates follow the evolution of the protocol and its fixes, without Nwasabi rewriting packet text. What is left to Nwasabi is **what each operation does**: [`Cible`](code:src/gdb/cible.rs#Cible) translates it into a **session command** (read memory → `memory_read`, breakpoint → `break`, reverse execution → `reverse_continue`). GDB, the page and the command line thus exercise **the same code**, so the same bugs are fixed once.
+The GDB **protocol** (packets, checksums, negotiation, target description, reverse execution, no-ack mode…) is maintained by the [`gdbstub`](https://crates.io/crates/gdbstub) library: its updates follow the evolution of the protocol and its fixes, without Nwasabi rewriting packet text. What is left to Nwasabi is **what each operation does**: [`GdbTarget`](code:src/gdb/target.rs#GdbTarget) translates it into a **session command** (read memory → `memory_read`, breakpoint → `break`, reverse execution → `reverse_continue`). GDB, the page and the command line thus exercise **the same code**, so the same bugs are fixed once.
 
 With `--gdb`, the emulation runs **in the server** and not in the page: a hidden tab is slowed down by the browser, whereas a debugger started from an editor precisely leaves the page in the background. The server keeps its pace, always knows the app it runs (hence its ELF), and the debugger talks to it without an intermediary.
 
 ## To modify
 
-- **One more operation** (if `gdbstub` offers it): a function of [`Cible`](code:src/gdb/cible.rs#Cible) that calls a session command; if the command does not exist, add it first to the [session](./session.md#to-modify). Never read the device memory from `gdb.rs`.
-- **Describe more registers** (FPU): [`TARGET_XML`](code:src/gdb/paquets.rs#TARGET_XML), [`REGISTER_COUNT`](code:src/gdb/arch.rs#REGISTER_COUNT) and [`CoreRegisters`](code:src/gdb/arch.rs#CoreRegisters) together.
-- **One more stop**: [`stop_reason`](code:src/gdb/cible.rs#stop_reason).
+- **One more operation** (if `gdbstub` offers it): a function of [`GdbTarget`](code:src/gdb/target.rs#GdbTarget) that calls a session command; if the command does not exist, add it first to the [session](./session.md#to-modify). Never read the device memory from `gdb.rs`.
+- **Describe more registers** (FPU): [`TARGET_XML`](code:src/gdb/packets.rs#TARGET_XML), [`REGISTER_COUNT`](code:src/gdb/arch.rs#REGISTER_COUNT) and [`CoreRegisters`](code:src/gdb/arch.rs#CoreRegisters) together.
+- **One more stop**: [`stop_reason`](code:src/gdb/target.rs#stop_reason).
 - **Test**: [`tests/gdb.rs`](code:tests/gdb.rs) replays packets without GDB; [`gdb_real.rs`](code:tests/gdb_real.rs) starts a real GDB if `NWASABI_GDB` or `gdb-multiarch` is available.
