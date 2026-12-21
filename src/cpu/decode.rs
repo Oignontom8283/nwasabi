@@ -1,7 +1,7 @@
-//! Décodage des instructions Thumb et Thumb-2 (ARMv7E-M).
+//! Decoding of Thumb and Thumb-2 instructions (ARMv7E-M).
 //!
-//! `decode16` traduit une instruction de 16 bits, `decode32` une instruction de 32 bits (deux
-//! demi-mots). Une instruction valide mais que nwasabi ne gère pas, ou invalide, donne `None`.
+//! `decode16` translates a 16-bit instruction, `decode32` a 32-bit instruction (two
+//! halfwords). A valid instruction that nwasabi does not handle, or an invalid one, gives `None`.
 
 use super::alu::{ShiftKind, decode_imm_shift, sign_extend, thumb_expand_imm};
 use super::fpu;
@@ -10,13 +10,13 @@ use super::instr::{
     ParallelOp, ParallelPrefix, Reg, RevKind, Rhs, SaturatingKind, ShiftAmount, SysReg,
 };
 
-/// Une instruction de 32 bits commence par un demi-mot dont les 5 premiers bits valent 0b11101,
-/// 0b11110 ou 0b11111.
+/// A 32-bit instruction starts with a halfword whose first 5 bits are 0b11101,
+/// 0b11110 or 0b11111.
 pub fn is_32bit(hw1: u16) -> bool {
     hw1 >> 11 >= 0b11101
 }
 
-/// Bits `[hi:lo]` de `v`.
+/// Bits `[hi:lo]` of `v`.
 fn bits(v: u32, hi: u32, lo: u32) -> u32 {
     (v >> lo) & ((1u32 << (hi - lo + 1)) - 1)
 }
@@ -47,12 +47,12 @@ fn imm_rhs(value: u32) -> Rhs {
     Rhs::Imm { value, carry: None }
 }
 
-/// Décode une instruction de 16 bits.
+/// Decodes a 16-bit instruction.
 pub fn decode16(hw: u16) -> Option<Instr> {
     let h = u32::from(hw);
     let low3 = |shift: u32| bits(h, shift + 2, shift) as Reg;
     Some(match h >> 11 {
-        // Décalage par une constante : lsl, lsr, asr.
+        // Shift by a constant: lsl, lsr, asr.
         0b00000..=0b00010 => {
             let (kind, amount) = decode_imm_shift(bits(h, 12, 11), bits(h, 10, 6));
             Instr::Shift {
@@ -63,7 +63,7 @@ pub fn decode16(hw: u16) -> Option<Instr> {
                 flags: FlagMode::OutsideIt,
             }
         }
-        // add / sub sur trois registres ou avec une constante de 3 bits.
+        // add / sub on three registers or with a 3-bit constant.
         0b00011 => {
             let op = if bit(h, 9) { DpOp::Sub } else { DpOp::Add };
             let third = bits(h, 8, 6);
@@ -74,7 +74,7 @@ pub fn decode16(hw: u16) -> Option<Instr> {
             };
             dp(op, low3(0), low3(3), rhs, FlagMode::OutsideIt)
         }
-        // mov / cmp / add / sub avec une constante de 8 bits.
+        // mov / cmp / add / sub with an 8-bit constant.
         0b00100..=0b00111 => {
             let rd = low3(8);
             let imm = imm_rhs(bits(h, 7, 0));
@@ -87,7 +87,7 @@ pub fn decode16(hw: u16) -> Option<Instr> {
         }
         0b01000 => match bits(h, 10, 8) {
             0..=3 => {
-                // Opérations entre registres bas : and, eor, lsl, lsr, asr, adc, sbc, ror, tst, rsb, cmp,
+                // Operations between low registers: and, eor, lsl, lsr, asr, adc, sbc, ror, tst, rsb, cmp,
                 // cmn, orr, mul, bic, mvn.
                 let (rdn, rm) = (low3(0), low3(3));
                 let reg = Rhs::Reg {
@@ -128,7 +128,7 @@ pub fn decode16(hw: u16) -> Option<Instr> {
                     _ => dp(DpOp::Mvn, rdn, 0, reg, FlagMode::OutsideIt),
                 }
             }
-            // Opérations sur les registres hauts et branchements par registre.
+            // Operations on high registers and branches by register.
             op => {
                 let rdn = (bits(h, 7, 7) << 3 | bits(h, 2, 0)) as Reg;
                 let rm = bits(h, 6, 3);
@@ -150,7 +150,7 @@ pub fn decode16(hw: u16) -> Option<Instr> {
                 offset: (bits(h, 7, 0) << 2) as i32,
             },
         },
-        // Accès mémoire avec registre de décalage.
+        // Memory access with register offset.
         0b01010 | 0b01011 => {
             let addr = Addr::Reg {
                 rn: low3(3),
@@ -176,7 +176,7 @@ pub fn decode16(hw: u16) -> Option<Instr> {
                 _ => load(MemSize::Half, true),
             }
         }
-        // ldr / str / ldrb / strb avec constante de 5 bits.
+        // ldr / str / ldrb / strb with a 5-bit constant.
         0b01100..=0b01111 => {
             let byte = bit(h, 12);
             let imm = bits(h, 10, 6);
@@ -205,7 +205,7 @@ pub fn decode16(hw: u16) -> Option<Instr> {
                 }
             }
         }
-        // ldrh / strh avec constante de 5 bits.
+        // ldrh / strh with a 5-bit constant.
         0b10000 | 0b10001 => {
             let addr = Addr::Imm {
                 rn: low3(3),
@@ -227,7 +227,7 @@ pub fn decode16(hw: u16) -> Option<Instr> {
                 }
             }
         }
-        // ldr / str relatifs à SP.
+        // ldr / str relative to SP.
         0b10010 | 0b10011 => {
             let addr = Addr::Imm {
                 rn: 13,
@@ -282,7 +282,7 @@ pub fn decode16(hw: u16) -> Option<Instr> {
                 }
             }
         }
-        // Branchement conditionnel, svc, udf.
+        // Conditional branch, svc, udf.
         0b11010 | 0b11011 => match bits(h, 11, 8) {
             0xe => Instr::Udf {
                 imm: bits(h, 7, 0) as u16,
@@ -295,7 +295,7 @@ pub fn decode16(hw: u16) -> Option<Instr> {
                 offset: sign_extend(bits(h, 7, 0) << 1, 9),
             },
         },
-        // Branchement inconditionnel.
+        // Unconditional branch.
         0b11100 => Instr::B {
             offset: sign_extend(bits(h, 10, 0) << 1, 12),
         },
@@ -303,7 +303,7 @@ pub fn decode16(hw: u16) -> Option<Instr> {
     })
 }
 
-/// Instructions diverses de 16 bits (`1011 xxxx …`).
+/// Miscellaneous 16-bit instructions (`1011 xxxx ...`).
 fn decode16_misc(h: u32) -> Option<Instr> {
     let low3 = |shift: u32| bits(h, shift + 2, shift) as Reg;
     Some(match bits(h, 11, 8) {
@@ -372,7 +372,7 @@ fn decode16_misc(h: u32) -> Option<Instr> {
                 match bits(h, 7, 4) {
                     2 => Instr::Wfe,
                     3 => Instr::Wfi,
-                    // nop, yield, sev, et les indices réservés (5 à 15), qui se comportent comme `nop`.
+                    // nop, yield, sev, and the reserved hints (5 to 15), which behave like `nop`.
                     _ => Instr::Nop,
                 }
             } else {
@@ -386,7 +386,7 @@ fn decode16_misc(h: u32) -> Option<Instr> {
     })
 }
 
-/// Décalage de branchement de 25 bits des instructions `b.w` et `bl` (formes T4 et T1).
+/// 25-bit branch offset of the `b.w` and `bl` instructions (forms T4 and T1).
 fn branch_offset25(hw1: u32, hw2: u32) -> i32 {
     let s = bits(hw1, 10, 10);
     let j1 = bits(hw2, 13, 13);
@@ -398,7 +398,7 @@ fn branch_offset25(hw1: u32, hw2: u32) -> i32 {
     sign_extend(imm, 25)
 }
 
-/// Décode une instruction de 32 bits.
+/// Decodes a 32-bit instruction.
 pub fn decode32(hw1: u16, hw2: u16) -> Option<Instr> {
     let (a, b) = (u32::from(hw1), u32::from(hw2));
     match bits(a, 12, 11) {
@@ -420,11 +420,11 @@ pub fn decode32(hw1: u16, hw2: u16) -> Option<Instr> {
             }
         }
         _ => match bits(a, 10, 9) {
-            // Chargements et rangements d'un seul élément (0xF8xx, 0xF9xx).
+            // Single-element loads and stores (0xF8xx, 0xF9xx).
             0b00 => decode_load_store_single(a, b),
-            // Traitement de données entre registres (0xFAxx) et multiplications (0xFBxx).
+            // Data processing between registers (0xFAxx) and multiplications (0xFBxx).
             0b01 => decode_register_and_multiply(a, b),
-            // Coprocesseur : virgule flottante.
+            // Coprocessor: floating point.
             _ => fpu::decode(hw1, hw2).map(Instr::Fp),
         },
     }
@@ -455,7 +455,7 @@ fn decode_ldm_stm(a: u32, b: u32) -> Option<Instr> {
     })
 }
 
-/// `ldrd`, `strd`, `tbb`, `tbh` (les accès exclusifs ne sont pas gérés).
+/// `ldrd`, `strd`, `tbb`, `tbh` (exclusive accesses are not handled).
 fn decode_dual_and_table(a: u32, b: u32) -> Option<Instr> {
     let (p, u, w, l) = (bit(a, 8), bit(a, 7), bit(a, 5), bit(a, 4));
     let rn = bits(a, 3, 0) as Reg;
@@ -496,7 +496,7 @@ fn decode_dual_and_table(a: u32, b: u32) -> Option<Instr> {
     decode_exclusive(a, b)
 }
 
-/// `ldrex`, `strex` (décalage sur 8 bits, multiple de 4) et leurs versions `b` et `h`.
+/// `ldrex`, `strex` (8-bit offset, multiple of 4) and their `b` and `h` versions.
 fn decode_exclusive(a: u32, b: u32) -> Option<Instr> {
     let rn = bits(a, 3, 0) as Reg;
     let rt = bits(b, 15, 12) as Reg;
@@ -553,7 +553,7 @@ fn decode_exclusive(a: u32, b: u32) -> Option<Instr> {
     }
 }
 
-/// Traitement de données avec registre décalé par une constante.
+/// Data processing with a register shifted by a constant.
 fn decode_dp_shifted_register(a: u32, b: u32) -> Option<Instr> {
     if bit(b, 15) {
         return None;
@@ -572,7 +572,7 @@ fn decode_dp_shifted_register(a: u32, b: u32) -> Option<Instr> {
         0 if test => dp(DpOp::Tst, 0, rn, rhs, FlagMode::Always),
         0 => dp(DpOp::And, rd, rn, rhs, flags),
         1 => dp(DpOp::Bic, rd, rn, rhs, flags),
-        // orr ; avec rn = pc : mov / décalages par une constante.
+        // orr; with rn = pc: mov / shifts by a constant.
         2 if rn == 15 => Instr::Shift {
             kind,
             rd,
@@ -603,7 +603,7 @@ fn decode_dp_shifted_register(a: u32, b: u32) -> Option<Instr> {
     })
 }
 
-/// Traitement de données avec constante « modifiée ».
+/// Data processing with a "modified" constant.
 fn decode_dp_modified_immediate(a: u32, b: u32) -> Option<Instr> {
     let (op, s) = (bits(a, 8, 5), bit(a, 4));
     let rn = bits(a, 3, 0) as Reg;
@@ -634,7 +634,7 @@ fn decode_dp_modified_immediate(a: u32, b: u32) -> Option<Instr> {
     })
 }
 
-/// Traitement de données avec constante simple de 12 ou 16 bits, champs de bits, saturation.
+/// Data processing with a plain 12- or 16-bit constant, bit fields, saturation.
 fn decode_dp_plain_immediate(a: u32, b: u32) -> Option<Instr> {
     let op = bits(a, 8, 4);
     let rn = bits(a, 3, 0) as Reg;
@@ -671,10 +671,10 @@ fn decode_dp_plain_immediate(a: u32, b: u32) -> Option<Instr> {
             rd,
             imm: imm16 as u16,
         },
-        // ssat (sh = bit 5 : décalage arithmétique ; sans décalage et sh = 1 : ssat16).
+        // ssat (sh = bit 5: arithmetic shift; without shift and sh = 1: ssat16).
         0b10000 | 0b10010 => {
             if op == 0b10010 && imm5 == 0 {
-                // `ssat16` : ni décalage ni bits 5-4 du second mot.
+                // `ssat16`: neither shift nor bits 5-4 of the second word.
                 if bits(b, 5, 4) != 0 {
                     return None;
                 }
@@ -747,23 +747,23 @@ fn decode_dp_plain_immediate(a: u32, b: u32) -> Option<Instr> {
     })
 }
 
-/// Branchements, instructions système, indices et barrières.
+/// Branches, system instructions, hints and barriers.
 fn decode_branches_and_misc(a: u32, b: u32) -> Option<Instr> {
     match (bit(b, 14), bit(b, 12)) {
-        // Branchement long inconditionnel (T4).
+        // Long unconditional branch (T4).
         (false, true) => Some(Instr::B {
             offset: branch_offset25(a, b),
         }),
-        // Appel `bl` (T1).
+        // `bl` call (T1).
         (true, true) => Some(Instr::Bl {
             offset: branch_offset25(a, b),
         }),
-        // `blx` vers du code ARM : n'existe pas sur Cortex-M.
+        // `blx` to ARM code: does not exist on Cortex-M.
         (true, false) => None,
         (false, false) => {
             let cond = bits(a, 9, 6);
             if cond < 0b1110 {
-                // Branchement conditionnel long (T3) : S:J2:J1:imm6:imm11:0.
+                // Long conditional branch (T3): S:J2:J1:imm6:imm11:0.
                 let s = bits(a, 10, 10);
                 let imm = (s << 20)
                     | (bits(b, 11, 11) << 19)
@@ -788,8 +788,8 @@ fn decode_branches_and_misc(a: u32, b: u32) -> Option<Instr> {
                     sysreg: SysReg(bits(b, 7, 0) as u8),
                     mask: bits(b, 11, 10) as u8,
                 }),
-                // hints : nop.w, yield, wfe, wfi, sev ; les autres indices (dont `dbg` et `csdb`) sont réservés et
-                // se comportent comme `nop`.
+                // hints: nop.w, yield, wfe, wfi, sev; the other hints (including `dbg` and `csdb`) are reserved and
+                // behave like `nop`.
                 0b0111010 if bits(a, 3, 0) == 0xf && bits(b, 15, 8) == 0x80 => {
                     match bits(b, 7, 0) {
                         2 => Some(Instr::Wfe),
@@ -797,7 +797,7 @@ fn decode_branches_and_misc(a: u32, b: u32) -> Option<Instr> {
                         _ => Some(Instr::Nop),
                     }
                 }
-                // clrex, puis les barrières dsb, dmb, isb
+                // clrex, then the barriers dsb, dmb, isb
                 0b0111011 => match bits(b, 7, 4) {
                     2 => Some(Instr::Clrex),
                     4..=6 => Some(Instr::Barrier {
@@ -817,7 +817,7 @@ fn decode_branches_and_misc(a: u32, b: u32) -> Option<Instr> {
     }
 }
 
-/// `ldr`, `ldrb`, `ldrh`, `ldrsb`, `ldrsh`, `str`, `strb`, `strh` en 32 bits.
+/// `ldr`, `ldrb`, `ldrh`, `ldrsb`, `ldrsh`, `str`, `strb`, `strh` in 32 bits.
 fn decode_load_store_single(a: u32, b: u32) -> Option<Instr> {
     let signed = bit(a, 8);
     let imm12_form = bit(a, 7);
@@ -853,7 +853,7 @@ fn decode_load_store_single(a: u32, b: u32) -> Option<Instr> {
         };
         return Some(Instr::Store { size, rt, addr });
     }
-    // Chargement : rt = pc avec un octet ou demi-mot signifie « préchargement » (sans effet).
+    // Load: rt = pc with a byte or signed halfword means "preload" (no effect).
     if rt == 15 && size != MemSize::Word {
         return Some(Instr::Nop);
     }
@@ -887,7 +887,7 @@ fn decode_load_store_single(a: u32, b: u32) -> Option<Instr> {
     })
 }
 
-/// Adresse « base ± constante de 8 bits » avec les bits P, U, W du second demi-mot.
+/// Address "base ± 8-bit constant" with the P, U, W bits of the second halfword.
 fn imm8_addr(rn: Reg, b: u32) -> Option<Addr> {
     let (p, u, w) = (bit(b, 10), bit(b, 9), bit(b, 8));
     let imm8 = bits(b, 7, 0) as i32;
@@ -901,20 +901,20 @@ fn imm8_addr(rn: Reg, b: u32) -> Option<Addr> {
     Some(Addr::Imm { rn, offset, mode })
 }
 
-/// Décalages par registre, extensions, instructions parallèles, `clz`, `rbit`, `rev`, `sel`,
-/// multiplications et divisions.
+/// Register shifts, extensions, parallel instructions, `clz`, `rbit`, `rev`, `sel`,
+/// multiplications and divisions.
 fn decode_register_and_multiply(a: u32, b: u32) -> Option<Instr> {
     let rn = bits(a, 3, 0) as Reg;
     let rd = bits(b, 11, 8) as Reg;
     let rm = bits(b, 3, 0) as Reg;
     match bits(a, 15, 8) {
-        // Traitement de données entre registres : 1111 1010 …
+        // Data processing between registers: 1111 1010 ...
         0xfa if bits(b, 15, 12) == 0b1111 => {
             let op1 = bits(a, 7, 4);
             let op2 = bits(b, 7, 4);
             if op1 < 8 {
                 if op2 == 0 {
-                    // lsl / lsr / asr / ror par registre.
+                    // lsl / lsr / asr / ror by register.
                     let kind = ShiftKind::from_bits(op1 >> 1);
                     let flags = if bit(op1, 0) {
                         FlagMode::Always
@@ -952,7 +952,7 @@ fn decode_register_and_multiply(a: u32, b: u32) -> Option<Instr> {
             if !bit(b, 7) {
                 return decode_parallel(a, b).map(|op| Instr::Parallel { op, rd, rn, rm });
             }
-            // Opérations diverses : rev, rev16, rbit, revsh, sel, clz.
+            // Miscellaneous operations: rev, rev16, rbit, revsh, sel, clz.
             match (bits(a, 7, 4), bits(b, 5, 4)) {
                 (0b1001, 0) if rm == rn => Some(Instr::Rev {
                     kind: RevKind::Rev,
@@ -986,7 +986,7 @@ fn decode_register_and_multiply(a: u32, b: u32) -> Option<Instr> {
                 _ => None,
             }
         }
-        // Multiplications : 1111 1011 0 op1 …
+        // Multiplications: 1111 1011 0 op1 ...
         0xfb if !bit(a, 7) => {
             let op1 = bits(a, 6, 4);
             let op2 = bits(b, 5, 4);
@@ -1040,7 +1040,7 @@ fn decode_register_and_multiply(a: u32, b: u32) -> Option<Instr> {
                 _ => None,
             }
         }
-        // Multiplications longues et divisions : 1111 1011 1 op1 …
+        // Long multiplications and divisions: 1111 1011 1 op1 ...
         0xfb => {
             let op1 = bits(a, 6, 4);
             let op2 = bits(b, 7, 4);
@@ -1114,7 +1114,7 @@ fn decode_register_and_multiply(a: u32, b: u32) -> Option<Instr> {
     }
 }
 
-/// Opérations parallèles (`uadd8`, `uqsub16`, `shasx`…).
+/// Parallel operations (`uadd8`, `uqsub16`, `shasx`...).
 fn decode_parallel(a: u32, b: u32) -> Option<ParallelOp> {
     let prefix = match bits(b, 6, 4) {
         0b000 => ParallelPrefix::S,

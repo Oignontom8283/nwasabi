@@ -1,15 +1,15 @@
-//! Des instructions sur des milliers de valeurs tirées au hasard, comparées à un calcul de référence écrit en une ligne :
-//! résultats et indicateurs `N Z C V` de l'arithmétique, des opérations logiques, des décalages, de la multiplication et de
-//! la division ; et le décodage ou le désassemblage de n'importe quel demi-mot ne doit jamais faire paniquer.
+//! Instructions on thousands of random values, compared to a reference computation written in one line:
+//! results and `N Z C V` flags of arithmetic, logic operations, shifts, multiplication and
+//! division; and decoding or disassembling any halfword must never panic.
 //!
-//! Chaque propriété tourne sur peu de cas (`CASES`) pour rester rapide : la suite de tests est déjà longue.
+//! Each property runs on few cases (`CASES`) to stay fast: the test suite is already long.
 
 use proptest::prelude::*;
 
 use super::tests::run;
 use super::{Cpu, decode16, decode32, disassemble, is_32bit};
 
-/// Nombre de tirages par propriété.
+/// Number of draws per property.
 const CASES: u32 = 256;
 
 fn config() -> ProptestConfig {
@@ -20,8 +20,8 @@ fn config() -> ProptestConfig {
     }
 }
 
-/// Un mot de 32 bits : le plus souvent tiré au hasard, mais aussi les valeurs où les cas limites se cachent (0, 1, les extrêmes
-/// signés et non signés, leurs voisins) ; sans elles, un tirage uniforme ne tombe presque jamais sur une somme égale à `u32::MAX`.
+/// A 32-bit word: most often random, but also the values where edge cases hide (0, 1, the signed
+/// and unsigned extremes, their neighbours); without them, a uniform draw almost never hits a sum equal to `u32::MAX`.
 fn word() -> impl Strategy<Value = u32> {
     prop_oneof![
         3 => any::<u32>(),
@@ -38,7 +38,7 @@ fn flags(cpu: &Cpu) -> Flags {
     (cpu.regs.n(), cpu.regs.z(), cpu.regs.c(), cpu.regs.v())
 }
 
-/// `a + b + carry` avec la retenue et le débordement signé, comme la pseudo-fonction `AddWithCarry` du manuel d'ARM.
+/// `a + b + carry` with the carry and the signed overflow, like the `AddWithCarry` pseudo-function of the ARM manual.
 fn add_with_carry(a: u32, b: u32, carry: bool) -> (u32, bool, bool) {
     let total = u64::from(a) + u64::from(b) + u64::from(carry);
     let result = total as u32;
@@ -50,7 +50,7 @@ fn nz(result: u32) -> (bool, bool) {
     (result >> 31 == 1, result == 0)
 }
 
-/// Exécute une instruction de 16 bits avec `r0 = a`, `r1 = b` et les indicateurs de départ donnés.
+/// Runs a 16-bit instruction with `r0 = a`, `r1 = b` and the given initial flags.
 fn run1(hw: u16, a: u32, b: u32, start: Flags) -> Cpu {
     let (cpu, _, _) = run(
         &[hw],
@@ -87,7 +87,7 @@ proptest! {
         let cpu = run1(0x1a42, a, b, (false, false, false, false));
         prop_assert_eq!(cpu.regs.r[2], result);
         prop_assert_eq!(flags(&cpu), expected);
-        // cmp r0, r1 : mêmes indicateurs, r0 intact
+        // cmp r0, r1: same flags, r0 untouched
         let cpu = run1(0x4288, a, b, (false, false, false, false));
         prop_assert_eq!(cpu.regs.r[0], a);
         prop_assert_eq!(flags(&cpu), expected);
@@ -132,8 +132,8 @@ proptest! {
             _ => (0, false),
         };
         let cpu = run1(0x4088, a, b, (false, false, c, v));
-        prop_assert_eq!(cpu.regs.r[0], result, "lsls par {}", amount);
-        prop_assert_eq!(flags(&cpu), (nz(result).0, nz(result).1, carry, v), "lsls par {}", amount);
+        prop_assert_eq!(cpu.regs.r[0], result, "lsls by {}", amount);
+        prop_assert_eq!(flags(&cpu), (nz(result).0, nz(result).1, carry, v), "lsls by {}", amount);
         // lsrs r0, r1
         let (result, carry) = match amount {
             0 => (a, c),
@@ -142,8 +142,8 @@ proptest! {
             _ => (0, false),
         };
         let cpu = run1(0x40c8, a, b, (false, false, c, v));
-        prop_assert_eq!(cpu.regs.r[0], result, "lsrs par {}", amount);
-        prop_assert_eq!(flags(&cpu), (nz(result).0, nz(result).1, carry, v), "lsrs par {}", amount);
+        prop_assert_eq!(cpu.regs.r[0], result, "lsrs by {}", amount);
+        prop_assert_eq!(flags(&cpu), (nz(result).0, nz(result).1, carry, v), "lsrs by {}", amount);
         // asrs r0, r1
         let (result, carry) = match amount {
             0 => (a, c),
@@ -151,8 +151,8 @@ proptest! {
             _ => (((a as i32) >> 31) as u32, a >> 31 == 1),
         };
         let cpu = run1(0x4108, a, b, (false, false, c, v));
-        prop_assert_eq!(cpu.regs.r[0], result, "asrs par {}", amount);
-        prop_assert_eq!(flags(&cpu), (nz(result).0, nz(result).1, carry, v), "asrs par {}", amount);
+        prop_assert_eq!(cpu.regs.r[0], result, "asrs by {}", amount);
+        prop_assert_eq!(flags(&cpu), (nz(result).0, nz(result).1, carry, v), "asrs by {}", amount);
     }
 
     #[test]
@@ -166,7 +166,7 @@ proptest! {
 
     #[test]
     fn udiv_and_sdiv_follow_the_manual(a in word(), b in word()) {
-        // udiv r2, r0, r1 ; sdiv r2, r0, r1 (la division par zéro donne 0, le seul débordement possible donne i32::MIN)
+        // udiv r2, r0, r1 ; sdiv r2, r0, r1 (division by zero gives 0, the only possible overflow gives i32::MIN)
         let udiv = a.checked_div(b).unwrap_or(0);
         let sdiv = if b == 0 { 0 } else { (a as i32).wrapping_div(b as i32) as u32 };
         for (hw1, expected) in [(0xfbb0u16, udiv), (0xfb90, sdiv)] {
@@ -178,7 +178,7 @@ proptest! {
                 },
                 1,
             );
-            prop_assert_eq!(cpu.regs.r[2], expected, "{:#06x} : {} / {}", hw1, a, b);
+            prop_assert_eq!(cpu.regs.r[2], expected, "{:#06x}: {} / {}", hw1, a, b);
         }
     }
 

@@ -1,20 +1,20 @@
-//! Opérations arithmétiques et logiques de base du processeur, sans état : additions avec retenue,
-//! décalages, expansion des constantes immédiates, saturation. Ce sont des fonctions pures, faciles
-//! à tester une par une.
+//! Basic stateless arithmetic and logic operations of the processor: additions with carry,
+//! shifts, expansion of immediate constants, saturation. These are pure functions, easy to
+//! test one by one.
 
-/// Type de décalage.
+/// Shift type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShiftKind {
     Lsl,
     Lsr,
     Asr,
     Ror,
-    /// Rotation à droite d'un bit à travers la retenue.
+    /// Rotate right by one bit through the carry.
     Rrx,
 }
 
 impl ShiftKind {
-    /// Type de décalage codé sur 2 bits (`00` LSL, `01` LSR, `10` ASR, `11` ROR).
+    /// Shift type encoded on 2 bits (`00` LSL, `01` LSR, `10` ASR, `11` ROR).
     pub fn from_bits(bits: u32) -> Self {
         match bits & 3 {
             0 => Self::Lsl,
@@ -25,7 +25,7 @@ impl ShiftKind {
     }
 }
 
-/// `x + y + carry_in` : résultat, retenue sortante et débordement signé.
+/// `x + y + carry_in`: result, carry out and signed overflow.
 pub fn add_with_carry(x: u32, y: u32, carry_in: bool) -> (u32, bool, bool) {
     let unsigned = u64::from(x) + u64::from(y) + u64::from(carry_in);
     let signed = i64::from(x as i32) + i64::from(y as i32) + i64::from(carry_in);
@@ -37,8 +37,8 @@ pub fn add_with_carry(x: u32, y: u32, carry_in: bool) -> (u32, bool, bool) {
     )
 }
 
-/// Décale `value` et renvoie le résultat et la retenue sortante. `amount` est le nombre de bits
-/// (pour `Rrx`, il vaut 1 implicitement). Un décalage de 0 laisse la valeur et la retenue.
+/// Shifts `value` and returns the result and the carry out. `amount` is the number of bits
+/// (for `Rrx`, it is implicitly 1). A shift of 0 leaves the value and the carry unchanged.
 pub fn shift_with_carry(value: u32, kind: ShiftKind, amount: u32, carry_in: bool) -> (u32, bool) {
     if kind == ShiftKind::Rrx {
         return ((u32::from(carry_in) << 31) | (value >> 1), value & 1 != 0);
@@ -72,11 +72,11 @@ pub fn shift_with_carry(value: u32, kind: ShiftKind, amount: u32, carry_in: bool
             let result = value.rotate_right(n);
             (result, result >> 31 != 0)
         }
-        ShiftKind::Rrx => unreachable!("traité plus haut"),
+        ShiftKind::Rrx => unreachable!("handled above"),
     }
 }
 
-/// Décalage d'un champ immédiat à 5 bits : `LSR #0` et `ASR #0` signifient 32, `ROR #0` signifie RRX.
+/// Shift of a 5-bit immediate field: `LSR #0` and `ASR #0` mean 32, `ROR #0` means RRX.
 pub fn decode_imm_shift(kind_bits: u32, imm5: u32) -> (ShiftKind, u32) {
     match (ShiftKind::from_bits(kind_bits), imm5) {
         (ShiftKind::Lsl, n) => (ShiftKind::Lsl, n),
@@ -87,8 +87,8 @@ pub fn decode_imm_shift(kind_bits: u32, imm5: u32) -> (ShiftKind, u32) {
     }
 }
 
-/// Expansion d'une constante immédiate « modifiée » de 12 bits (`ThumbExpandImm_C`) : valeur et,
-/// pour les formes avec rotation, la retenue produite (`None` : la retenue ne change pas).
+/// Expansion of a 12-bit "modified" immediate constant (`ThumbExpandImm_C`): value and,
+/// for the forms with rotation, the carry produced (`None`: the carry does not change).
 pub fn thumb_expand_imm(imm12: u32) -> (u32, Option<bool>) {
     let imm8 = imm12 & 0xff;
     if imm12 >> 10 == 0 {
@@ -107,13 +107,13 @@ pub fn thumb_expand_imm(imm12: u32) -> (u32, Option<bool>) {
     }
 }
 
-/// Étend le signe d'une valeur de `bits` bits.
+/// Sign-extends a value of `bits` bits.
 pub fn sign_extend(value: u32, bits: u32) -> i32 {
     let shift = 32 - bits;
     ((value << shift) as i32) >> shift
 }
 
-/// Saturation signée de `value` sur `bits` bits : résultat et indicateur de saturation.
+/// Signed saturation of `value` to `bits` bits: result and saturation flag.
 pub fn signed_saturate(value: i64, bits: u32) -> (i32, bool) {
     let max = (1i64 << (bits - 1)) - 1;
     let min = -(1i64 << (bits - 1));
@@ -126,7 +126,7 @@ pub fn signed_saturate(value: i64, bits: u32) -> (i32, bool) {
     }
 }
 
-/// Saturation non signée de `value` sur `bits` bits : résultat et indicateur de saturation.
+/// Unsigned saturation of `value` to `bits` bits: result and saturation flag.
 pub fn unsigned_saturate(value: i64, bits: u32) -> (u32, bool) {
     let max = (1i64 << bits) - 1;
     if value > max {
@@ -154,7 +154,7 @@ mod tests {
             add_with_carry(0x8000_0000, 0x8000_0000, false),
             (0, true, true)
         );
-        // Soustraction a - b = a + !b + 1.
+        // Subtraction a - b = a + !b + 1.
         assert_eq!(add_with_carry(5, !3, true), (2, true, false));
         assert_eq!(add_with_carry(3, !5, true), ((-2i32) as u32, false, false));
         assert_eq!(add_with_carry(0, 0, true), (1, false, false));
@@ -181,7 +181,7 @@ mod tests {
             shift_with_carry(0xffff_ffff, ShiftKind::Lsr, 40, true),
             (0, false)
         );
-        // Un décalage de zéro ne touche ni la valeur ni la retenue.
+        // A shift of zero changes neither the value nor the carry.
         assert_eq!(
             shift_with_carry(0x1234, ShiftKind::Lsl, 0, true),
             (0x1234, true)
@@ -214,7 +214,7 @@ mod tests {
             shift_with_carry(0x0000_0003, ShiftKind::Ror, 1, false),
             (0x8000_0001, true)
         );
-        // Une rotation d'un multiple de 32 laisse la valeur mais la retenue est son bit 31.
+        // A rotation by a multiple of 32 leaves the value unchanged, but the carry is its bit 31.
         assert_eq!(
             shift_with_carry(0x8000_0000, ShiftKind::Ror, 32, false),
             (0x8000_0000, true)
@@ -240,17 +240,17 @@ mod tests {
 
     #[test]
     fn modified_immediates_expand_like_the_manual() {
-        // Formes sans rotation : la retenue n'est pas modifiée.
+        // Forms without rotation: the carry is not modified.
         assert_eq!(thumb_expand_imm(0x0ab), (0x0000_00ab, None));
         assert_eq!(thumb_expand_imm(0x1ab), (0x00ab_00ab, None));
         assert_eq!(thumb_expand_imm(0x2ab), (0xab00_ab00, None));
         assert_eq!(thumb_expand_imm(0x3ab), (0xabab_abab, None));
-        // Formes avec rotation : (0x80 | imm7) tourné à droite de imm12[11:7] ; retenue = bit 31.
-        assert_eq!(thumb_expand_imm(0x400), (0x8000_0000, Some(true))); // 0x80 tourné de 8
-        assert_eq!(thumb_expand_imm(0x480), (0x4000_0000, Some(false))); // tourné de 9
-        assert_eq!(thumb_expand_imm(0x4ff), (0x7f80_0000, Some(false))); // 0xff tourné de 9
-        assert_eq!(thumb_expand_imm(0x800), (0x0080_0000, Some(false))); // tourné de 16
-        assert_eq!(thumb_expand_imm(0xc00), (0x0000_8000, Some(false))); // tourné de 24
+        // Forms with rotation: (0x80 | imm7) rotated right by imm12[11:7]; carry = bit 31.
+        assert_eq!(thumb_expand_imm(0x400), (0x8000_0000, Some(true))); // 0x80 rotated by 8
+        assert_eq!(thumb_expand_imm(0x480), (0x4000_0000, Some(false))); // rotated by 9
+        assert_eq!(thumb_expand_imm(0x4ff), (0x7f80_0000, Some(false))); // 0xff rotated by 9
+        assert_eq!(thumb_expand_imm(0x800), (0x0080_0000, Some(false))); // rotated by 16
+        assert_eq!(thumb_expand_imm(0xc00), (0x0000_8000, Some(false))); // rotated by 24
     }
 
     #[test]

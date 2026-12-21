@@ -1,23 +1,23 @@
-//! Virgule flottante simple précision (FPv5-D16) : décodage et exécution.
+//! Single-precision floating point (FPv5-D16): decoding and execution.
 //!
-//! Sont gérés : l'arithmétique sur les registres simples (`vadd`, `vmul`, `vfma`, `vsqrt`…), les
-//! comparaisons, les conversions entre flottants et entiers, les transferts vers les registres
-//! entiers et les accès mémoire (y compris sur des registres doubles, vus comme deux simples).
-//! L'arithmétique en double précision n'est pas gérée : les applications visées n'utilisent que la
-//! simple précision.
+//! Handled: arithmetic on single registers (`vadd`, `vmul`, `vfma`, `vsqrt`...), comparisons,
+//! conversions between floats and integers, transfers to the
+//! core registers and memory accesses (including on double registers, seen as two single ones).
+//! Double-precision arithmetic is not handled: the target applications only use
+//! single precision.
 //!
-//! Les calculs utilisent les `f32` de Rust (arrondi au plus proche, comme le mode par défaut du
-//! processeur). Les cas particuliers propres à ARM sont traités à la main : propagation des NaN,
-//! NaN par défaut, mise à zéro des dénormalisés (`FZ`), indicateurs d'exception cumulés.
+//! The computations use Rust's `f32` (round to nearest, like the processor's default mode).
+//! The ARM-specific special cases are handled by hand: NaN propagation,
+//! default NaN, flush-to-zero of denormals (`FZ`), cumulative exception flags.
 
 use super::fpu_double::{self, DInstr};
 use super::instr::Reg;
 use super::{Bus, Cpu, Stop, UsageFault};
 
-/// Opérations à trois registres.
+/// Operations with three registers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FpArith {
-    /// `Sd = Sd + Sn × Sm` (produit arrondi avant l'addition).
+    /// `Sd = Sd + Sn × Sm` (product rounded before the addition).
     Vmla,
     /// `Sd = Sd − Sn × Sm`.
     Vmls,
@@ -31,17 +31,17 @@ pub enum FpArith {
     Vadd,
     Vsub,
     Vdiv,
-    /// Multiplication-addition fusionnée (un seul arrondi) : `Sd + Sn × Sm`.
+    /// Fused multiply-add (a single rounding): `Sd + Sn × Sm`.
     Vfma,
-    /// `Sd − Sn × Sm`, fusionnée.
+    /// `Sd − Sn × Sm`, fused.
     Vfms,
-    /// `−Sd − Sn × Sm`, fusionnée.
+    /// `−Sd − Sn × Sm`, fused.
     Vfnma,
-    /// `−Sd + Sn × Sm`, fusionnée.
+    /// `−Sd + Sn × Sm`, fused.
     Vfnms,
 }
 
-/// Opérations à deux registres qui ne lèvent pas d'exception sur les NaN, ou presque.
+/// Operations with two registers that do not raise an exception on NaNs, or almost.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FpUnary {
     Vmov,
@@ -50,8 +50,8 @@ pub enum FpUnary {
     Vsqrt,
 }
 
-/// Instruction à virgule flottante décodée. Les numéros `d`, `n`, `m`, `s`, `first` désignent des
-/// registres simples (0 à 31) ; un registre double `Dk` occupe `S(2k)` et `S(2k+1)`.
+/// Decoded floating-point instruction. The numbers `d`, `n`, `m`, `s`, `first` designate
+/// single registers (0 to 31); a double register `Dk` occupies `S(2k)` and `S(2k+1)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FpInstr {
     Arith {
@@ -65,76 +65,76 @@ pub enum FpInstr {
         d: u8,
         m: u8,
     },
-    /// `vmov.f32 Sd, #constante` (bits de la constante déjà développés).
+    /// `vmov.f32 Sd, #constant` (bits of the constant already expanded).
     MovImm {
         d: u8,
         bits: u32,
     },
-    /// `vcmp` / `vcmpe` ; `m` à `None` : comparaison avec zéro.
+    /// `vcmp` / `vcmpe`; `m` set to `None`: comparison with zero.
     Cmp {
         d: u8,
         m: Option<u8>,
         signal_nan: bool,
     },
-    /// Conversion flottant → entier. `round_zero` : arrondi vers zéro (`vcvt`) ; sinon selon FPSCR (`vcvtr`).
+    /// Float → integer conversion. `round_zero`: round toward zero (`vcvt`); otherwise according to FPSCR (`vcvtr`).
     ToInt {
         signed: bool,
         round_zero: bool,
         d: u8,
         m: u8,
     },
-    /// Double précision (D0 à D15) et conversions vers la demi-précision.
+    /// Double precision (D0 to D15) and conversions to half precision.
     Double(DInstr),
-    /// `vcvta`, `vcvtn`, `vcvtp`, `vcvtm` : flottant → entier avec un arrondi imposé par l'instruction.
+    /// `vcvta`, `vcvtn`, `vcvtp`, `vcvtm`: float → integer with a rounding forced by the instruction.
     ToIntRounded {
         signed: bool,
         rounding: u32,
         d: u8,
         m: u8,
     },
-    /// `vrinta`, `vrintn`, `vrintp`, `vrintm`, `vrintz`, `vrintr`, `vrintx` : arrondi à un entier, en flottant.
+    /// `vrinta`, `vrintn`, `vrintp`, `vrintm`, `vrintz`, `vrintr`, `vrintx`: round to an integer, as a float.
     Rint {
         rounding: u32,
-        /// Lève l'exception d'inexactitude quand le résultat diffère (`vrintx`).
+        /// Raises the inexact exception when the result differs (`vrintx`).
         exact: bool,
         d: u8,
         m: u8,
     },
-    /// `vsel` : copie `Sn` ou `Sm` selon les indicateurs entiers (`cond` : 0 EQ, 1 VS, 2 GE, 3 GT).
+    /// `vsel`: copies `Sn` or `Sm` according to the integer flags (`cond`: 0 EQ, 1 VS, 2 GE, 3 GT).
     Vsel {
         cond: u8,
         d: u8,
         n: u8,
         m: u8,
     },
-    /// `vmaxnm` (`max`) ou `vminnm` : un NaN silencieux cède la place à l'autre opérande.
+    /// `vmaxnm` (`max`) or `vminnm`: a quiet NaN gives way to the other operand.
     MaxMinNum {
         max: bool,
         d: u8,
         n: u8,
         m: u8,
     },
-    /// `vcvt` flottant → virgule fixe, en place : `Sd` reçoit `trunc(Sd × 2^fbits)` saturé sur 16 ou 32 bits.
+    /// `vcvt` float → fixed point, in place: `Sd` receives `trunc(Sd × 2^fbits)` saturated to 16 or 32 bits.
     ToFixed {
         signed: bool,
         wide: bool,
         fbits: u32,
         d: u8,
     },
-    /// `vcvt` virgule fixe → flottant, en place.
+    /// `vcvt` fixed point → float, in place.
     FromFixed {
         signed: bool,
         wide: bool,
         fbits: u32,
         d: u8,
     },
-    /// Conversion entier → flottant.
+    /// Integer → float conversion.
     FromInt {
         signed: bool,
         d: u8,
         m: u8,
     },
-    /// `vmrs rt, fpscr` (`rt` = 15 : copie N, Z, C, V dans APSR).
+    /// `vmrs rt, fpscr` (`rt` = 15: copies N, Z, C, V into APSR).
     Vmrs {
         rt: Reg,
     },
@@ -147,14 +147,14 @@ pub enum FpInstr {
         rt: Reg,
         s: u8,
     },
-    /// Transfert de deux registres entiers vers/depuis deux registres simples consécutifs (ou un double).
+    /// Transfer of two core registers to/from two consecutive single registers (or one double).
     MovTwoCore {
         to_core: bool,
         rt: Reg,
         rt2: Reg,
         first: u8,
     },
-    /// `vldr` / `vstr` : `words` mots (1 pour un simple, 2 pour un double) à base + `offset`.
+    /// `vldr` / `vstr`: `words` words (1 for a single, 2 for a double) at base + `offset`.
     Ldr {
         first: u8,
         words: u8,
@@ -167,7 +167,7 @@ pub enum FpInstr {
         rn: Reg,
         offset: i32,
     },
-    /// `vldm` / `vpop` : `words` mots à partir de `first`.
+    /// `vldm` / `vpop`: `words` words starting at `first`.
     Ldm {
         first: u8,
         words: u8,
@@ -189,19 +189,19 @@ fn bits(v: u32, hi: u32, lo: u32) -> u32 {
     (v >> lo) & ((1u32 << (hi - lo + 1)) - 1)
 }
 
-/// Décode une instruction de coprocesseur de 32 bits (flottante) ; `None` si elle n'en est pas une
-/// ou n'est pas gérée.
+/// Decodes a 32-bit coprocessor (floating-point) instruction; `None` if it is not one
+/// or is not handled.
 pub fn decode(hw1: u16, hw2: u16) -> Option<FpInstr> {
     let (a, b) = (u32::from(hw1), u32::from(hw2));
-    // Extensions de FPv5 (ARMv8) : `vsel`, `vmaxnm`, `vrint*`, `vcvt{a,n,p,m}`.
+    // FPv5 (ARMv8) extensions: `vsel`, `vmaxnm`, `vrint*`, `vcvt{a,n,p,m}`.
     if a >> 8 == 0xfe {
         return decode_v8(a, b);
     }
-    // `vcvtb` / `vcvtt` : demi-précision (en simple ou en double).
+    // `vcvtb` / `vcvtt`: half precision (to single or double).
     if a & 0xffbe == 0xeeb2 && bit(b, 6) {
         return fpu_double::decode_half(a, b).map(FpInstr::Double);
     }
-    // Instructions « conditionnelles » du coprocesseur 10 (simple) ou 11 (double).
+    // "Conditional" instructions of coprocessor 10 (single) or 11 (double).
     if a >> 10 != 0b111011 {
         return None;
     }
@@ -210,13 +210,13 @@ pub fn decode(hw1: u16, hw2: u16) -> Option<FpInstr> {
         0b1011 => true,
         _ => return None,
     };
-    // Registre simple (Vx:bit) ou double ; on renvoie toujours un indice de registre simple.
+    // Single (Vx:bit) or double register; an index of a single register is always returned.
     let single = |hi: u32, low_bit: u32| (hi << 1 | low_bit) as u8;
     let dreg = |hi: u32, low_bit: u32| (2 * (low_bit << 4 | hi)) as u8;
     match bits(a, 9, 8) {
-        // 1110 1100 / 1110 1101 : accès mémoire et transferts de 64 bits.
+        // 1110 1100 / 1110 1101: memory accesses and 64-bit transfers.
         0b00 | 0b01 => decode_transfer(a, b, double, single, dreg),
-        // 1110 1110 : traitement de données, ou transfert d'un registre entier.
+        // 1110 1110: data processing, or transfer of a core register.
         _ => {
             if bits(b, 4, 4) == 0 {
                 if double {
@@ -240,7 +240,7 @@ fn decode_transfer(
     single: impl Fn(u32, u32) -> u8,
     dreg: impl Fn(u32, u32) -> u8,
 ) -> Option<FpInstr> {
-    // Transfert de deux registres entiers : 1110 1100 010 L Rt2 / Rt 101z 00 M 1 Vm.
+    // Transfer of two core registers: 1110 1100 010 L Rt2 / Rt 101z 00 M 1 Vm.
     if bits(a, 9, 5) == 0b00010 {
         let (rt, rt2) = (bits(b, 15, 12) as Reg, bits(a, 3, 0) as Reg);
         let (vm, m) = (bits(b, 3, 0), bits(b, 5, 5));
@@ -255,14 +255,14 @@ fn decode_transfer(
             first,
         });
     }
-    // Chargements et rangements : 1110 110 P U D W L Rn / Vd 101z imm8.
+    // Loads and stores: 1110 110 P U D W L Rn / Vd 101z imm8.
     let (p, u, d, w, l) = (bit(a, 8), bit(a, 7), bits(a, 6, 6), bit(a, 5), bit(a, 4));
     let rn = bits(a, 3, 0) as Reg;
     let vd = bits(b, 15, 12);
     let imm8 = bits(b, 7, 0);
     let first = if double { dreg(vd, d) } else { single(vd, d) };
     if p && !w {
-        // vldr / vstr : un seul registre, décalage de imm8 × 4.
+        // vldr / vstr: a single register, offset of imm8 × 4.
         let offset = (imm8 * 4) as i32;
         let offset = if u { offset } else { -offset };
         let words = if double { 2 } else { 1 };
@@ -282,14 +282,14 @@ fn decode_transfer(
             }
         });
     }
-    // vldm / vstm (incrémentation après) et vldmdb / vstmdb (décrémentation avant ; vpush / vpop).
+    // vldm / vstm (increment after) and vldmdb / vstmdb (decrement before; vpush / vpop).
     let decrement_before = match (p, u, w) {
         (false, true, _) => false,
         (true, false, true) => true,
         _ => return None,
     };
     if double && imm8 % 2 == 1 {
-        return None; // anciennes instructions fldmx / fstmx
+        return None; // old fldmx / fstmx instructions
     }
     if imm8 == 0 || (first as u32 + imm8) > 32 {
         return None;
@@ -318,7 +318,7 @@ fn bit(v: u32, n: u32) -> bool {
     (v >> n) & 1 != 0
 }
 
-/// `vmov.32 Dn[x], Rt` et `vmov.32 Rt, Dn[x]` : un des deux mots d'un registre double.
+/// `vmov.32 Dn[x], Rt` and `vmov.32 Rt, Dn[x]`: one of the two words of a double register.
 fn decode_lane(a: u32, b: u32) -> Option<FpInstr> {
     // 1110 1110 0 0x L Vn / Rt 1011 N 00 1 0000
     if bit(a, 7) || bit(a, 6) || bits(b, 6, 5) != 0 || bits(b, 3, 0) != 0 || bit(b, 7) {
@@ -331,7 +331,7 @@ fn decode_lane(a: u32, b: u32) -> Option<FpInstr> {
     })
 }
 
-/// Instructions de FPv5 à préfixe `0xFE`.
+/// FPv5 instructions with the `0xFE` prefix.
 fn decode_v8(a: u32, b: u32) -> Option<FpInstr> {
     if bits(b, 11, 8) == 0b1011 {
         return fpu_double::decode_v8(a, b).map(FpInstr::Double);
@@ -343,8 +343,8 @@ fn decode_v8(a: u32, b: u32) -> Option<FpInstr> {
     let d = single(bits(b, 15, 12), bits(a, 6, 6));
     let n = single(bits(a, 3, 0), bits(b, 7, 7));
     let m = single(bits(b, 3, 0), bits(b, 5, 5));
-    // Dans les groupes d'arrondi, `rm` : 0 vers le plus proche (égalité à l'écart de zéro), 1 vers
-    // le plus proche pair, 2 vers +infini, 3 vers -infini.
+    // In the rounding groups, `rm`: 0 to nearest (ties away from zero), 1 to
+    // nearest even, 2 toward +infinity, 3 toward -infinity.
     let rounding = |rm: u32| match rm {
         0 => ROUND_AWAY,
         1 => 0,
@@ -412,11 +412,11 @@ fn decode_data(a: u32, b: u32, single: impl Fn(u32, u32) -> u8) -> Option<FpInst
     }
 }
 
-/// Instructions du groupe « opc1 = 1x11 » : constante, copies, valeur absolue, comparaisons, conversions.
+/// Instructions of the "opc1 = 1x11" group: constant, copies, absolute value, comparisons, conversions.
 fn decode_extension(a: u32, b: u32, d: u8, m: u8) -> Option<FpInstr> {
     let opc2 = bits(a, 3, 0);
     let op = bits(b, 7, 6);
-    // vmov.f32 Sd, #imm : opc3 = x0, constante imm4H:imm4L.
+    // vmov.f32 Sd, #imm: opc3 = x0, constant imm4H:imm4L.
     if op & 1 == 0 {
         let imm8 = (bits(a, 3, 0) << 4) | bits(b, 3, 0);
         let sign = (imm8 >> 7) & 1;
@@ -447,12 +447,12 @@ fn decode_extension(a: u32, b: u32, d: u8, m: u8) -> Option<FpInstr> {
             d,
             m,
         },
-        // vcvt.f64.f32 Dd, Sm (la version inverse est décodée avec la double précision).
+        // vcvt.f64.f32 Dd, Sm (the reverse version is decoded with double precision).
         0b0111 if op == 0b11 => FpInstr::Double(DInstr::FromSingle {
             d: if d & 1 == 0 { d } else { return None },
             m,
         }),
-        // vrintr (selon FPSCR), vrintz (vers zéro), vrintx (selon FPSCR, avec exception d'inexactitude).
+        // vrintr (according to FPSCR), vrintz (toward zero), vrintx (according to FPSCR, with inexact exception).
         0b0110 => FpInstr::Rint {
             rounding: if op == 0b11 { 3 } else { ROUND_FPSCR },
             exact: false,
@@ -465,7 +465,7 @@ fn decode_extension(a: u32, b: u32, d: u8, m: u8) -> Option<FpInstr> {
             d,
             m,
         },
-        // vcvt virgule fixe : opc2 = 1x1U (x : 1 vers la virgule fixe), taille en bit 7, `imm4:i` en 3-0 et 5.
+        // vcvt fixed point: opc2 = 1x1U (x: 1 toward fixed point), size in bit 7, `imm4:i` in 3-0 and 5.
         0b1010 | 0b1011 | 0b1110 | 0b1111 => {
             let wide = bit(b, 7);
             let size = if wide { 32 } else { 16 };
@@ -500,13 +500,13 @@ fn decode_extension(a: u32, b: u32, d: u8, m: u8) -> Option<FpInstr> {
             m: None,
             signal_nan: bit(b, 7),
         },
-        // vcvt entier -> flottant : op (bit 7) = 1 pour un entier signé.
+        // vcvt integer -> float: op (bit 7) = 1 for a signed integer.
         0b1000 => FpInstr::FromInt {
             signed: bit(b, 7),
             d,
             m,
         },
-        // vcvt flottant -> entier : opc2 = 110s ; bit 7 : arrondi vers zéro (sinon FPSCR).
+        // vcvt float -> integer: opc2 = 110s; bit 7: round toward zero (otherwise FPSCR).
         0b1100 | 0b1101 => FpInstr::ToInt {
             signed: opc2 & 1 == 1,
             round_zero: bit(b, 7),
@@ -517,7 +517,7 @@ fn decode_extension(a: u32, b: u32, d: u8, m: u8) -> Option<FpInstr> {
     })
 }
 
-/// Transferts entre registres entiers et registres de contrôle ou simples.
+/// Transfers between core registers and control or single registers.
 fn decode_core_transfer(a: u32, b: u32, single: impl Fn(u32, u32) -> u8) -> Option<FpInstr> {
     let rt = bits(b, 15, 12) as Reg;
     match (bits(a, 7, 4), bits(a, 3, 0)) {
@@ -537,7 +537,7 @@ fn decode_core_transfer(a: u32, b: u32, single: impl Fn(u32, u32) -> u8) -> Opti
 }
 
 // ---------------------------------------------------------------------------------------------
-// Arithmétique flottante à la manière d'ARM
+// Floating-point arithmetic the ARM way
 // ---------------------------------------------------------------------------------------------
 
 pub(super) const FPSCR_IOC: u32 = 1 << 0;
@@ -546,19 +546,19 @@ pub(super) const FPSCR_OFC: u32 = 1 << 2;
 pub(super) const FPSCR_UFC: u32 = 1 << 3;
 pub(super) const FPSCR_IXC: u32 = 1 << 4;
 pub(super) const FPSCR_IDC: u32 = 1 << 7;
-/// Mise à zéro des dénormalisés.
+/// Flush-to-zero of denormals.
 pub(super) const FPSCR_FZ: u32 = 1 << 24;
-/// Mode « NaN par défaut ».
+/// "Default NaN" mode.
 pub(super) const FPSCR_DN: u32 = 1 << 25;
-/// Mode d'arrondi (bits 23-22).
+/// Rounding mode (bits 23-22).
 pub(super) const FPSCR_RMODE_SHIFT: u32 = 22;
 const DEFAULT_NAN: u32 = 0x7fc0_0000;
-/// Code d'arrondi « au plus proche, égalité à l'écart de zéro » (en plus de 0 à 3, comme FPSCR).
+/// Rounding code "to nearest, ties away from zero" (in addition to 0 to 3, like FPSCR).
 pub(super) const ROUND_AWAY: u32 = 4;
-/// Code d'arrondi « celui de FPSCR » pour `Rint`.
+/// Rounding code "the one from FPSCR" for `Rint`.
 pub(super) const ROUND_FPSCR: u32 = 5;
 
-/// Flottant suivant dans le sens des valeurs croissantes.
+/// Next float in the direction of increasing values.
 pub(super) fn next_up(x: f32) -> f32 {
     if x.is_nan() || x == f32::INFINITY {
         return x;
@@ -578,7 +578,7 @@ fn is_snan(x: f32) -> bool {
     x.is_nan() && x.to_bits() & 0x0040_0000 == 0
 }
 
-/// Contexte de calcul : les bits de FPSCR qui influencent le résultat et les drapeaux à lever.
+/// Computation context: the FPSCR bits that influence the result and the flags to raise.
 struct Env<'a> {
     fpscr: &'a mut u32,
 }
@@ -592,7 +592,7 @@ impl Env<'_> {
         *self.fpscr & FPSCR_FZ != 0
     }
 
-    /// Opérande d'entrée : un dénormalisé est remplacé par zéro quand `FZ` est actif.
+    /// Input operand: a denormal is replaced by zero when `FZ` is active.
     fn input(&mut self, x: f32) -> f32 {
         if self.flush_zero() && x != 0.0 && !x.is_normal() && x.is_finite() {
             self.raise(FPSCR_IDC);
@@ -601,7 +601,7 @@ impl Env<'_> {
         x
     }
 
-    /// NaN résultant : celui de l'opérande (rendu silencieux) ou le NaN par défaut.
+    /// Resulting NaN: the one of the operand (made quiet) or the default NaN.
     fn nan_result(&mut self, x: f32) -> f32 {
         if *self.fpscr & FPSCR_DN != 0 {
             f32::from_bits(DEFAULT_NAN)
@@ -610,8 +610,8 @@ impl Env<'_> {
         }
     }
 
-    /// Traitement des NaN en entrée : un NaN signalant prime et lève « opération invalide », sinon
-    /// un NaN silencieux est propagé. Les opérandes sont examinés dans l'ordre donné.
+    /// Handling of input NaNs: a signalling NaN takes precedence and raises "invalid operation", otherwise
+    /// a quiet NaN is propagated. The operands are examined in the given order.
     fn process_nans(&mut self, operands: &[f32]) -> Option<f32> {
         if let Some(&x) = operands.iter().find(|&&x| is_snan(x)) {
             self.raise(FPSCR_IOC);
@@ -628,13 +628,13 @@ impl Env<'_> {
         f32::from_bits(DEFAULT_NAN)
     }
 
-    /// Mode d'arrondi de FPSCR (0 au plus proche, 1 vers +inf, 2 vers -inf, 3 vers zéro).
+    /// FPSCR rounding mode (0 to nearest, 1 toward +inf, 2 toward -inf, 3 toward zero).
     fn rounding_mode(&self) -> u32 {
         (*self.fpscr >> FPSCR_RMODE_SHIFT) & 3
     }
 
-    /// Corrige un résultat arrondi au plus proche pour les modes d'arrondi dirigés.
-    /// `residual` est la valeur exacte moins `r` (seul son signe compte).
+    /// Corrects a result rounded to nearest for the directed rounding modes.
+    /// `residual` is the exact value minus `r` (only its sign matters).
     fn directed(&mut self, r: f32, residual: f64, inputs_finite: bool) -> f32 {
         let mode = self.rounding_mode();
         if mode == 0 || !inputs_finite {
@@ -671,7 +671,7 @@ impl Env<'_> {
         }
     }
 
-    /// Finalise un résultat fini : débordement, soupassement, inexactitude, mise à zéro en sortie.
+    /// Finalizes a finite result: overflow, underflow, inexact, flush-to-zero on output.
     fn finish(&mut self, result: f32, inexact: bool, inputs_finite: bool) -> f32 {
         if inputs_finite && result.is_infinite() {
             self.raise(FPSCR_OFC | FPSCR_IXC);
@@ -698,14 +698,14 @@ impl Env<'_> {
         }
         let b = if subtract { -b } else { b };
         if a == 0.0 && b == 0.0 && a.is_sign_negative() != b.is_sign_negative() {
-            // Zéros de signes opposés : +0, sauf en arrondi vers -infini.
+            // Zeros of opposite signs: +0, except when rounding toward -infinity.
             return if self.rounding_mode() == 2 { -0.0 } else { 0.0 };
         }
         if a.is_infinite() && b.is_infinite() && a.is_sign_negative() != b.is_sign_negative() {
             return self.default_nan();
         }
         let result = a + b;
-        // Somme sans erreur d'arrondi (TwoSum) dans f64 pour savoir si le résultat est exact.
+        // Sum without rounding error (TwoSum) in f64 to know whether the result is exact.
         let (x, y) = (f64::from(a), f64::from(b));
         let sum = x + y;
         let bb = sum - x;
@@ -713,7 +713,7 @@ impl Env<'_> {
         let inexact = f64::from(result) != sum || error != 0.0;
         let finite = a.is_finite() && b.is_finite();
         if result == 0.0 && finite && a != 0.0 && !inexact {
-            // Somme exactement nulle : +0, sauf en arrondi vers -infini.
+            // Exactly zero sum: +0, except when rounding toward -infinity.
             return if a == -b && self.rounding_mode() != 2 {
                 0.0
             } else if a == -b {
@@ -794,7 +794,7 @@ impl Env<'_> {
         self.finish(result, inexact, a.is_finite())
     }
 
-    /// `addend + a × b` avec un seul arrondi.
+    /// `addend + a × b` with a single rounding.
     fn fused(&mut self, addend: f32, a: f32, b: f32) -> f32 {
         let (addend, a, b) = (self.input(addend), self.input(a), self.input(b));
         if let Some(n) = self.process_nans(&[addend, a, b]) {
@@ -811,7 +811,7 @@ impl Env<'_> {
             }
         }
         let result = a.mul_add(b, addend);
-        // Le produit de deux f32 est exact dans f64 ; la somme est vérifiée par TwoSum.
+        // The product of two f32 is exact in f64; the sum is checked by TwoSum.
         let (x, y) = (f64::from(a) * f64::from(b), f64::from(addend));
         let sum = x + y;
         let bb = sum - x;
@@ -824,8 +824,8 @@ impl Env<'_> {
             0.0
         };
         if finite && result == 0.0 && !inexact {
-            // Somme exactement nulle : +0, sauf en arrondi vers -infini ; trois zéros de même signe
-            // gardent leur signe.
+            // Exactly zero sum: +0, except when rounding toward -infinity; three zeros of the same sign
+            // keep their sign.
             let product_negative = a.is_sign_negative() != b.is_sign_negative();
             let all_zero = (a == 0.0 || b == 0.0) && addend == 0.0;
             if !(all_zero && product_negative == addend.is_sign_negative()) {
@@ -836,25 +836,25 @@ impl Env<'_> {
         self.finish(result, finite && inexact, finite)
     }
 
-    /// Comparaison : renvoie les indicateurs (N, Z, C, V) pour FPSCR.
+    /// Comparison: returns the flags (N, Z, C, V) for FPSCR.
     fn compare(&mut self, a: f32, b: f32, signal_nan: bool) -> u32 {
         let (a, b) = (self.input(a), self.input(b));
         if a.is_nan() || b.is_nan() {
             if signal_nan || is_snan(a) || is_snan(b) {
                 self.raise(FPSCR_IOC);
             }
-            return 0b0011; // non ordonné : C et V
+            return 0b0011; // unordered: C and V
         }
         if a == b {
-            0b0110 // égal : Z et C
+            0b0110 // equal: Z and C
         } else if a < b {
-            0b1000 // inférieur : N
+            0b1000 // less than: N
         } else {
-            0b0010 // supérieur : C
+            0b0010 // greater than: C
         }
     }
 
-    /// `vrint*` : arrondi à un entier. `rounding` : 0 à 3 comme `RMode`, `ROUND_AWAY` ou `ROUND_FPSCR`.
+    /// `vrint*`: round to an integer. `rounding`: 0 to 3 like `RMode`, `ROUND_AWAY` or `ROUND_FPSCR`.
     fn round_to_integral(&mut self, x: f32, rounding: u32, exact: bool) -> f32 {
         let x = self.input(x);
         if let Some(n) = self.process_nans(&[x]) {
@@ -878,7 +878,7 @@ impl Env<'_> {
         rounded
     }
 
-    /// `vmaxnm` / `vminnm` : un NaN silencieux est ignoré s'il n'y en a qu'un ; -0 < +0.
+    /// `vmaxnm` / `vminnm`: a quiet NaN is ignored if there is only one; -0 < +0.
     fn max_min_num(&mut self, a: f32, b: f32, max: bool) -> f32 {
         let (a, b) = (self.input(a), self.input(b));
         let quiet = |x: f32| x.is_nan() && !is_snan(x);
@@ -891,7 +891,7 @@ impl Env<'_> {
             return n;
         }
         if a == b {
-            // Deux zéros de signes différents : le maximum est +0, le minimum -0.
+            // Two zeros of different signs: the maximum is +0, the minimum -0.
             let negative = if max {
                 a.is_sign_negative() && b.is_sign_negative()
             } else {
@@ -906,7 +906,7 @@ impl Env<'_> {
         if (a > b) == max { a } else { b }
     }
 
-    /// Conversion flottant → virgule fixe (vers zéro, avec saturation) ; le résultat est étendu à 32 bits.
+    /// Float → fixed point conversion (toward zero, with saturation); the result is extended to 32 bits.
     fn convert_to_fixed(&mut self, x: f32, signed: bool, wide: bool, fbits: u32) -> u32 {
         let x = self.input(x);
         if x.is_nan() {
@@ -934,7 +934,7 @@ impl Env<'_> {
         }
     }
 
-    /// Conversion flottant → entier de 32 bits avec saturation.
+    /// Float → 32-bit integer conversion with saturation.
     fn convert_to_int(&mut self, x: f32, signed: bool, rounding: u32) -> u32 {
         let x = self.input(x);
         if x.is_nan() {
@@ -942,11 +942,11 @@ impl Env<'_> {
             return 0;
         }
         let rounded = match rounding {
-            0 => x.round_ties_even(), // au plus proche
-            1 => x.ceil(),            // vers +infini
-            2 => x.floor(),           // vers -infini
-            ROUND_AWAY => x.round(),  // au plus proche, égalité à l'écart de zéro
-            _ => x.trunc(),           // vers zéro
+            0 => x.round_ties_even(), // to nearest
+            1 => x.ceil(),            // toward +infinity
+            2 => x.floor(),           // toward -infinity
+            ROUND_AWAY => x.round(),  // to nearest, ties away from zero
+            _ => x.trunc(),           // toward zero
         };
         let (min, max) = if signed {
             (-2147483648.0f64, 2147483647.0f64)
@@ -969,7 +969,7 @@ impl Env<'_> {
 }
 
 impl Cpu {
-    /// Exécute une instruction à virgule flottante.
+    /// Executes a floating-point instruction.
     pub(super) fn exec_fp<B: Bus>(
         &mut self,
         pc: u32,
@@ -977,8 +977,8 @@ impl Cpu {
         instr: FpInstr,
         bus: &mut B,
     ) -> Result<(), Stop> {
-        // Toute instruction flottante marque le contexte flottant comme actif (pour l'empilement
-        // lors d'une exception).
+        // Every floating-point instruction marks the floating-point context as active (for stacking
+        // on an exception).
         self.control |= 1 << 2;
         let read = |cpu: &Cpu, r: Reg| match r {
             15 => pc4,
@@ -1283,7 +1283,7 @@ impl Cpu {
         Ok(())
     }
 
-    /// Écrit un registre entier (hors PC).
+    /// Writes a core register (except PC).
     fn write_core(&mut self, r: Reg, value: u32) {
         match r {
             13 => self.regs.sp = value & !3,
@@ -1294,7 +1294,7 @@ impl Cpu {
     }
 }
 
-/// Inverse le signe d'un flottant sans toucher à son contenu (un NaN reste le même NaN).
+/// Flips the sign of a float without touching its content (a NaN stays the same NaN).
 fn negate(x: f32) -> f32 {
     f32::from_bits(x.to_bits() ^ 0x8000_0000)
 }
@@ -1349,16 +1349,16 @@ mod tests {
         let snan = f32::from_bits(0x7f80_0001);
         let qnan = f32::from_bits(0x7fc1_2345);
         let mut fpscr = 0;
-        // Un NaN silencieux est propagé tel quel, sans lever d'exception.
+        // A quiet NaN is propagated as is, without raising an exception.
         assert_eq!(env(&mut fpscr).add(qnan, 1.0, false).to_bits(), 0x7fc1_2345);
         assert_eq!(fpscr, 0);
-        // Un NaN signalant lève IOC et devient silencieux.
+        // A signalling NaN raises IOC and becomes quiet.
         assert_eq!(env(&mut fpscr).add(1.0, snan, false).to_bits(), 0x7fc0_0001);
         assert_eq!(fpscr, FPSCR_IOC);
-        // Le signalant l'emporte sur le silencieux, même en deuxième position.
+        // The signalling one wins over the quiet one, even in second position.
         let mut fpscr = 0;
         assert_eq!(env(&mut fpscr).mul(qnan, snan).to_bits(), 0x7fc0_0001);
-        // En mode « NaN par défaut », le résultat est toujours 0x7fc00000.
+        // In "default NaN" mode, the result is always 0x7fc00000.
         let mut fpscr = FPSCR_DN;
         assert_eq!(env(&mut fpscr).add(qnan, 1.0, false).to_bits(), DEFAULT_NAN);
     }
@@ -1371,7 +1371,7 @@ mod tests {
         let mut fpscr = 0;
         let tiny = env(&mut fpscr).mul(f32::MIN_POSITIVE, 0.25);
         assert!(tiny != 0.0 && !tiny.is_normal());
-        assert_eq!(fpscr, 0, "résultat dénormalisé mais exact");
+        assert_eq!(fpscr, 0, "denormal result but exact");
         let mut fpscr = 0;
         env(&mut fpscr).mul(f32::MIN_POSITIVE, 0.3);
         assert_eq!(fpscr & (FPSCR_UFC | FPSCR_IXC), FPSCR_UFC | FPSCR_IXC);
@@ -1392,7 +1392,7 @@ mod tests {
         assert_eq!(env(&mut fpscr).compare(1.0, 2.0, false), 0b1000);
         assert_eq!(env(&mut fpscr).compare(2.0, 1.0, false), 0b0010);
         assert_eq!(env(&mut fpscr).compare(f32::NAN, 1.0, false), 0b0011);
-        assert_eq!(fpscr, 0, "vcmp ne signale pas un NaN silencieux");
+        assert_eq!(fpscr, 0, "vcmp does not signal a quiet NaN");
         env(&mut fpscr).compare(f32::NAN, 1.0, true);
         assert_eq!(fpscr, FPSCR_IOC);
     }
@@ -1411,7 +1411,7 @@ mod tests {
         let mut fpscr = 0;
         assert_eq!(env(&mut fpscr).convert_to_int(f32::NAN, true, 3), 0);
         assert_eq!(fpscr, FPSCR_IOC);
-        // Arrondi au plus proche (pair) et vers les infinis.
+        // Round to nearest (even) and toward the infinities.
         let mut fpscr = 0;
         assert_eq!(env(&mut fpscr).convert_to_int(2.5, true, 0), 2);
         assert_eq!(env(&mut fpscr).convert_to_int(2.1, true, 1), 3);
@@ -1495,7 +1495,7 @@ mod tests {
 
     #[test]
     fn fixed_point_conversions() {
-        // vcvt.s32.f32 s14, s14, #8 (0xeebe 0x7acc) lu dans une application réelle.
+        // vcvt.s32.f32 s14, s14, #8 (0xeebe 0x7acc) read in a real application.
         assert_eq!(
             decode(0xeebe, 0x7acc),
             Some(FpInstr::ToFixed {

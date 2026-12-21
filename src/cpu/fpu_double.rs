@@ -1,15 +1,15 @@
-//! Double précision (D0 à D15) et demi-précision (`vcvtb`, `vcvtt`) du FPv5.
+//! Double precision (D0 to D15) and half precision (`vcvtb`, `vcvtt`) of the FPv5.
 //!
-//! Un registre double `Dk` occupe `S(2k)` (mot de poids faible) et `S(2k+1)` ; les numéros `d`, `n`,
-//! `m` des instructions de ce module désignent, selon l'opérande, un registre simple (0 à 31) ou
-//! le registre simple de poids faible d'un double (0, 2, … 30).
+//! A double register `Dk` occupies `S(2k)` (low word) and `S(2k+1)`; the numbers `d`, `n`,
+//! `m` of the instructions in this module designate, depending on the operand, a single register (0 to 31) or
+//! the low single register of a double (0, 2, ... 30).
 //!
-//! L'arithmétique suit les mêmes règles que la simple précision (voir `fpu.rs`) : propagation des
-//! NaN, NaN par défaut, mise à zéro des dénormalisés, indicateurs cumulés. Pour savoir si un
-//! résultat est exact sans disposer d'un type plus large, les erreurs d'arrondi sont calculées
-//! exactement (TwoSum, multiplication-addition fusionnée).
+//! The arithmetic follows the same rules as single precision (see `fpu.rs`): NaN
+//! propagation, default NaN, flush-to-zero of denormals, cumulative flags. To know whether a
+//! result is exact without a wider type, the rounding errors are computed
+//! exactly (TwoSum, fused multiply-add).
 //!
-//! Non géré : le format de demi-précision alternatif (`FPSCR.AHP`).
+//! Not handled: the alternative half-precision format (`FPSCR.AHP`).
 
 use super::Cpu;
 use super::fpu::{
@@ -17,7 +17,7 @@ use super::fpu::{
     FPSCR_UFC, FpArith, FpUnary, ROUND_AWAY, ROUND_FPSCR, next_down, next_up,
 };
 
-/// Instruction en double ou demi-précision décodée.
+/// Decoded double- or half-precision instruction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DInstr {
     Arith {
@@ -31,32 +31,32 @@ pub enum DInstr {
         d: u8,
         m: u8,
     },
-    /// `vmov.f64 Dd, #constante` (bits de la constante déjà développés).
+    /// `vmov.f64 Dd, #constant` (bits of the constant already expanded).
     MovImm {
         d: u8,
         bits: u64,
     },
-    /// `vcmp` / `vcmpe` ; `m` à `None` : comparaison avec zéro.
+    /// `vcmp` / `vcmpe`; `m` set to `None`: comparison with zero.
     Cmp {
         d: u8,
         m: Option<u8>,
         signal_nan: bool,
     },
-    /// Double → entier ; `d` est un registre simple, `m` un double.
+    /// Double → integer; `d` is a single register, `m` a double.
     ToInt {
         signed: bool,
         round_zero: bool,
         d: u8,
         m: u8,
     },
-    /// Double → entier avec arrondi imposé (`vcvta`, `vcvtn`, `vcvtp`, `vcvtm`).
+    /// Double → integer with a forced rounding (`vcvta`, `vcvtn`, `vcvtp`, `vcvtm`).
     ToIntRounded {
         signed: bool,
         rounding: u32,
         d: u8,
         m: u8,
     },
-    /// Entier → double ; `d` est un double, `m` un registre simple.
+    /// Integer → double; `d` is a double, `m` a single register.
     FromInt {
         signed: bool,
         d: u8,
@@ -72,14 +72,14 @@ pub enum DInstr {
         d: u8,
         m: u8,
     },
-    /// Double → virgule fixe, en place (résultat dans le mot de poids faible).
+    /// Double → fixed point, in place (result in the low word).
     ToFixed {
         signed: bool,
         wide: bool,
         fbits: u32,
         d: u8,
     },
-    /// Virgule fixe (mot de poids faible) → double, en place.
+    /// Fixed point (low word) → double, in place.
     FromFixed {
         signed: bool,
         wide: bool,
@@ -104,8 +104,8 @@ pub enum DInstr {
         n: u8,
         m: u8,
     },
-    /// `vcvtb` / `vcvtt` : demi-précision (moitié basse ou haute d'un registre simple) vers ou
-    /// depuis un simple (`double` faux) ou un double.
+    /// `vcvtb` / `vcvtt`: half precision (low or high half of a single register) to or
+    /// from a single (`double` false) or a double.
     Half {
         top: bool,
         to_half: bool,
@@ -127,7 +127,7 @@ fn single(hi: u32, low_bit: u32) -> u8 {
     (hi << 1 | low_bit) as u8
 }
 
-/// Registre double `D(low_bit:hi)` ; seuls D0 à D15 existent.
+/// Double register `D(low_bit:hi)`; only D0 to D15 exist.
 fn dreg(hi: u32, low_bit: u32) -> Option<u8> {
     (low_bit == 0).then_some((2 * hi) as u8)
 }
@@ -141,11 +141,11 @@ pub(super) fn decode_half(a: u32, b: u32) -> Option<DInstr> {
     let (vd, d_bit) = (bits(b, 15, 12), bits(a, 6, 6));
     let (vm, m_bit) = (bits(b, 3, 0), bits(b, 5, 5));
     let (d, m) = match (double, to_half) {
-        // Demi → simple : Sd, Sm.  Simple → demi : Sd, Sm.
+        // Half → single: Sd, Sm.  Single → half: Sd, Sm.
         (false, _) => (single(vd, d_bit), single(vm, m_bit)),
-        // Demi → double : Dd, Sm.
+        // Half → double: Dd, Sm.
         (true, false) => (dreg(vd, d_bit)?, single(vm, m_bit)),
-        // Double → demi : Sd, Dm.
+        // Double → half: Sd, Dm.
         (true, true) => (single(vd, d_bit), dreg(vm, m_bit)?),
     };
     Some(DInstr::Half {
@@ -157,7 +157,7 @@ pub(super) fn decode_half(a: u32, b: u32) -> Option<DInstr> {
     })
 }
 
-/// Traitement de données en double précision (`1110 1110 ... 1011 ... 0`).
+/// Data processing in double precision (`1110 1110 ... 1011 ... 0`).
 pub(super) fn decode_data(a: u32, b: u32) -> Option<DInstr> {
     let (vd, d_bit) = (bits(b, 15, 12), bits(a, 6, 6));
     let (vn, n_bit) = (bits(a, 3, 0), bits(b, 7, 7));
@@ -186,11 +186,11 @@ pub(super) fn decode_data(a: u32, b: u32) -> Option<DInstr> {
         };
         return Some(DInstr::Arith { op, d, n, m });
     }
-    // Groupe « opc1 = 1x11 » : constante, copies, comparaisons, conversions.
+    // Group "opc1 = 1x11": constant, copies, comparisons, conversions.
     let opc2 = bits(a, 3, 0);
     let op = bits(b, 7, 6);
     if op & 1 == 0 {
-        // vmov.f64 Dd, #imm : sign, NOT(b), b répété 8 fois, 6 bits de fraction.
+        // vmov.f64 Dd, #imm: sign, NOT(b), b repeated 8 times, 6 fraction bits.
         let imm8 = (bits(a, 3, 0) << 4) | bits(b, 3, 0);
         let sign = u64::from((imm8 >> 7) & 1);
         let not_b = u64::from(((imm8 >> 6) & 1) ^ 1);
@@ -269,7 +269,7 @@ pub(super) fn decode_data(a: u32, b: u32) -> Option<DInstr> {
     }
 }
 
-/// Instructions de FPv5 à préfixe `0xFE` en double précision.
+/// FPv5 instructions with the `0xFE` prefix in double precision.
 pub(super) fn decode_v8(a: u32, b: u32) -> Option<DInstr> {
     if bit(b, 4) {
         return None;
@@ -277,7 +277,7 @@ pub(super) fn decode_v8(a: u32, b: u32) -> Option<DInstr> {
     let d = dreg(bits(b, 15, 12), bits(a, 6, 6));
     let n = dreg(bits(a, 3, 0), bits(b, 7, 7));
     let m = dreg(bits(b, 3, 0), bits(b, 5, 5));
-    // Destination ou source simple des conversions : `Vd:D` et `Vm:M`.
+    // Single destination or source of the conversions: `Vd:D` and `Vm:M`.
     let sd = single(bits(b, 15, 12), bits(a, 6, 6));
     let rounding = |rm: u32| match rm {
         0 => ROUND_AWAY,
@@ -320,12 +320,12 @@ pub(super) fn decode_v8(a: u32, b: u32) -> Option<DInstr> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Arithmétique en double précision à la manière d'ARM
+// Double-precision arithmetic the ARM way
 // ---------------------------------------------------------------------------------------------
 
-/// En dessous, les erreurs d'arrondi calculées directement seraient perdues (soupassement).
+/// Below this, the rounding errors computed directly would be lost (underflow).
 const TINY: f64 = 1.0e-270;
-/// Facteur d'échelle (2^600) pour calculer ces erreurs hors de la zone de soupassement.
+/// Scale factor (2^600) to compute these errors outside the underflow zone.
 const SCALE: f64 = 4.149515568880993e180;
 const DEFAULT_NAN: u64 = 0x7ff8_0000_0000_0000;
 const QUIET_BIT: u64 = 1 << 51;
@@ -383,8 +383,8 @@ impl Env<'_> {
         (*self.fpscr >> FPSCR_RMODE_SHIFT) & 3
     }
 
-    /// Corrige un résultat arrondi au plus proche pour les modes d'arrondi dirigés ;
-    /// `residual` est la valeur exacte moins `r` (seul son signe compte).
+    /// Corrects a result rounded to nearest for the directed rounding modes;
+    /// `residual` is the exact value minus `r` (only its sign matters).
     fn directed(&mut self, r: f64, residual: f64, inputs_finite: bool) -> f64 {
         let mode = self.rounding_mode();
         if mode == 0 || !inputs_finite {
@@ -455,7 +455,7 @@ impl Env<'_> {
         }
         let b = if subtract { -b } else { b };
         if a == 0.0 && b == 0.0 && a.is_sign_negative() != b.is_sign_negative() {
-            // Zéros de signes opposés : +0, sauf en arrondi vers -infini.
+            // Zeros of opposite signs: +0, except when rounding toward -infinity.
             return if self.rounding_mode() == 2 { -0.0 } else { 0.0 };
         }
         if a.is_infinite() && b.is_infinite() && a.is_sign_negative() != b.is_sign_negative() {
@@ -463,12 +463,12 @@ impl Env<'_> {
         }
         let result = a + b;
         let finite = a.is_finite() && b.is_finite();
-        // TwoSum : l'erreur d'arrondi de la somme, exactement.
+        // TwoSum: the rounding error of the sum, exactly.
         let bb = result - a;
         let error = (a - (result - bb)) + (b - bb);
         let inexact = finite && result.is_finite() && error != 0.0;
         if result == 0.0 && finite && a != 0.0 && !inexact {
-            // Somme exactement nulle : +0, sauf en arrondi vers -infini.
+            // Exactly zero sum: +0, except when rounding toward -infinity.
             return if a == -b && self.rounding_mode() != 2 {
                 0.0
             } else if a == -b {
@@ -496,7 +496,7 @@ impl Env<'_> {
         } else if result.abs() >= TINY || a == 0.0 || b == 0.0 {
             a.mul_add(b, -result)
         } else {
-            // Produit proche du soupassement : l'erreur serait perdue, on met tout à l'échelle.
+            // Product close to underflow: the error would be lost, so everything is scaled.
             (a * SCALE).mul_add(b * SCALE, -(result * SCALE * SCALE))
         };
         let inexact = residual != 0.0;
@@ -555,7 +555,7 @@ impl Env<'_> {
         self.finish(result, inexact, a.is_finite())
     }
 
-    /// `addend + a × b` avec un seul arrondi.
+    /// `addend + a × b` with a single rounding.
     fn fused(&mut self, addend: f64, a: f64, b: f64) -> f64 {
         let (addend, a, b) = (self.input(addend), self.input(a), self.input(b));
         if let Some(n) = self.process_nans(&[addend, a, b]) {
@@ -578,13 +578,13 @@ impl Env<'_> {
         let product_tiny = a != 0.0 && b != 0.0 && (a * b).abs() < TINY;
         if finite && result.is_finite() {
             if product_tiny && addend.abs() >= 2f64.powi(-176) {
-                // Le produit, non nul, est très inférieur à l'addende : il ne fait que décaler le résultat.
+                // The product, non-zero, is much smaller than the addend: it only shifts the result.
                 let product_negative = a.is_sign_negative() != b.is_sign_negative();
                 residual = if product_negative { -1.0 } else { 1.0 };
                 inexact = true;
             } else {
-                // Produit exact = p + ep ; somme exacte = s + es ; le résultat est exact si
-                // (s − résultat) + es + ep est nul. Près du soupassement, tout est mis à l'échelle.
+                // Exact product = p + ep; exact sum = s + es; the result is exact if
+                // (s − result) + es + ep is zero. Near underflow, everything is scaled.
                 let k = if product_tiny { SCALE } else { 1.0 };
                 let (a, b, c, r) = (a * k, b * k, addend * k * k, result * k * k);
                 let p = a * b;
@@ -597,8 +597,8 @@ impl Env<'_> {
             }
         }
         if finite && result == 0.0 && !inexact {
-            // Somme exactement nulle : +0, sauf en arrondi vers -infini ; trois zéros de même signe
-            // gardent leur signe.
+            // Exactly zero sum: +0, except when rounding toward -infinity; three zeros of the same sign
+            // keep their sign.
             let product_negative = a.is_sign_negative() != b.is_sign_negative();
             let all_zero = (a == 0.0 || b == 0.0) && addend == 0.0;
             if !(all_zero && product_negative == addend.is_sign_negative()) {
@@ -679,7 +679,7 @@ impl Env<'_> {
         if (a > b) == max { a } else { b }
     }
 
-    /// Double → entier de 32 bits avec saturation.
+    /// Double → 32-bit integer with saturation.
     fn convert_to_int(&mut self, x: f64, signed: bool, rounding: u32) -> u32 {
         let x = self.input(x);
         if x.is_nan() {
@@ -705,7 +705,7 @@ impl Env<'_> {
         }
     }
 
-    /// Double → virgule fixe (vers zéro, saturation), étendu à 32 bits.
+    /// Double → fixed point (toward zero, saturation), extended to 32 bits.
     fn convert_to_fixed(&mut self, x: f64, signed: bool, wide: bool, fbits: u32) -> u32 {
         let x = self.input(x);
         if x.is_nan() {
@@ -733,7 +733,7 @@ impl Env<'_> {
         }
     }
 
-    /// Simple → double (toujours exact ; un NaN garde sa charge utile).
+    /// Single → double (always exact; a NaN keeps its payload).
     fn single_to_double(&mut self, x: f32) -> f64 {
         if x.is_nan() {
             if x.to_bits() & 0x0040_0000 == 0 {
@@ -746,7 +746,7 @@ impl Env<'_> {
             let sign = u64::from(x.to_bits() >> 31) << 63;
             return f64::from_bits(sign | 0x7ff0_0000_0000_0000 | QUIET_BIT | payload);
         }
-        // Un dénormalisé simple est normal en double : la mise à zéro se fait avant l'élargissement.
+        // A single denormal is normal in double: the flush to zero is done before widening.
         if self.flush_zero() && x != 0.0 && x.is_subnormal() {
             self.raise(FPSCR_IDC);
             return if x.is_sign_negative() { -0.0 } else { 0.0 };
@@ -754,7 +754,7 @@ impl Env<'_> {
         f64::from(x)
     }
 
-    /// Double → simple, arrondi selon FPSCR.
+    /// Double → single, rounded according to FPSCR.
     fn double_to_single(&mut self, x: f64) -> f32 {
         if x.is_nan() {
             if is_snan(x) {
@@ -817,7 +817,7 @@ impl Env<'_> {
         result
     }
 
-    /// Demi-précision → double (exact).
+    /// Half precision → double (exact).
     fn half_to_double(&mut self, h: u16) -> f64 {
         let sign = if h & 0x8000 != 0 { -1.0 } else { 1.0 };
         let (exp, frac) = (i32::from((h >> 10) & 0x1f), u64::from(h & 0x3ff));
@@ -838,7 +838,7 @@ impl Env<'_> {
         }
     }
 
-    /// Double → demi-précision (format IEEE), arrondi selon FPSCR.
+    /// Double → half precision (IEEE format), rounded according to FPSCR.
     fn double_to_half(&mut self, x: f64) -> u16 {
         let x = self.input(x);
         let sign: u16 = if x.is_sign_negative() { 0x8000 } else { 0 };
@@ -861,7 +861,7 @@ impl Env<'_> {
         }
         let mode = (*self.fpscr >> FPSCR_RMODE_SHIFT) & 3;
         let negative = sign != 0;
-        // Pas de quantification : 2^-24 en dessous de 2^-14, sinon 2^(e-10).
+        // No quantization: 2^-24 below 2^-14, otherwise 2^(e-10).
         let e = if a < 2f64.powi(-14) {
             -14
         } else {
@@ -886,7 +886,7 @@ impl Env<'_> {
             n = 1024;
             e += 1;
         }
-        // Débordement : au-delà de 65504.
+        // Overflow: beyond 65504.
         if e > 15 {
             self.raise(FPSCR_OFC | FPSCR_IXC);
             let to_infinity = match mode {
@@ -904,14 +904,14 @@ impl Env<'_> {
             self.raise(FPSCR_IXC);
         }
         if n < 1024 {
-            // Sous-normal (ou zéro après arrondi).
+            // Subnormal (or zero after rounding).
             return sign | n as u16;
         }
         sign | (((e + 15) as u16) << 10) | (n - 1024) as u16
     }
 }
 
-/// Demi-précision → simple (exact).
+/// Half precision → single (exact).
 fn half_to_single(env: &mut Env, h: u16) -> f32 {
     let d = env.half_to_double(h);
     if d.is_nan() {
@@ -937,7 +937,7 @@ impl Cpu {
         self.regs.s[i as usize + 1] = (bits >> 32) as u32;
     }
 
-    /// Exécute une instruction en double ou demi-précision.
+    /// Executes a double- or half-precision instruction.
     pub(super) fn exec_double(&mut self, instr: DInstr) {
         match instr {
             DInstr::Arith { op, d, n, m } => {
@@ -1196,7 +1196,7 @@ mod tests {
         fpscr = 0;
         assert_eq!(env(&mut fpscr).double_to_half(70000.0), 0x7c00);
         assert_ne!(fpscr & FPSCR_OFC, 0);
-        // 65519 s'arrondit à 65504, 65520 déborde.
+        // 65519 rounds to 65504, 65520 overflows.
         fpscr = 0;
         assert_eq!(env(&mut fpscr).double_to_half(65519.0), 0x7bff);
         assert_eq!(env(&mut fpscr).double_to_half(65520.0), 0x7c00);

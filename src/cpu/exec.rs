@@ -1,4 +1,4 @@
-//! Exécution des instructions : le cycle « lire, décoder, exécuter » du processeur.
+//! Execution of instructions: the processor's "fetch, decode, execute" cycle.
 
 use super::alu::{
     ShiftKind, add_with_carry, shift_with_carry, sign_extend, signed_saturate, unsigned_saturate,
@@ -10,20 +10,20 @@ use super::instr::{
 };
 use super::{Bus, Cpu, Hooks, Stop, SvcAction, UsageFault, Width};
 
-/// Contexte de l'instruction en cours.
+/// Context of the current instruction.
 #[derive(Clone, Copy)]
 struct Ctx {
-    /// Adresse de l'instruction.
+    /// Address of the instruction.
     addr: u32,
-    /// Valeur lue quand l'instruction utilise PC comme opérande : adresse + 4.
+    /// Value read when the instruction uses PC as an operand: address + 4.
     pc4: u32,
-    /// L'instruction appartient à un bloc `IT` (les instructions de 16 bits ne modifient alors pas
-    /// les indicateurs).
+    /// The instruction belongs to an `IT` block (16-bit instructions then do not modify
+    /// the flags).
     in_it: bool,
 }
 
 impl Cpu {
-    /// Condition ARM (4 bits) satisfaite avec les indicateurs actuels ?
+    /// ARM condition (4 bits) satisfied with the current flags?
     #[inline(always)]
     fn cond_passed(&self, cond: u8) -> bool {
         let r = &self.regs;
@@ -50,17 +50,17 @@ impl Cpu {
         }
     }
 
-    /// Écrit un registre autre que PC (les deux bits de poids faible de SP sont toujours nuls).
+    /// Writes a register other than PC (the two low bits of SP are always zero).
     fn write(&mut self, r: Reg, value: u32) {
         match r {
             13 => self.regs.sp = value & !3,
             14 => self.regs.lr = value,
-            15 => unreachable!("PC s'écrit par un branchement"),
+            15 => unreachable!("PC is written by a branch"),
             n => self.regs.r[n as usize] = value,
         }
     }
 
-    /// Écrit le résultat d'une opération : un branchement si la destination est PC.
+    /// Writes the result of an operation: a branch if the destination is PC.
     fn write_result(&mut self, rd: Reg, value: u32) {
         if rd == 15 {
             self.regs.pc = value & !1;
@@ -69,8 +69,8 @@ impl Cpu {
         }
     }
 
-    /// Branchement avec échange de mode : le bit 0 doit être à 1 (Thumb) ; une valeur de type
-    /// `EXC_RETURN` en mode « handler » est un retour d'exception.
+    /// Branch with mode exchange: bit 0 must be 1 (Thumb); an `EXC_RETURN`-like value
+    /// in "handler" mode is an exception return.
     fn bx_write_pc<B: Bus>(&mut self, ctx: Ctx, bus: &mut B, target: u32) -> Result<(), Stop> {
         if self.handler_mode && target >> 28 == 0xf {
             return self.exception_return(bus, target);
@@ -93,7 +93,7 @@ impl Cpu {
         }
     }
 
-    /// Exécute une instruction à l'adresse `regs.pc`.
+    /// Executes an instruction at address `regs.pc`.
     pub fn step<B: Bus, H: Hooks>(&mut self, bus: &mut B, hooks: &mut H) -> Result<(), Stop> {
         self.step_inline(bus, hooks)
     }
@@ -154,7 +154,7 @@ impl Cpu {
         outcome
     }
 
-    /// Exécute des instructions jusqu'à épuisement de `max_instructions` ou arrêt.
+    /// Executes instructions until `max_instructions` is used up or execution stops.
     pub fn run<B: Bus, H: Hooks>(
         &mut self,
         bus: &mut B,
@@ -169,8 +169,8 @@ impl Cpu {
         Stop::Budget
     }
 
-    /// `ldrex*` et `strex*` : l'accès est d'abord soumis au bus, qui peut le refuser (voir
-    /// [`Bus::check_exclusive`]) ; sinon le moniteur d'exclusivité local suit l'adresse.
+    /// `ldrex*` and `strex*`: the access is first submitted to the bus, which can refuse it (see
+    /// [`Bus::check_exclusive`]); otherwise the local exclusive monitor tracks the address.
     fn exec_exclusive<B: Bus>(
         &mut self,
         ctx: Ctx,
@@ -319,7 +319,7 @@ impl Cpu {
             }
             Instr::Div { signed, rd, rn, rm } => {
                 let (a, b) = (self.read(ctx, rn), self.read(ctx, rm));
-                // La division par zéro donne 0 (le piège n'est pas activé) ; MIN / -1 = MIN.
+                // Division by zero gives 0 (the trap is not enabled); MIN / -1 = MIN.
                 let result = if b == 0 {
                     0
                 } else if signed {
@@ -838,7 +838,7 @@ impl Cpu {
         } else {
             self.read(ctx, rn)
         };
-        // Résultat, et pour l'arithmétique (retenue, débordement) ; pour la logique, `None`.
+        // Result, and for arithmetic (carry, overflow); for logic, `None`.
         let (result, arithmetic) = match op {
             DpOp::And | DpOp::Tst => (a & b, None),
             DpOp::Eor | DpOp::Teq => (a ^ b, None),
@@ -883,7 +883,7 @@ impl Cpu {
         Ok(())
     }
 
-    /// Adresse d'un accès mémoire, et mise à jour éventuelle du registre de base.
+    /// Address of a memory access, and possible update of the base register.
     fn address(&self, ctx: Ctx, addr: Addr) -> (u32, Option<(Reg, u32)>) {
         match addr {
             Addr::Imm { rn, offset, mode } => {
@@ -996,7 +996,7 @@ impl Cpu {
 
     fn read_sysreg(&self, sysreg: SysReg) -> u32 {
         let xpsr = self.regs.xpsr;
-        // Les bits d'état d'exécution (EPSR : Thumb et IT) se lisent toujours comme zéro avec `mrs`.
+        // The execution state bits (EPSR: Thumb and IT) always read as zero with `mrs`.
         let apsr = xpsr & 0xf80f_0000;
         let ipsr = xpsr & 0x1ff;
         match sysreg.0 {
@@ -1068,7 +1068,7 @@ impl Cpu {
             }
             19 => self.faultmask = value & 1 != 0,
             20 => {
-                // Changer SPSEL en mode thread échange les piles.
+                // Changing SPSEL in thread mode swaps the stacks.
                 let new = value & 7;
                 if !self.handler_mode && (new ^ self.control) & 2 != 0 {
                     if new & 2 != 0 {
@@ -1086,7 +1086,7 @@ impl Cpu {
     }
 }
 
-/// Masque de `width` bits de poids faible (1 à 32).
+/// Mask of the `width` low bits (1 to 32).
 fn field_mask(width: u8) -> u32 {
     if width >= 32 {
         u32::MAX
@@ -1095,7 +1095,7 @@ fn field_mask(width: u8) -> u32 {
     }
 }
 
-/// Extension d'octets ou de demi-mots, avec addition éventuelle d'un registre.
+/// Byte or halfword extension, with optional addition of a register.
 fn extend(kind: ExtKind, rotated: u32, base: Option<u32>) -> u32 {
     let add = |v: u32| base.map_or(v, |b| b.wrapping_add(v));
     match kind {
@@ -1120,8 +1120,8 @@ fn extend(kind: ExtKind, rotated: u32, base: Option<u32>) -> u32 {
     }
 }
 
-/// Opération sur quatre octets ou deux demi-mots : résultat et indicateurs `GE` (`None` si
-/// l'opération ne les modifie pas : seules les formes `s` et `u` le font).
+/// Operation on four bytes or two halfwords: result and `GE` flags (`None` if
+/// the operation does not modify them: only the `s` and `u` forms do).
 fn parallel(op: ParallelOp, a: u32, b: u32) -> (u32, Option<u8>) {
     let signed = matches!(
         op.prefix,
@@ -1137,7 +1137,7 @@ fn parallel(op: ParallelOp, a: u32, b: u32) -> (u32, Option<u8>) {
     for i in 0..lanes {
         let shift = i * width;
         let x = (a >> shift) & mask;
-        // `asx` et `sax` prennent le demi-mot opposé du second opérande.
+        // `asx` and `sax` take the opposite halfword of the second operand.
         let y = match op.kind {
             ParallelKind::Asx | ParallelKind::Sax => (b >> (width * (1 - i))) & mask,
             _ => (b >> shift) & mask,
