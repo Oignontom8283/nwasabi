@@ -38,6 +38,7 @@ Tout passe par les commandes JSON de la [session](./session.md) (`run`, `step`, 
 | `qSupported` | les fonctions annoncées par `gdbstub` : taille des paquets, `vCont`, mode sans accusé, `ReverseStep+`, `ReverseContinue+`… |
 | `qXfer:features:read:target.xml` | la description des registres : l'architecture `arm`, la fonctionnalité `org.gnu.gdb.arm.m-profile`, 17 registres (`sp` de type `data_ptr`, `pc` de type `code_ptr`) |
 | `qAttached`, `qC`, `qfThreadInfo`, `qsThreadInfo` | un fil, `1` |
+| `qRcmd` (`monitor …`) | `monitor reset` : l'application repart de son point d'entrée, en pause (commande de session `gdb_reset`, connue de l'appareil du serveur) ; `monitor help` |
 | `QStartNoAckMode` | plus d'accusés de réception (`+`) après la négociation |
 | octet `0x03` | **interruption** (Ctrl+C) |
 

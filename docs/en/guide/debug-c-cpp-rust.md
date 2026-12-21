@@ -206,6 +206,9 @@ Good to know:
   trust, because a debugger can modify memory and registers;
 - for a debugger without an open page, `--gdb-headless 3333` (with `--nwa`) starts a separate emulation, which loads the app
   as it is on disk and starts again from zero at each connection;
+- with `--gdb`, the app is already running when the debugger connects: `monitor reset` starts it again from its entry point and
+  keeps it paused, so that the breakpoints set afterwards are not missed (GDB keeps its registers in a cache:
+  `maintenance flush register-cache` makes it read them again);
 - the protocol is GDB's Remote Serial Protocol, with an XML description of the Cortex-M registers, no-acknowledgment mode, `vCont`, software and hardware breakpoints, `ReverseStep` and `ReverseContinue`;
 - without `file game.elf`, GDB only knows addresses and disassembly; with it (and an app built with `-g`), `list`,
   `info locals`, `print`, `next`, `finish`, `backtrace` and breakpoints on a line work as on any target.
@@ -244,13 +247,18 @@ With Microsoft's C/C++ extension, a `.vscode/launch.json` that connects to the s
       "miDebuggerPath": "gdb-multiarch",
       "miDebuggerServerAddress": "127.0.0.1:3333",
       "stopAtEntry": false,
+      "postRemoteConnectCommands": [
+        { "text": "monitor reset" },
+        { "text": "maintenance flush register-cache" }
+      ],
       "preLaunchTask": "build"
     }
   ]
 }
 ```
 
-`"program"` is the `--elf-out` file. The `build` task of a `.vscode/tasks.json` builds, then waits for the server to have reloaded
+`"program"` is the `--elf-out` file. The two `postRemoteConnectCommands` start the app again from its beginning, paused, before the
+editor sets its breakpoints and lets it continue. The `build` task of a `.vscode/tasks.json` builds, then waits for the server to have reloaded
 the app and written its ELF:
 
 ```json

@@ -535,6 +535,83 @@ fn with_gdb_the_server_runs_the_app_writes_its_elf_and_ends_a_session_when_the_a
         .unwrap();
     assert!(gdb_ask(&mut gdb, "?").starts_with("T05"));
     assert_eq!(gdb_ask(&mut gdb, "s"), "S05");
+    // `monitor reset` (qRcmd, hexadecimal): console output, then OK; the session goes on with the restarted device.
+    let hex: String = "reset".bytes().map(|b| format!("{b:02x}")).collect();
+    assert!(gdb_ask(&mut gdb, &format!("qRcmd,{hex}")).starts_with('O'));
+    assert_eq!(gdb_read(&mut gdb), "OK");
+    assert_eq!(
+        gdb_ask(&mut gdb, "s"),
+        "S05",
+        "the reset does not end the session"
+    );
+}
+
+/// The editor's way, with a real GDB (skipped without one): the server writes the ELF, `monitor reset` starts the app again
+/// paused, and a breakpoint set afterwards is hit, with the call stack and the arguments.
+#[test]
+fn a_real_gdb_debugs_the_device_the_server_runs_from_its_start() {
+    let found = ["gdb-multiarch", "arm-none-eabi-gdb"]
+        .into_iter()
+        .find(|name| {
+            Command::new(name)
+                .arg("--version")
+                .output()
+                .is_ok_and(|o| o.status.success())
+        });
+    let Some(gdb) = std::env::var("NWASABI_GDB")
+        .ok()
+        .or(found.map(str::to_owned))
+    else {
+        eprintln!("no GDB: test skipped");
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let elf = dir.path().join("app.elf");
+    let server = start(&[
+        "--nwa",
+        "tests/apps/bin/debugme.nwa",
+        "--gdb",
+        "0",
+        "--gdb-accept",
+        "--elf-out",
+        elf.to_str().unwrap(),
+    ]);
+    // debugme ends at once: without the reset, the breakpoint would already be behind.
+    let output = Command::new(gdb)
+        .args(["-nx", "-q", "-batch"])
+        .args(["-ex", &format!("file {}", elf.display())])
+        .args([
+            "-ex",
+            &format!("target remote {}", server.gdb.as_deref().unwrap()),
+        ])
+        .args([
+            "-ex",
+            "monitor reset",
+            "-ex",
+            "maintenance flush register-cache",
+        ])
+        .args([
+            "-ex",
+            "break factorial",
+            "-ex",
+            "continue",
+            "-ex",
+            "bt",
+            "-ex",
+            "info args",
+        ])
+        .output()
+        .unwrap();
+    // In batch mode, GDB writes the output of `monitor` on its error output.
+    let text = String::from_utf8_lossy(&output.stdout).into_owned()
+        + &String::from_utf8_lossy(&output.stderr);
+    assert!(
+        text.contains("app restarted from its entry point, paused"),
+        "{text}"
+    );
+    assert!(text.contains("factorial (n=5)"), "{text}");
+    assert!(text.contains("in main ()"), "{text}");
+    assert!(text.contains("n = 5"), "{text}");
 }
 
 #[test]

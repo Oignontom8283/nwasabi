@@ -38,6 +38,7 @@ Everything goes through the JSON commands of the [session](./session.md) (`run`,
 | `qSupported` | the features announced by `gdbstub`: packet size, `vCont`, no-ack mode, `ReverseStep+`, `ReverseContinue+`… |
 | `qXfer:features:read:target.xml` | the register description: the `arm` architecture, the `org.gnu.gdb.arm.m-profile` feature, 17 registers (`sp` of type `data_ptr`, `pc` of type `code_ptr`) |
 | `qAttached`, `qC`, `qfThreadInfo`, `qsThreadInfo` | one thread, `1` |
+| `qRcmd` (`monitor …`) | `monitor reset`: the app starts again from its entry point, paused (session command `gdb_reset`, known by the server's device); `monitor help` |
 | `QStartNoAckMode` | no more acknowledgements (`+`) after the negotiation |
 | byte `0x03` | **interrupt** (Ctrl+C) |
 

@@ -410,6 +410,17 @@ impl nwasabi::gdb::Debuggee for Debugged {
         if player.generation != self.generation && matches!(cmd.as_deref(), Some("run" | "step")) {
             return json!({ "ok": true, "instructions": 0, "frames": 0, "stop": { "kind": "exited", "code": 0 } }).to_string();
         }
+        if cmd.as_deref() == Some("gdb_reset") {
+            // `monitor reset`: the app starts again and stays paused; this session follows the new device.
+            let restarted = player.restart();
+            player.stop();
+            self.generation = player.generation;
+            return if restarted {
+                json!({ "ok": true }).to_string()
+            } else {
+                json!({ "ok": false, "error": player.state_error() }).to_string()
+            };
+        }
         player.stop();
         let reply = player.session.handle_line(request);
         // Commands that change what the page shows (registers, memory): its views read the device again.

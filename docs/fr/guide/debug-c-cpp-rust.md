@@ -206,6 +206,9 @@ Ce qui est pris en charge : lecture et écriture des registres et de la mémoire
   confiance, car un débogueur peut modifier la mémoire et les registres ;
 - pour un débogueur sans page ouverte, `--gdb-headless 3333` (avec `--nwa`) lance une émulation à part, qui charge l'application
   telle qu'elle est sur le disque et repart de zéro à chaque connexion ;
+- avec `--gdb`, l'application tourne déjà quand le débogueur se connecte : `monitor reset` la relance depuis son point d'entrée et la
+  garde en pause, pour que les points d'arrêt posés ensuite ne soient pas manqués (GDB garde ses registres en cache :
+  `maintenance flush register-cache` les lui fait relire) ;
 - le protocole est le Remote Serial Protocol de GDB, avec description XML des registres du Cortex-M, mode sans acquittement, `vCont`, points d'arrêt logiciels et matériels, `ReverseStep` et `ReverseContinue` ;
 - sans `file jeu.elf`, GDB ne connaît que les adresses et le désassemblage ; avec lui (et une application compilée avec `-g`), `list`,
   `info locals`, `print`, `next`, `finish`, `backtrace` et les points d'arrêt sur une ligne fonctionnent comme sur n'importe quelle cible.
@@ -244,13 +247,18 @@ Avec l'extension C/C++ de Microsoft, un `.vscode/launch.json` qui se branche sur
       "miDebuggerPath": "gdb-multiarch",
       "miDebuggerServerAddress": "127.0.0.1:3333",
       "stopAtEntry": false,
+      "postRemoteConnectCommands": [
+        { "text": "monitor reset" },
+        { "text": "maintenance flush register-cache" }
+      ],
       "preLaunchTask": "build"
     }
   ]
 }
 ```
 
-`"program"` est le fichier de `--elf-out`. La tâche `build` d'un `.vscode/tasks.json` compile, puis attend que le serveur ait rechargé
+`"program"` est le fichier de `--elf-out`. Les deux commandes de `postRemoteConnectCommands` relancent l'application depuis son début, en
+pause, avant que l'éditeur pose ses points d'arrêt et la laisse continuer. La tâche `build` d'un `.vscode/tasks.json` compile, puis attend que le serveur ait rechargé
 l'application et écrit son ELF :
 
 ```json
