@@ -1,6 +1,6 @@
 [package]
 name = "nwasabi"
-version = "0.87.0"
+version = "0.88.0"
 edition = "2024"
 default-run = "nwasabi"
 description = "Emulator for the external apps (.nwa) of NumWorks calculators: Cortex-M7 core, WebAssembly, local server, CLI and GDB debugging"
