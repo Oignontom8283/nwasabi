@@ -18,7 +18,7 @@ Discussions follow the [code of conduct](CODE_OF_CONDUCT.md). Security issues ar
 - **A small fix** (typo, link, missing test): a pull request directly is enough.
 
 What is emulated, and what deliberately is not, is described in
-[Compatibility and limits](https://nwasabi.org/en/reference/compatibilite): read it before reporting a missing feature.
+[Compatibility and limits](https://nwasabi.org/en/reference/compatibility): read it before reporting a missing feature.
 
 ## The project at a glance
 
@@ -48,7 +48,7 @@ flowchart TB
 | `tools/` | the repository's tools: font, version management… |
 
 The internals (processor, memory, system, linker, verification) are explained in the
-[How it works](https://nwasabi.org/en/fonctionnement/) part of the documentation. It is the best starting point before
+[How it works](https://nwasabi.org/en/internals/) part of the documentation. It is the best starting point before
 changing the core.
 
 ## Setting up your machine
@@ -108,7 +108,7 @@ texts, disassembly. If your change intentionally modifies an output, update the 
 ## Code rules
 
 - **Accuracy.** The processor must behave exactly like a Cortex-M7: an added or fixed instruction comes with a test, and
-  if possible a comparison with QEMU (see [verification](https://nwasabi.org/en/fonctionnement/verification/)).
+  if possible a comparison with QEMU (see [verification](https://nwasabi.org/en/internals/verification/)).
 - **Determinism.** The same run must give the same bytes, every time, natively as in WebAssembly. No real clock,
   randomness or non-deterministic iteration order in the core.
 - **No panic on input.** A malformed `.nwa` or JSON file, an app doing anything at all: the core returns a clear error, it
@@ -197,7 +197,7 @@ If you use an AI, give it this section as **requirements**, along with the rest 
 
 To the agent:
 
-1. Read this guide in full, and the pages of `docs/fr/fonctionnement/` related to the part you are changing, **before**
+1. Read this guide in full, and the pages of `docs/fr/internals/` related to the part you are changing, **before**
    writing code.
 2. Do not commit or push anything unless the person asked you to. **Never add a `Co-Authored-By` line**, nor any mention
    of AI in commits.

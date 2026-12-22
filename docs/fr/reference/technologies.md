@@ -21,7 +21,7 @@ format ou le jeu d'instructions autorise, sans essai particulier.
 | MicroPython, Lua | existent comme applications (`.nwa`) | ce sont des programmes C, exécutés comme les autres |
 
 La chaîne de liaison est celle de NumWorks : l'application est un objet ELF relogeable (`-Wl,--relocatable`), que Nwasabi lie à la place du
-système de la calculatrice ([Écrire une application](../guide/ecrire-une-application.md)).
+système de la calculatrice ([Écrire une application](../guide/write-an-app.md)).
 
 ## Processeur
 
@@ -32,7 +32,7 @@ système de la calculatrice ([Écrire une application](../guide/ecrire-une-appli
 | Virgule flottante FPv5, simple et double précision (D0 à D15), demi-précision, virgule fixe | pris en charge |
 | Instructions de coprocesseur, NEON, registres D16 à D31 | non : elles n'existent pas sur un Cortex-M7 (instruction indéfinie) |
 | Jeu d'instructions ARM (non Thumb), ARMv8-A | non |
-| Exceptions, interruptions, gestionnaires, SysTick, MPU | non (voir [Compatibilité](./compatibilite.md)) |
+| Exceptions, interruptions, gestionnaires, SysTick, MPU | non (voir [Compatibilité](./compatibility.md)) |
 | Cache, pipeline, temps d'accès à la flash | non : un cycle par instruction |
 
 ## Informations de débogage
@@ -48,7 +48,7 @@ système de la calculatrice ([Écrire une application](../guide/ecrire-une-appli
 | Noms lisibles : C++ (Itanium), Rust (ancien et v0) | pris en charge |
 | `.eh_frame`, tables d'exceptions ARM (`.ARM.exidx`) | non : la pile est estimée sans `.debug_frame` |
 | Sections de débogage compressées, DWARF séparé (`.dwo`, `.dwp`), fichiers de débogage externes | non |
-| Code optimisé (`-O1` à `-O3`) | partiel : voir [Déboguer en C, C++ et Rust](../guide/deboguer-c-cpp-rust.md#ce-qui-ne-marche-pas-encore) |
+| Code optimisé (`-O1` à `-O3`) | partiel : voir [Déboguer en C, C++ et Rust](../guide/debug-c-cpp-rust.md#ce-qui-ne-marche-pas-encore) |
 
 ## Outils
 

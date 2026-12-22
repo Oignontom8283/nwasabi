@@ -43,23 +43,23 @@ Donnez simplement le `.nwa` à la page web, avec si besoin ses fichiers annexes 
 ## Techniquement
 
 - Émule un processeur **ARM Cortex-M7** en Thumb-2, avec l'extension DSP et l'unité de calcul flottant **FPv5**, vérifié
-  instruction par instruction contre QEMU ([le processeur](https://nwasabi.org/fr/fonctionnement/processeur/),
-  [la virgule flottante](https://nwasabi.org/fr/fonctionnement/processeur/virgule-flottante),
-  [la vérification](https://nwasabi.org/fr/fonctionnement/verification/)).
+  instruction par instruction contre QEMU ([le processeur](https://nwasabi.org/fr/internals/processor/),
+  [la virgule flottante](https://nwasabi.org/fr/internals/processor/floating-point),
+  [la vérification](https://nwasabi.org/fr/internals/verification/)).
 - Respecte l'**ABI officielle** de NumWorks : une application appelle les mêmes fonctions du système (écran, clavier,
-  temps, fichiers…) que sur la vraie calculatrice ([appels système](https://nwasabi.org/fr/reference/appels-systeme),
-  [le noyau simulé](https://nwasabi.org/fr/fonctionnement/noyau/)).
+  temps, fichiers…) que sur la vraie calculatrice ([appels système](https://nwasabi.org/fr/reference/system-calls),
+  [le noyau simulé](https://nwasabi.org/fr/internals/kernel/)).
 - Émule l'**architecture de la mémoire** de chaque modèle, et pas seulement les fonctions du système : les applications
-  qui utilisent des « hacks » fonctionnent normalement ([modèles et mémoire](https://nwasabi.org/fr/reference/modeles-memoire)).
+  qui utilisent des « hacks » fonctionnent normalement ([modèles et mémoire](https://nwasabi.org/fr/reference/models-and-memory)).
 - Lie et place le `.nwa` (un fichier **ELF**) en mémoire comme l'outil officiel : le résultat est identique, octet pour
   octet, à celui de `arm-none-eabi-ld`, à la fusion des chaînes près
-  ([édition de liens](https://nwasabi.org/fr/fonctionnement/edition-de-liens/)).
+  ([édition de liens](https://nwasabi.org/fr/internals/linking/)).
 - Lit les informations de débogage **DWARF**, parle le protocole **GDB** (Remote Serial Protocol) et garde un historique
-  d'exécution pour remonter le temps ([débogage](https://nwasabi.org/fr/fonctionnement/debogage/)).
+  d'exécution pour remonter le temps ([débogage](https://nwasabi.org/fr/internals/debugging/)).
 - Repose sur un seul cœur en **Rust**, compilé en natif et en **WebAssembly** : une même exécution donne exactement le
-  même résultat partout ([les hôtes](https://nwasabi.org/fr/fonctionnement/hotes/)).
+  même résultat partout ([les hôtes](https://nwasabi.org/fr/internals/hosts/)).
 
-Ce qui n'est pas émulé est listé dans [Compatibilité et limites](https://nwasabi.org/fr/reference/compatibilite).
+Ce qui n'est pas émulé est listé dans [Compatibilité et limites](https://nwasabi.org/fr/reference/compatibility).
 
 ```mermaid
 flowchart LR
@@ -199,14 +199,14 @@ La documentation complète est sur **[nwasabi.org](https://nwasabi.org/fr/)** :
 | Pour… | Page |
 | --- | --- |
 | choisir comment l'utiliser et l'installer | [Premiers pas](https://nwasabi.org/fr/guide/) |
-| ouvrir une application dans le navigateur | [L'émulateur web](https://nwasabi.org/fr/guide/emulateur-web) |
-| développer avec rechargement automatique | [Le serveur](https://nwasabi.org/fr/guide/serveur) |
+| ouvrir une application dans le navigateur | [L'émulateur web](https://nwasabi.org/fr/guide/web-emulator) |
+| développer avec rechargement automatique | [Le serveur](https://nwasabi.org/fr/guide/server) |
 | écrire des scripts et des tests | [La ligne de commande](https://nwasabi.org/fr/guide/cli) |
-| déboguer en C, C++ ou Rust | [Déboguer le code source](https://nwasabi.org/fr/guide/deboguer-c-cpp-rust), [Déboguer dans l'émulateur](https://nwasabi.org/fr/guide/deboguer-emulateur) |
-| intégrer l'émulateur dans un programme | [La bibliothèque JavaScript](https://nwasabi.org/fr/reference/bibliotheque-js), [le protocole de session](https://nwasabi.org/fr/reference/protocole-session) |
+| déboguer en C, C++ ou Rust | [Déboguer le code source](https://nwasabi.org/fr/guide/debug-c-cpp-rust), [Déboguer dans l'émulateur](https://nwasabi.org/fr/guide/debug-in-emulator) |
+| intégrer l'émulateur dans un programme | [La bibliothèque JavaScript](https://nwasabi.org/fr/reference/js-library), [le protocole de session](https://nwasabi.org/fr/reference/session-protocol) |
 | connaître les fichiers de Nwasabi | [Formats de fichiers](https://nwasabi.org/fr/reference/formats/) |
-| savoir ce qui est émulé, ou pas | [Compatibilité et limites](https://nwasabi.org/fr/reference/compatibilite) |
-| comprendre l'intérieur (processeur, mémoire, système, éditeur de liens) | [Fonctionnement](https://nwasabi.org/fr/fonctionnement/) |
+| savoir ce qui est émulé, ou pas | [Compatibilité et limites](https://nwasabi.org/fr/reference/compatibility) |
+| comprendre l'intérieur (processeur, mémoire, système, éditeur de liens) | [Fonctionnement](https://nwasabi.org/fr/internals/) |
 
 ## Compiler depuis les sources
 

@@ -8,12 +8,14 @@ import FloatingWindow from "../FloatingWindow.vue";
 const emit = defineEmits<{ close: [] }>();
 // La vue GDB n'existe que servie par Nwasabi.
 const VIEWS = computed(() => (server.active ? ["code", "source", "points", "watch", "console", "profile", "calls", "gdb"] : ["code", "source", "points", "watch", "console", "profile", "calls"]));
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
-// Sur le site de la documentation, l'émulateur est à `/emulator/` et la page à `/fr/guide/` (seule langue écrite pour l'instant) ; sinon, la page du dépôt.
-const docs = location.pathname.includes("/emulator/")
-  ? new URL("../fr/guide/deboguer-emulateur", location.href).href
-  : "https://github.com/Oignontom8283/nwasabi/blob/main/docs/fr/guide/deboguer-emulateur.md";
+// Sur le site de la documentation, l'émulateur est à `/emulator/` et la page à `/{langue}/guide/` ; sinon, la page du dépôt.
+const docs = computed(() =>
+  location.pathname.includes("/emulator/")
+    ? new URL(`../${locale.value}/guide/debug-in-emulator`, location.href).href
+    : `https://github.com/Oignontom8283/nwasabi/blob/main/docs/${locale.value}/guide/debug-in-emulator.md`,
+);
 </script>
 
 <template>

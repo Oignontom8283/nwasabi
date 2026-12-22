@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Merci de prendre le temps de signaler un problème. Avant d'écrire, un coup d'œil à la page
-        [Compatibilité et limites](https://nwasabi.org/fr/reference/compatibilite) : ce qui n'est pas encore émulé y est listé.
+        [Compatibilité et limites](https://nwasabi.org/fr/reference/compatibility) : ce qui n'est pas encore émulé y est listé.
   - type: textarea
     id: what
     attributes:
