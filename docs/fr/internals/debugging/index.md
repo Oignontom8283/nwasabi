@@ -38,7 +38,7 @@ flowchart LR
 | C++ et Rust | noms qualifiés, classes, variantes, méthodes, noms lisibles | [C++ et Rust](./languages.md) |
 | historique | remonter le temps par points de reprise et rejeu | [Historique](./history.md) |
 | session | protocole JSON, effets sur l'historique | [Session](./session.md) |
-| GDB | Remote Serial Protocol, pont avec la page | [GDB](./gdb.md) |
+| GDB | Remote Serial Protocol, appareil du serveur | [GDB](./gdb.md) |
 
 ## Sans informations de débogage
 
@@ -58,7 +58,7 @@ symboles du fichier `.nwa` (qui donnent les noms de fonctions). `step` et `next`
 |---|---|
 | [`src/debuginfo/`](code:src/debuginfo/) | lecture DWARF, types, valeurs, expressions, pile |
 | [`src/session/`](code:src/session/) | la session, l'historique, les commandes de source |
-| [`src/gdb/`](code:src/gdb/) | le serveur GDB et le pont |
+| [`src/gdb/`](code:src/gdb/) | le serveur GDB |
 | [`src/symbols.rs`](code:src/symbols.rs) | noms lisibles (démanglage) |
 | [`web/src/gdbConsole.ts`](code:web/src/gdbConsole.ts) | la console à la GDB de la page |
 | [`web/src/components/debug/`](code:web/src/components/debug/) | les vues de l'onglet Débogage |

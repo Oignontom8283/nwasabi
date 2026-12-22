@@ -16,7 +16,7 @@ protocole de [session](../debugging/session.md).
 | Hôte | Fichier | Exécute le cœur… | Responsabilités |
 |---|---|---|---|
 | **Page web** | `web/` (Vue 3), `emulator.worker.ts` | en WebAssembly, dans un **Worker** | horloge (`requestAnimationFrame` ou minuterie), touches et gestes, écran, fichiers, conservation locale, interface |
-| **Serveur** | `src/server/main.rs` (`nwasabi`) | n'exécute rien (sauf `--gdb-headless`) | sert la page (embarquée dans le binaire), relaie `--nwa`, `--nmk`, `--nfs`, `--flash`, `--nds`, `--src`, pont GDB |
+| **Serveur** | `src/server/` (`nwasabi`) | n'exécute rien, sauf avec `--gdb` (l'émulation de la page) et `--gdb-headless` | sert la page (embarquée dans le binaire), relaie `--nwa`, `--nmk`, `--nfs`, `--flash`, `--nds`, `--src`, serveur GDB |
 | **Ligne de commande** | `src/cli/` (`nwasabi-cli`) | en natif | exécutions déterministes, liaison, désassemblage, rejeu `.nrp`, session JSON sur l'entrée standard |
 | **Bibliothèque JS** | `packages/js` (`@nwasabi/js`), `packages/wasm` (`@nwasabi/wasm`) | en WebAssembly (navigateur ou Node.js) | `Player` : cadence, touches, gestes, écran dans un canvas ou en pixels bruts |
 
@@ -24,7 +24,7 @@ protocole de [session](../debugging/session.md).
 
 - [WebAssembly](./wasm.md) : l'interface `extern "C"`, la mémoire partagée, la construction du module
 - [La page web](./web.md) : le Worker, le protocole de messages, l'écran image par image
-- [Le serveur](./server.md) : routes, fichiers donnés au démarrage, pont GDB
+- [Le serveur](./server.md) : routes, fichiers donnés au démarrage, émulation dans le serveur, GDB
 - [La bibliothèque JavaScript](./js-library.md) : `Player`, cadence, entrées
 
 ## Dans le code

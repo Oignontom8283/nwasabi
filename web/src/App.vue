@@ -230,10 +230,17 @@ async function serverPart(part: Part) {
 /** Ce que le serveur `nwasabi` précharge (`--nwa`, `--flash`, `--nmk`, `--nfs`, `--nds`) ; une page hébergée ailleurs n'a rien. */
 async function loadFromServer() {
   await baseline();
-  await serverPart("flash"); // avant l'application : elle se lance avec
-  await serverApp(true);
-  for (const part of ["nds", "nfs", "nmk"] as const) await serverPart(part);
-  watch(serverPart, () => ui.autoReload);
+  // With `--gdb`, the server has already loaded the app, its flash data, the state and the files: only the key mapping
+  // (which lives in the page) is loaded here, and a page that opens restarts nothing.
+  if (!state.server) {
+    await serverPart("flash"); // avant l'application : elle se lance avec
+    await serverApp(true);
+    for (const part of ["nds", "nfs"] as const) await serverPart(part);
+  }
+  await serverPart("nmk");
+  // With `--gdb --auto-reload`, the server reloads the app itself (even with the tab hidden): the page leaves it alone.
+  const byServer = (part: Part) => state.server && server.autoReload && (part === "app" || part === "flash");
+  watch((part) => (byServer(part) ? undefined : serverPart(part)), () => ui.autoReload || server.autoReload);
 }
 
 // ---- clavier global, plein écran, onglet caché -----------------------------------------------------
@@ -293,6 +300,7 @@ function onKeyCapture(event: KeyboardEvent) {
 // en pause). C'est une décision de cette interface, pas de la bibliothèque.
 let pausedByTab = false;
 function onVisibility() {
+  if (state.server) return; // run by the server (`--gdb`): it keeps its pace, a debugger may be driving it
   if (document.hidden) {
     pausedByTab = state.running;
     if (pausedByTab) emulator.stop();

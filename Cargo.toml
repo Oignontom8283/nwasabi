@@ -1,6 +1,6 @@
 [package]
 name = "nwasabi"
-version = "0.87.0"
+version = "0.88.0"
 edition = "2024"
 default-run = "nwasabi"
 description = "Emulator for the external apps (.nwa) of NumWorks calculators: Cortex-M7 core, WebAssembly, local server, CLI and GDB debugging"
@@ -50,8 +50,8 @@ wasm = []
 [dependencies]
 serde_json = "1"
 png = { version = "0.18", optional = true }
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"], optional = true }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"], optional = true }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "ws"], optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"], optional = true }
 rust-embed = { version = "8", features = ["debug-embed", "mime-guess", "interpolate-folder-path"], optional = true }
 clap = { version = "4", features = ["derive"], optional = true }
 gimli = { version = "0.34.0", default-features = false, features = ["read", "std", "endian-reader"] }

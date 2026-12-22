@@ -18,7 +18,7 @@ same states, which is what makes a recording valuable.
 ```json
 {
   "nrp": 1,
-  "created_by": "nwasabi 0.87.0",
+  "created_by": "nwasabi 0.88.0",
   "device": { "model": "n0110", "firmware": "24" },
   "app": { "name": "game.nwa", "crc32": "7400335b" },
   "entries": [

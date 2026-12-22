@@ -9,10 +9,11 @@ import type { Firmware, KeyName, Model, PlayerState, Reply, Request, SpeedMode }
 // Le module WebAssembly construit localement (voir vite.config.ts) : on n'utilise pas celui de @nwasabi/wasm.
 import wasmUrl from "nwasabi.wasm?url";
 import type { PageApi, PlayerMethod, WorkerApi } from "./worker-protocol.js";
+import { connectRemote, serverEmulation } from "./remoteEmulation.js";
 
 export function useEmulator() {
   // `keymapVersion` change à chaque nouveau mapping des touches : les vues qui l'affichent le suivent.
-  const state = reactive({ ...Player.initialState(), ready: false, deviceSeq: 0, keymapVersion: 0, mips: 0, slow: false });
+  const state = reactive({ ...Player.initialState(), ready: false, deviceSeq: 0, keymapVersion: 0, mips: 0, slow: false, server: false });
 
   let worker: Worker | null = null;
   /** Les fonctions du Worker, appelées comme les nôtres (`comlink` envoie les messages et rend les réponses). */
@@ -50,6 +51,15 @@ export function useEmulator() {
   }
 
   async function init(): Promise<void> {
+    // With `nwasabi --gdb`, the server runs the emulation: the page connects to it instead of starting its Worker.
+    if (await serverEmulation()) {
+      remote = connectRemote() as unknown as Comlink.Remote<WorkerApi>;
+      await remote.init("", pageApi);
+      state.server = true;
+      state.ready = true;
+      if (canvas) void player("draw");
+      return;
+    }
     if (typeof Worker === "undefined") throw new Error("ce navigateur ne sait pas lancer de Worker");
     worker = new Worker(new URL("./emulator.worker.ts", import.meta.url), { type: "module" });
     remote = Comlink.wrap<WorkerApi>(worker);

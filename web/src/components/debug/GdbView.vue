@@ -30,16 +30,17 @@ async function exportElf() {
     <section v-if="!gdb.available" class="card">
       <h3 class="subhead">{{ t("gdb.unavailable") }}</h3>
       <p>{{ t("gdb.howToStart") }}</p>
-      <pre class="mono">nwasabi --nwa jeu.nwa --gdb 3333</pre>
+      <pre class="mono">nwasabi --nwa game.nwa --gdb 3333</pre>
     </section>
 
     <template v-else>
       <section class="card">
         <label class="switch">
-          <input type="checkbox" :checked="gdb.enabled" @change="setGdb(emulator, checkedOf($event))" />
+          <input type="checkbox" :checked="gdb.enabled" :disabled="gdb.forced" @change="setGdb(emulator, checkedOf($event))" />
           <span>{{ t("gdb.enable") }}</span>
         </label>
-        <p class="muted small">{{ t("gdb.enableHelp") }}</p>
+        <p v-if="gdb.forced" class="muted small">{{ t("gdb.forced") }}</p>
+        <p v-else class="muted small">{{ t("gdb.enableHelp") }}</p>
         <p v-if="gdb.error" class="error" role="alert">{{ gdb.error }}</p>
       </section>
 

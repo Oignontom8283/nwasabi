@@ -178,6 +178,12 @@ impl Target for Cible<'_> {
         Some(self)
     }
 
+    fn support_monitor_cmd(
+        &mut self,
+    ) -> Option<gdbstub::target::ext::monitor_cmd::MonitorCmdOps<'_, Self>> {
+        Some(self)
+    }
+
     /// Pas de compression des suites d'octets identiques : les réponses restent lisibles et acceptées par tout débogueur.
     fn use_rle(&self) -> bool {
         false
@@ -406,6 +412,40 @@ impl HwWatchpoint for Cible<'_> {
             }
             None => Ok(false),
         }
+    }
+}
+
+/// `monitor reset`: the app starts again from its entry point and stays paused, so that the debugger sets its breakpoints
+/// before anything runs (what an editor sends right after connecting). The device answers the `gdb_reset` command; one that
+/// does not know it (the headless server, which starts again at each connection) says so.
+impl gdbstub::target::ext::monitor_cmd::MonitorCmd for Cible<'_> {
+    fn handle_monitor_cmd(
+        &mut self,
+        cmd: &[u8],
+        mut out: gdbstub::target::ext::monitor_cmd::ConsoleOutput<'_>,
+    ) -> Result<(), Self::Error> {
+        match String::from_utf8_lossy(cmd).trim() {
+            "reset" | "reset halt" => {
+                let reply = self.ask(r#"{"cmd":"gdb_reset"}"#);
+                if Self::ok(&reply) {
+                    gdbstub::outputln!(out, "app restarted from its entry point, paused");
+                } else {
+                    let error = reply
+                        .get("error")
+                        .and_then(Value::as_str)
+                        .unwrap_or("refused");
+                    gdbstub::outputln!(out, "reset: {error}");
+                }
+            }
+            "help" | "" => gdbstub::outputln!(
+                out,
+                "monitor reset: start the app again from its entry point, paused"
+            ),
+            other => {
+                gdbstub::outputln!(out, "unknown monitor command: {other} (try: monitor help)")
+            }
+        }
+        Ok(())
     }
 }
 

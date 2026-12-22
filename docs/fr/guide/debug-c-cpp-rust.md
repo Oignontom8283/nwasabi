@@ -149,7 +149,7 @@ debug: build
 Deux points sont à surveiller :
 
 - les **adresses** de l'ELF exporté dépendent du modèle de calculatrice et du micrologiciel de la page : générez-le avec le même `--model` et le
-  même `--firmware` ;
+  même `--firmware`, ou laissez le serveur l'écrire (`--elf-out`, avec `--gdb`), toujours pour l'appareil qu'il fait tourner ;
 - les **chemins** des sources dans les informations de débogage sont ceux de la machine qui a compilé. `--fdebug-prefix-map` (C et C++) et
   `--remap-path-prefix` (Rust) les ramènent au dossier du projet ; le serveur retrouve ensuite les fichiers par la fin de leur chemin.
 
@@ -166,19 +166,21 @@ lit (sans lui, glissez les fichiers dans la vue). Posez un point d'arrêt en cli
 ## GDB
 
 Le serveur `nwasabi` peut offrir un **serveur GDB** : un débogueur (GDB, ou un éditeur qui le pilote) s'y branche comme à une sonde de
-débogage, et pilote **l'émulation de la page** : ce que fait GDB (pas, points d'arrêt, mémoire) se voit dans la page, et inversement.
+débogage, et pilote **l'émulation que montre la page** : ce que fait GDB (pas, points d'arrêt, mémoire) se voit dans la page, et inversement.
 
 ```sh
 nwasabi --nwa jeu.nwa --gdb 3333
 ```
 
 Ce n'est **pas activé par défaut**, ni côté serveur ni côté page : la page doit accepter explicitement un débogueur (case
-« Accepter un débogueur GDB » de la vue GDB, décochée à chaque ouverture). Tant qu'elle ne l'est pas, une connexion est refusée.
-Le serveur sert d'intermédiaire : la page vient chercher les commandes du débogueur par une requête longue et y répond.
+« Accepter un débogueur GDB » de la vue GDB, décochée à chaque ouverture), ou le serveur être lancé avec `--gdb-accept`. Tant que ce
+n'est pas le cas, une connexion est refusée. Avec `--gdb`, c'est le serveur qui fait tourner l'émulation : le débogueur s'y branche
+directement, et la page l'affiche.
 
-Pour que GDB connaisse les **fonctions, les lignes et les variables**, donnez-lui l'application liée au format ELF (le bouton
+Pour que GDB connaisse les **fonctions, les lignes et les variables**, donnez-lui l'application liée au format ELF : le serveur l'écrit
+avec `--elf-out jeu.elf`, toujours pour l'appareil qu'il fait tourner (modèle et micrologiciel compris). Sans cette option : le bouton
 « Télécharger l'ELF » de la vue GDB, ou `nwasabi-cli link jeu.nwa --elf jeu.elf` avec le même `--model` et le même `--firmware`
-que la page : les adresses en dépendent) :
+que la page, car les adresses en dépendent :
 
 ```
 (gdb) file jeu.elf
@@ -198,10 +200,15 @@ Ce qui est pris en charge : lecture et écriture des registres et de la mémoire
 À savoir :
 
 - un seul débogueur à la fois ;
+- recharger l'application (ou changer de modèle) termine la session en cours : GDB apprend que le programme est terminé, et la session
+  suivante repart avec le nouvel ELF (voir [Quand l'application est rechargée](./server.md#quand-l-application-est-rechargee)) ;
 - le serveur n'écoute que sur cette machine (`--host` change l'adresse) : n'ouvrez pas ce port à un réseau auquel vous ne faites pas
   confiance, car un débogueur peut modifier la mémoire et les registres ;
 - pour un débogueur sans page ouverte, `--gdb-headless 3333` (avec `--nwa`) lance une émulation à part, qui charge l'application
   telle qu'elle est sur le disque et repart de zéro à chaque connexion ;
+- avec `--gdb`, l'application tourne déjà quand le débogueur se connecte : `monitor reset` la relance depuis son point d'entrée et la
+  garde en pause, pour que les points d'arrêt posés ensuite ne soient pas manqués (GDB garde ses registres en cache :
+  `maintenance flush register-cache` les lui fait relire) ;
 - le protocole est le Remote Serial Protocol de GDB, avec description XML des registres du Cortex-M, mode sans acquittement, `vCont`, points d'arrêt logiciels et matériels, `ReverseStep` et `ReverseContinue` ;
 - sans `file jeu.elf`, GDB ne connaît que les adresses et le désassemblage ; avec lui (et une application compilée avec `-g`), `list`,
   `info locals`, `print`, `next`, `finish`, `backtrace` et les points d'arrêt sur une ligne fonctionnent comme sur n'importe quelle cible.
@@ -210,8 +217,17 @@ Ce qui est pris en charge : lecture et écriture des registres et de la mémoire
 
 Ce que parle Nwasabi, c'est le protocole de GDB (voir [GDB](#gdb)). Tout éditeur qui sait piloter GDB sur une cible distante peut donc s'y
 brancher, sans extension propre à Nwasabi : le serveur (`--gdb 3333`) joue le rôle de la sonde de débogage, et l'application liée au format
-ELF (`nwasabi-cli link jeu.nwa --elf jeu.elf`) celui du programme à déboguer. La page web doit avoir accepté le débogueur (case de la vue GDB),
-ou le serveur être lancé avec `--gdb-headless 3333`, qui n'a pas besoin de page.
+ELF (`--elf-out jeu.elf`) celui du programme à déboguer. Le débogueur doit être accepté (case de la vue GDB, ou `--gdb-accept`), ou le
+serveur être lancé avec `--gdb-headless 3333`, qui n'a pas besoin de page.
+
+Pour qu'une seule touche (F5) enchaîne tout, lancez le serveur une fois :
+
+```sh
+nwasabi --nwa jeu.nwa --src . --gdb 3333 --gdb-accept --auto-reload --elf-out jeu.elf --open
+```
+
+À chaque lancement du débogage, l'éditeur recompile l'application ; le serveur voit le nouveau `.nwa`, le recharge et écrit le nouvel ELF ;
+la tâche attend que ce soit fait (`/__nwasabi/elf/wait`), puis GDB se branche avec les bons symboles.
 
 ### Visual Studio Code
 
@@ -231,7 +247,28 @@ Avec l'extension C/C++ de Microsoft, un `.vscode/launch.json` qui se branche sur
       "miDebuggerPath": "gdb-multiarch",
       "miDebuggerServerAddress": "127.0.0.1:3333",
       "stopAtEntry": false,
-      "preLaunchTask": "elf"
+      "postRemoteConnectCommands": [
+        { "text": "monitor reset" },
+        { "text": "maintenance flush register-cache" }
+      ],
+      "preLaunchTask": "build"
+    }
+  ]
+}
+```
+
+`"program"` est le fichier de `--elf-out`. Les deux commandes de `postRemoteConnectCommands` relancent l'application depuis son début, en
+pause, avant que l'éditeur pose ses points d'arrêt et la laisse continuer. La tâche `build` d'un `.vscode/tasks.json` compile, puis attend que le serveur ait rechargé
+l'application et écrit son ELF :
+
+```json
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "shell",
+      "command": "make jeu.nwa && curl -sf 'http://127.0.0.1:8080/__nwasabi/elf/wait?timeout=10000'"
     }
   ]
 }

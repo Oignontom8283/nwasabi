@@ -1,12 +1,12 @@
 ---
 title: "Le serveur GDB"
-description: "Le Remote Serial Protocol de GDB tel que Nwasabi le parle : paquets pris en charge, description des registres, arrêts, retour en arrière, pont entre le débogueur et la page web."
+description: "Le Remote Serial Protocol de GDB tel que Nwasabi le parle : paquets pris en charge, description des registres, arrêts, retour en arrière, appareil que fait tourner le serveur et fin de session au rechargement."
 ---
 
 # Le serveur GDB
 
 ::: tip En bref
-GDB parle un protocole texte très simple (des paquets `$…#somme`). Nwasabi **traduit** chaque paquet en commande de session. Quand l'émulation vit dans le navigateur, le serveur sert de **facteur** entre GDB et la page.
+GDB parle un protocole texte très simple (des paquets `$…#somme`). Nwasabi **traduit** chaque paquet en commande de session. Avec `--gdb`, le serveur fait tourner l'émulation lui-même : GDB la pilote directement, et la page l'affiche.
 :::
 
 
@@ -20,7 +20,7 @@ Tout passe par les commandes JSON de la [session](./session.md) (`run`, `step`, 
 | `Debuggee` | Quand | Comportement |
 |---|---|---|
 | une `Session` du même processus | `--gdb-headless PORT` (avec `--nwa`) | lit le `.nwa` tel qu'il est sur le disque à **chaque connexion** et repart de zéro |
-| le `Bridge` | `--gdb PORT` | l'émulation tourne **dans le navigateur** ; le serveur relaie |
+| l'appareil du serveur (`Debugged`) | `--gdb PORT` | l'émulation tourne **dans le serveur**, celle que montrent les pages ; la boucle du serveur s'arrête tant que le débogueur la conduit |
 
 ## Paquets pris en charge
 
@@ -38,6 +38,7 @@ Tout passe par les commandes JSON de la [session](./session.md) (`run`, `step`, 
 | `qSupported` | les fonctions annoncées par `gdbstub` : taille des paquets, `vCont`, mode sans accusé, `ReverseStep+`, `ReverseContinue+`… |
 | `qXfer:features:read:target.xml` | la description des registres : l'architecture `arm`, la fonctionnalité `org.gnu.gdb.arm.m-profile`, 17 registres (`sp` de type `data_ptr`, `pc` de type `code_ptr`) |
 | `qAttached`, `qC`, `qfThreadInfo`, `qsThreadInfo` | un fil, `1` |
+| `qRcmd` (`monitor …`) | `monitor reset` : l'application repart de son point d'entrée, en pause (commande de session `gdb_reset`, connue de l'appareil du serveur) ; `monitor help` |
 | `QStartNoAckMode` | plus d'accusés de réception (`+`) après la négociation |
 | octet `0x03` | **interruption** (Ctrl+C) |
 
@@ -76,30 +77,29 @@ L'attente ([`Boucle`](code:src/gdb/cible.rs#Boucle)) boucle sur `run` par tranch
 `bs` et `bc` utilisent l'[historique](./history.md), **démarré à la connexion**. Au début de l'historique, la réponse porte `replaylog:begin`, que GDB comprend comme « on ne peut pas remonter plus loin ». Les pas arrière avec les entrées d'avant sont rejoués
 tels que l'historique les a enregistrées.
 
-## Le pont avec la page : `Bridge`
+## L'appareil que fait tourner le serveur
 
-Quand l'émulation est dans le **navigateur**, le serveur ne la possède pas. Le `Bridge` inverse les rôles :
+Avec `--gdb`, le serveur fait tourner l'émulation (`src/server/player.rs`, la même boucle que le lecteur de la page) et la page ne fait plus que l'afficher (voir [Le serveur](../hosts/server.md#l-emulation-dans-le-serveur)). Le débogueur se branche directement sur cet appareil :
 
 ```mermaid
 sequenceDiagram
   participant G as GDB
-  participant S as Serveur (Bridge)
-  participant P as Page web (Worker)
-  loop requête longue (20 s)
-    P->>S: GET /__nwasabi/gdb/next
-    Note over P,S: la page signale qu'elle est là
-  end
+  participant S as Serveur (appareil)
+  participant P as Page web
   G->>S: paquet RSP (ex. « m20000000,4 »)
-  S->>S: traduit en commande JSON, la dépose
-  S-->>P: { id, request } (réponse à la requête longue)
-  P->>P: exécute la commande dans le Worker
-  P->>S: POST /__nwasabi/gdb/answer { id, reply }
-  S->>G: réponse RSP (au plus 15 s d'attente)
+  S->>S: traduit en commande JSON, l'exécute sur l'appareil
+  S->>G: réponse RSP
+  S-->>P: écran et état changés (WebSocket)
 ```
 
-- la **page est la seule à décider** : elle interroge `/__nwasabi/gdb/next` seulement si l'utilisateur a coché « Accepter un débogueur GDB » (décoché à chaque ouverture) ; chaque interrogation signale que la page est là (`ATTACH_TIMEOUT = 25 s` sans interrogation, et la page est crue partie) ;
-- **un seul débogueur à la fois** ; `/__nwasabi/gdb` donne l'état, `/__nwasabi/gdb/detach` retire la page ;
+- le débogueur doit être **accepté** : par une page (« Accepter un débogueur GDB », `POST /__nwasabi/gdb/accept`, décoché à chaque ouverture) ou par `--gdb-accept`, refusé si le serveur n'écoute pas sur la machine seule ; sinon chaque commande répond par une erreur ;
+- chaque commande du débogueur **arrête la boucle du serveur** : c'est le débogueur qui conduit l'appareil ; après une commande qui change ce que montre la page (pas, écriture en mémoire…), les vues de la page relisent l'appareil ;
+- **un seul débogueur à la fois** ; `/__nwasabi/gdb` donne l'état (accepté, imposé, nombre de débogueurs) ;
 - le serveur n'écoute que sur **cette machine** par défaut (`--host` le change) : un débogueur peut modifier la mémoire et les registres.
+
+### Fin de session quand l'appareil change
+
+Recharger l'application, changer de modèle ou reprendre un état crée un **appareil neuf** (le lecteur compte ces générations, `generation`) : le code n'est plus aux mêmes adresses, et les symboles et points d'arrêt du débogueur sont ceux de l'ancien. À la première commande `run` ou `step` qui suit, le débogueur reçoit donc « programme terminé » (`W00`) : un éditeur termine sa session, et la suivante repart avec le nouvel ELF (`--elf-out`). Le protocole ne permet pas au serveur de prévenir un débogueur arrêté : il l'apprend à sa commande suivante.
 
 ## Ce que GDB lit sans passer par Nwasabi
 
@@ -110,15 +110,15 @@ et `backtrace` de fonctionner sans extension de protocole. Les expressions sont 
 
 | Où | Quoi |
 |---|---|
-| [`src/gdb/`](code:src/gdb/) | `mod.rs` (l'interface), `arch.rs` (le Cortex-M vu par GDB : 17 registres), `cible.rs` (l'appareil vu par `gdbstub` : lire, écrire, avancer, points d'arrêt, attente d'un arrêt), `paquets.rs` (la description des registres), `pont.rs` (le pont avec la page) |
+| [`src/gdb/`](code:src/gdb/) | `mod.rs` (l'interface), `arch.rs` (le Cortex-M vu par GDB : 17 registres), `cible.rs` (l'appareil vu par `gdbstub` : lire, écrire, avancer, points d'arrêt, attente d'un arrêt), `paquets.rs` (la description des registres) |
 | [`serve_connection`](code:src/gdb/cible.rs#serve_connection) | sert un client : lance `gdbstub` sur la connexion |
 | [`Debuggee`](code:src/gdb/mod.rs#Debuggee) | « quelque chose qui répond à des commandes JSON » |
 | [`Cible`](code:src/gdb/cible.rs#Cible) | l'appareil : les fonctions que `gdbstub` appelle (registres, mémoire, points d'arrêt et d'observation, pas) |
 | [`Boucle`](code:src/gdb/cible.rs#Boucle) | l'attente d'un arrêt, par tranches, en regardant la connexion entre deux (Ctrl+C) |
 | [`stop_reason`](code:src/gdb/cible.rs#stop_reason) | la raison d'arrêt de la session traduite pour GDB |
 | [`TARGET_XML`](code:src/gdb/paquets.rs#TARGET_XML), [`CortexM`](code:src/gdb/arch.rs#CortexM) | la description des registres |
-| [`Bridge`](code:src/gdb/pont.rs#Bridge) | le pont avec la page |
-| [`serve_gdb`](code:src/server/main.rs#serve_gdb), [`gdb_session`](code:src/server/main.rs#gdb_session) | les deux modes du serveur |
+| [`Debugged`](code:src/server/remote.rs#Debugged), [`serve_gdb`](code:src/server/remote.rs#serve_gdb) | `--gdb` : l'appareil du serveur |
+| [`serve_gdb`](code:src/server/main.rs#serve_gdb), [`gdb_session`](code:src/server/main.rs#gdb_session) | `--gdb-headless` : une émulation à part |
 | [`gdbBridge.ts`](code:web/src/gdbBridge.ts), [`GdbView.vue`](code:web/src/components/debug/GdbView.vue) | le côté page |
 | [`gdb.rs` (tests)](code:tests/gdb.rs), [`gdb_real.rs`](code:tests/gdb_real.rs) | simulé / avec un vrai GDB |
 
@@ -126,7 +126,7 @@ et `backtrace` de fonctionner sans extension de protocole. Les expressions sont 
 
 Le **protocole** de GDB (paquets, sommes de contrôle, négociation, description de la cible, marche arrière, mode sans accusé…) est maintenu par la bibliothèque [`gdbstub`](https://crates.io/crates/gdbstub) : ses mises à jour suivent l'évolution du protocole et ses correctifs, sans que Nwasabi réécrive du texte de paquets. Ce qui reste à Nwasabi est **ce que fait chaque opération** : [`Cible`](code:src/gdb/cible.rs#Cible) la traduit en **commande de session** (lire la mémoire → `memory_read`, point d'arrêt → `break`, marche arrière → `reverse_continue`). GDB, la page et la ligne de commande exercent ainsi **le même code**, donc les mêmes bugs sont corrigés une fois.
 
-Le **pont** existe parce que l'émulation de la page vit dans le navigateur, qui ne sait pas **écouter** un port : le serveur écoute, la page vient chercher le travail (requête longue) et rend le résultat. Le débogueur ne sait pas qu'il y a un navigateur au bout.
+Avec `--gdb`, l'émulation tourne **dans le serveur** et non dans la page : un onglet caché est ralenti par le navigateur, alors qu'un débogueur lancé depuis un éditeur laisse justement la page à l'arrière-plan. Le serveur garde le rythme, connaît toujours l'application qu'il fait tourner (donc son ELF), et le débogueur lui parle sans intermédiaire.
 
 ## Pour modifier
 
