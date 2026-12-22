@@ -1,6 +1,6 @@
 {
   "name": "@nwasabi/wasm",
-  "version": "0.88.0",
+  "version": "0.89.0",
   "description": "The nwasabi WebAssembly module, an emulator for NumWorks external apps (.nwa), to use with @nwasabi/js.",
   "license": "AGPL-3.0-only WITH AdditionRef-nwasabi-linking-exception",
   "author": "Oignontom8283",

@@ -1,6 +1,6 @@
 {
   "name": "@nwasabi/js",
-  "version": "0.88.0",
+  "version": "0.89.0",
   "description": "Drives the nwasabi WebAssembly module, an emulator for NumWorks external apps (.nwa): protocol, screen, keys and run loop.",
   "license": "MIT OR Apache-2.0",
   "author": "Oignontom8283",

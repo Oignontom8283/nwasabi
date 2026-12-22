@@ -168,7 +168,7 @@ source: tests/support/mod.rs
 > {"cmd":"restore"}
 < {"error":"missing field `nds` (document)","ok":false}
 > {"cmd":"dump"}
-< <28896 bytes, crc32 80144cda>
+< <28896 bytes, crc32 be381192>
 > {"cmd":"launch"}
 < {"ok":true}
 > {"cmd":"run","instructions":1000}
