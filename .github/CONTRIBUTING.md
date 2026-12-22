@@ -1,4 +1,4 @@
-[🇫🇷 FR](CONTRIBUTING.fr.md) · **🇬🇧 EN**
+[🇫🇷 FR](CONTRIBUTING_FR.md) · **🇬🇧 EN**
 
 # Contributing to Nwasabi
 

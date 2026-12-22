@@ -12,7 +12,7 @@
 [![CI](https://github.com/Oignontom8283/nwasabi/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Oignontom8283/nwasabi/actions/workflows/ci.yml)
 [![License: AGPL-3.0 with exception](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20exception-74AD3A)](#license)
 
-[🇫🇷 FR](README.fr.md) · **🇬🇧 EN**
+[🇫🇷 FR](README_FR.md) · **🇬🇧 EN**
 
 [**Try the emulator**](https://nwasabi.org/emulator/?lang=en) · [**Documentation**](https://nwasabi.org/en/) · [Releases](https://github.com/Oignontom8283/nwasabi/releases) · [Contributing](.github/CONTRIBUTING.md)
 

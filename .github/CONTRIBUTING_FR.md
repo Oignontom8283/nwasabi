@@ -227,4 +227,4 @@ Si vous utilisez une IA, donnez-lui cette section comme **obligations**, avec le
 
 En proposant une contribution, vous acceptez qu'elle soit publiée sous la licence de la partie du dépôt qu'elle modifie :
 AGPL-3.0 avec l'exception de liaison pour le cœur et `@nwasabi/wasm`, MIT ou Apache-2.0 au choix pour `@nwasabi/js` et la
-police Nwasabi Pixels (voir le [README](../README.fr.md#licence)).
+police Nwasabi Pixels (voir le [README](../README_FR.md#licence)).

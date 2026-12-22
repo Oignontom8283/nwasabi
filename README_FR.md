@@ -14,7 +14,7 @@
 
 **🇫🇷 FR** · [🇬🇧 EN](README.md)
 
-[**Essayer l'émulateur**](https://nwasabi.org/emulator/?lang=fr) · [**Documentation**](https://nwasabi.org/fr/) · [Releases](https://github.com/Oignontom8283/nwasabi/releases) · [Contribuer](.github/CONTRIBUTING.fr.md)
+[**Essayer l'émulateur**](https://nwasabi.org/emulator/?lang=fr) · [**Documentation**](https://nwasabi.org/fr/) · [Releases](https://github.com/Oignontom8283/nwasabi/releases) · [Contribuer](.github/CONTRIBUTING_FR.md)
 
 ---
 
@@ -228,14 +228,14 @@ Ce sont les plus utiles : toutes les commandes du projet, avec leur explication,
 ## Contribuer
 
 Les contributions sont les bienvenues : signalements de bugs, idées, corrections, documentation. Le
-[guide de contribution](.github/CONTRIBUTING.fr.md) explique comment le projet est organisé, comment le tester, et les règles
+[guide de contribution](.github/CONTRIBUTING_FR.md) explique comment le projet est organisé, comment le tester, et les règles
 d'écriture du code, des commits et de la documentation. Les échanges suivent le [code de conduite](.github/CODE_OF_CONDUCT.md) (en anglais, avec un lien vers sa traduction officielle),
 et une faille de sécurité se signale comme le décrit la [politique de sécurité](.github/SECURITY.md) (en anglais).
 
 ### L'IA dans ce projet
 
 Vu sa nature, le projet utilise l'IA pour son développement, sous des règles d'utilisation strictes, décrites dans le
-[guide de contribution](.github/CONTRIBUTING.fr.md#lia-dans-vos-contributions).
+[guide de contribution](.github/CONTRIBUTING_FR.md#lia-dans-vos-contributions).
 
 ## Licence
 
