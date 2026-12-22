@@ -242,7 +242,6 @@ version-check:
 # Level: patch (or fix) 1.2.3 → 1.2.4, minor → 1.3.0, major → 2.0.0, or an exact version (`just version 0.101.0`).
 # Default message: `chore(version): X.Y.Z`.
 # Refuses to run if there are uncommitted changes (the commit must contain only the version change).
-# Creates no tag and pushes nothing: the tag is born with the release, written by hand on GitHub.
 # Moves to the next version everywhere and commits it: `just version minor`, `just version patch "commit message"`.
 version level message="":
     #!/usr/bin/env bash
