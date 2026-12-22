@@ -1,4 +1,4 @@
-//! Le serveur GDB, de bout en bout : un faux débogueur parle le protocole sur une connexion locale.
+//! The GDB server, end to end: a fake debugger speaks the protocol over a local connection.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -18,7 +18,7 @@ impl Debugger {
             .unwrap();
     }
 
-    /// Envoie un paquet et rend la réponse (sans l'enveloppe), en vérifiant son accusé et sa somme.
+    /// Sends a packet and returns the reply (without the envelope), checking its acknowledgement and its checksum.
     fn ask(&mut self, data: &str) -> String {
         self.send(data);
         self.read()
@@ -73,9 +73,9 @@ fn a_debugger_can_break_step_read_and_write() {
     });
     let mut d = Debugger(TcpStream::connect(("127.0.0.1", port)).unwrap());
 
-    // Négociation : taille des paquets, description des registres.
+    // Negotiation: packet size, register description.
     assert!(d.ask("qSupported:multiprocess+").contains("PacketSize="));
-    // La description se lit par morceaux : `m` + des octets tant qu'il en reste, puis `l` seul.
+    // The description is read in pieces: `m` + bytes as long as some remain, then `l` alone.
     let xml = d.ask("qXfer:features:read:target.xml:0,fff");
     assert!(
         xml.starts_with('m') && xml.contains(r#"name="pc""#),
@@ -84,35 +84,35 @@ fn a_debugger_can_break_step_read_and_write() {
     assert_eq!(d.ask("qXfer:features:read:target.xml:fff,fff"), "l");
     assert!(d.ask("?").starts_with("T05"));
 
-    // Registres : 17 mots (r0 à r12, sp, lr, pc, xpsr) ; pc est au début du programme.
+    // Registers: 17 words (r0 to r12, sp, lr, pc, xpsr); pc is at the start of the program.
     let regs = d.ask("g");
     assert_eq!(regs.len(), 17 * 8);
     let entry = word(&regs, 15);
     assert_ne!(entry, 0);
 
-    // Écrire puis relire un registre et la mémoire.
+    // Write then read back a register and the memory.
     assert_eq!(d.ask("P3=78563412"), "OK");
     assert_eq!(word(&d.ask("g"), 3), 0x1234_5678);
     assert_eq!(d.ask("M20020000,4:deadbeef"), "OK");
     assert_eq!(d.ask("m20020000,4"), "deadbeef");
-    assert!(d.ask("m10,4").starts_with('E'), "mémoire inexistante");
+    assert!(d.ask("m10,4").starts_with('E'), "nonexistent memory");
 
-    // Point d'arrêt sur `main`, reprise : arrêt avant l'instruction, pc sur `main`.
+    // Breakpoint on `main`, resume: stop before the instruction, pc on `main`.
     assert_eq!(d.ask(&format!("Z0,{main:x},2")), "OK");
     let stop = d.ask("c");
     assert!(stop.contains("swbreak:"), "{stop}");
     assert_eq!(word(&d.ask("g"), 15), main);
-    // Un pas avance d'une instruction.
+    // A step advances one instruction.
     assert!(d.ask("s").starts_with(['S', 'T']));
     assert_ne!(word(&d.ask("g"), 15), main);
-    // Retirer le point, puis reprendre et interrompre (Ctrl+C).
+    // Remove the breakpoint, then resume and interrupt (Ctrl+C).
     assert_eq!(d.ask(&format!("z0,{main:x},2")), "OK");
     d.send("c");
     thread::sleep(std::time::Duration::from_millis(100));
     d.0.write_all(&[0x03]).unwrap();
     assert_eq!(d.read(), "S02");
-    // Un point d'observation en écriture arrête l'exécution sur l'instruction qui écrit. Programme en RAM :
-    // `str r1, [r0]` puis `b .`, avec r0 sur la zone observée.
+    // A write watchpoint stops execution on the instruction that writes. Program in RAM:
+    // `str r1, [r0]` then `b .`, with r0 on the watched area.
     assert_eq!(d.ask("M20020000,4:0160fee7"), "OK");
     assert_eq!(d.ask("P0=00500220"), "OK"); // r0 = 0x20025000
     assert_eq!(d.ask("Pf=00000220"), "OK"); // pc = 0x20020000
@@ -120,7 +120,7 @@ fn a_debugger_can_break_step_read_and_write() {
     let stop = d.ask("c");
     assert!(stop.contains("watch:20025000;"), "{stop}");
     assert_eq!(d.ask("z2,20025000,4"), "OK");
-    // Remonter le temps : un pas en arrière rétablit le pc d'avant ; reverse-continue jusqu'au point d'arrêt précédent.
+    // Go back in time: a step back restores the previous pc; reverse-continue up to the previous breakpoint.
     let supported = d.ask("qSupported:multiprocess+");
     assert!(
         supported.contains("ReverseStep+") && supported.contains("ReverseContinue+"),
@@ -135,7 +135,7 @@ fn a_debugger_can_break_step_read_and_write() {
     assert_eq!(
         word(&d.ask("g"), 15),
         before,
-        "un pas en arrière revient au pc d'avant"
+        "a step back returns to the previous pc"
     );
     assert!(d.ask("vCont?").starts_with("vCont;c;"));
     assert_eq!(d.ask("D"), "OK");

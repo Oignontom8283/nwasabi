@@ -1,15 +1,16 @@
 <script setup lang="ts">
-// Le tableau du code désassemblé : une ligne par instruction, sur une grille de colonnes fixes (rien ne défile de côté).
+// The disassembled code table: one row per instruction, on a grid of fixed columns (nothing scrolls sideways).
 //
-//   marge des flèches | point d'arrêt | genre de saut | adresse | octets | instruction | actions
+//   arrow margin | breakpoint | jump kind | address | bytes | instruction | actions
 //
-// Il se charge de tout ce qui est propre au tableau : la sélection de lignes (clic, plage, rectangle, flèches), la flèche qui va d'un
-// saut à sa cible au survol, l'instruction qu'on vient de rejoindre, et les raccourcis. Ce qu'il faut faire d'une ligne (poser un point
-// d'arrêt, suivre un saut, ouvrir un menu…) revient au parent par des événements.
+// It handles everything specific to the table: row selection (click, range, rectangle, arrows), the arrow that goes from a
+// jump to its target on hover, the instruction just reached, and the shortcuts. What to do with a row (set a
+// breakpoint, follow a jump, open a menu...) goes back to the parent through events.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRowSelection } from "../../composables/useRowSelection.js";
 import { jumpKind, tooltip } from "../../thumbDocs.js";
+import type { AsmTexts } from "../../thumbDocs.js";
 import type { JumpKind } from "../../thumbDocs.js";
 import { hex } from "../../util.js";
 import Icon from "../Icon.vue";
@@ -17,14 +18,14 @@ import type { AsmLine } from "./asm.js";
 
 const props = defineProps<{
   lines: AsmLine[];
-  /** Adresse de l'instruction en cours. */
+    /** Address of the current instruction. */
   pc: number | null;
   breaks: number[];
-  /** Plage d'octets à repérer. */
+    /** Byte range to mark. */
   zone: { address: number; length: number } | null;
-  /** L'application est en pause : on peut exécuter jusqu'à une adresse. */
+    /** The application is paused: we can run to an address. */
   paused: boolean;
-  /** Instruction à rejoindre (la sélectionner, la montrer et la signaler) : le parent la remet à `null` ensuite. */
+    /** Instruction to reach (select it, show it and flag it): the parent sets it back to `null` afterwards. */
   focusAddress: number | null;
 }>();
 const emit = defineEmits<{
@@ -35,10 +36,11 @@ const emit = defineEmits<{
   menu: [at: { x: number; y: number }, line: AsmLine, chosen: AsmLine[]];
   copy: [chosen: AsmLine[]];
   focused: [];
-  /** Le défilement approche d'un bord : le parent charge la suite (`down`) ou ce qui précède (`up`). */
+    /** Scrolling nears an edge: the parent loads what follows (`down`) or what precedes (`up`). */
   more: [direction: "up" | "down"];
 }>();
-const { t } = useI18n();
+const { t, locale, getLocaleMessage } = useI18n();
+const asmTexts = computed(() => ((getLocaleMessage(locale.value) as { asm?: AsmTexts }).asm ?? (getLocaleMessage("en") as { asm: AsmTexts }).asm));
 
 const root = ref<HTMLElement | null>(null);
 const rows = ref<HTMLElement | null>(null);
@@ -49,11 +51,11 @@ const rowOf = (address: number) => rows.value?.querySelector<HTMLElement>(`[data
 
 const kindOf = (l: AsmLine): JumpKind | null => jumpKind(l.mnemonic, l.operands, l.target !== undefined);
 const rowTitle = (l: AsmLine) => {
-  const doc = tooltip(l.mnemonic, l.operands, l.target !== undefined);
+  const doc = tooltip(l.mnemonic, l.operands, l.target !== undefined, asmTexts.value);
   return `${l.mnemonic} ${l.operands}${doc ? "\n" + doc : ""}`.trim();
 };
 
-// ---- l'instruction qu'on vient de rejoindre -----------------------------------------------------------------------------------------
+// ---- the instruction just reached -----------------------------------------------------------------------------------------
 const flash = ref<number | null>(null);
 let flashTimer: ReturnType<typeof setTimeout> | undefined;
 watch(
@@ -73,25 +75,25 @@ watch(
   },
 );
 
-// ---- la flèche d'un saut à sa cible -------------------------------------------------------------------------------------------------
-// Elle se dessine dans la marge de gauche : un trait horizontal depuis la ligne du saut, un trait vertical, puis un trait horizontal avec
-// la pointe sur la ligne visée. Une cible hors de la liste reçoit une pointe vers le haut ou le bas, au bord, avec son nom.
+// ---- the arrow from a jump to its target -------------------------------------------------------------------------------------------------
+// It is drawn in the left margin: a horizontal stroke from the jump's row, a vertical stroke, then a horizontal stroke with
+// the tip on the target row. A target outside the list gets a tip pointing up or down, at the edge, with its name.
 interface Arrow {
   kind: JumpKind;
   from: number;
   to: number | null;
   edge: "up" | "down" | null;
   label: string;
-  /** Largeur de la marge au moment où la flèche est dessinée. */
+    /** Width of the margin when the arrow is drawn. */
   lane: number;
-  /** Bords visibles de la liste (là où se pose la pointe d'une cible hors liste). */
+    /** Visible edges of the list (where the tip of an out-of-list target goes). */
   top: number;
   bottom: number;
 }
 const hovered = ref<number | null>(null);
 const arrow = ref<Arrow | null>(null);
 
-/** Les bords haut et bas de ce qu'on voit de la liste, dans le repère des lignes (sous l'en-tête collé en haut). */
+/** The top and bottom edges of what is seen of the list, in the rows' reference frame (below the header stuck at the top). */
 function visibleEdges(): { top: number; bottom: number } {
   const scroller = root.value;
   const area = rows.value;
@@ -125,23 +127,23 @@ function drawArrow(line: AsmLine | undefined) {
     ...visibleEdges(),
   };
 }
-// La flèche suit la souris ; sans souris sur une ligne, elle suit la ligne active du clavier.
+// The arrow follows the mouse; without the mouse on a row, it follows the keyboard's active row.
 const arrowLine = computed(() => props.lines.find((l) => l.address === (hovered.value ?? sel.caret.value)));
 watch([arrowLine, () => props.lines], () => drawArrow(arrowLine.value), { flush: "post" });
 
-/** La pointe : un triangle isocèle, `HEAD` de long et `2 × HALF` de large. */
+/** The tip: an isosceles triangle, `HEAD` long and `2 × HALF` wide. */
 const HEAD = 6;
 const HALF = 3.5;
-/** Pointe qui regarde vers la droite, sa pointe en (x, y). */
+/** Tip facing right, its point at (x, y). */
 const headRight = (x: number, y: number) => `${x},${y} ${x - HEAD},${y - HALF} ${x - HEAD},${y + HALF}`;
 const geometry = computed(() => {
   const a = arrow.value;
   if (!a) return null;
-  const right = a.lane - 3; // où la flèche touche les lignes
-  const left = 6; // le trait vertical : le coude est tout près de la marge
+  const right = a.lane - 3; // where the arrow touches the rows
+  const left = 6; // the vertical stroke: the elbow is very close to the margin
   const start = { x: right, y: a.from };
   if (a.to === null) {
-    // Cible hors de la liste : le trait file vers le bord visible, où une pointe verticale (même taille) le termine.
+        // Target outside the list: the stroke runs to the visible edge, where a vertical tip (same size) ends it.
     const tip = a.edge === "up" ? a.top : a.bottom;
     const base = a.edge === "up" ? tip + HEAD : tip - HEAD;
     return { start, path: `M ${right} ${a.from} H ${left} V ${base}`, head: `${left},${tip} ${left - HALF},${base} ${left + HALF},${base}` };
@@ -150,7 +152,7 @@ const geometry = computed(() => {
   return { start, path: `M ${right} ${a.from} H ${left} V ${a.to} H ${right - HEAD}`, head: headRight(right, a.to) };
 });
 
-// ---- sélection, clavier ---------------------------------------------------------------------------------------------------------------
+// ---- selection, keyboard ---------------------------------------------------------------------------------------------------------------
 function rowClick(event: MouseEvent, line: AsmLine) {
   if (sel.wasDrag() || (event.target as Element).closest("button, a, input") || getSelection()?.toString()) return;
   sel.click(line.address, event);
@@ -161,7 +163,7 @@ function openMenu(event: { clientX: number; clientY: number }, line: AsmLine) {
   emit("menu", { x: event.clientX, y: event.clientY }, line, chosen.value);
 }
 
-/** Flèches (Maj : étend), Ctrl + A, Ctrl + C, Échap, et sur la ligne active : F9 point d'arrêt, Entrée suit le saut, menu. */
+/** Arrows (Shift: extends), Ctrl + A, Ctrl + C, Esc, and on the active row: F9 breakpoint, Enter follows the jump, menu. */
 function onKey(event: KeyboardEvent) {
   const ctrl = event.ctrlKey || event.metaKey;
   const active = props.lines.find((l) => l.address === sel.caret.value);
@@ -180,7 +182,7 @@ function onKey(event: KeyboardEvent) {
   event.preventDefault();
 }
 
-// ---- défilement libre : aux bords, le parent charge la suite ou ce qui précède ----------------------------------------------------
+// ---- free scrolling: at the edges, the parent loads what follows or what precedes ----------------------------------------------------
 const REACH = 160;
 let frame = 0;
 function onScroll() {
@@ -191,12 +193,12 @@ function onScroll() {
     if (!scroller) return;
     if (scroller.scrollTop < REACH) emit("more", "up");
     else if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < REACH) emit("more", "down");
-    if (arrow.value?.edge) drawArrow(arrowLine.value); // la pointe d'une cible hors liste suit le bord visible
+    if (arrow.value?.edge) drawArrow(arrowLine.value); // the tip of an out-of-list target follows the visible edge
   });
 }
 onBeforeUnmount(() => cancelAnimationFrame(frame));
 
-// Quand des lignes s'ajoutent au-dessus, ce qu'on regardait reste en place : on garde la même ligne au même endroit de la vue.
+// When rows are added above, what we were looking at stays in place: we keep the same row at the same place in the view.
 let anchor: { address: number; offset: number } | null = null;
 watch(
   () => props.lines,
@@ -225,7 +227,7 @@ watch(
   },
   { flush: "post" },
 );
-// Le tableau change de largeur (volet redimensionné, fenêtre) : la marge change, la flèche se redessine.
+// The table changes width (pane resized, window): the margin changes, the arrow is redrawn.
 let observer: ResizeObserver | null = null;
 onMounted(() => {
   if (root.value) {
@@ -295,7 +297,7 @@ defineExpose({ clearSelection: sel.clear });
           <span class="kind" :class="kindOf(line) ?? ''" :title="kindOf(line) ? t(`debug.jump.${kindOf(line) as JumpKind}`) : ''">
             <svg v-if="kindOf(line)" viewBox="0 0 12 12" width="14" height="14" aria-hidden="true">
               <template v-if="kindOf(line) === 'jump' || kindOf(line) === 'branch'">
-                <!-- Une flèche vers le bas ou le haut, centrée ; la tige est en pointillés pour un saut conditionnel. -->
+                                <!-- An arrow down or up, centered; the stem is dotted for a conditional jump. -->
                 <path :class="{ dashed: kindOf(line) === 'branch' }" :d="(line.target ?? 0) > line.address ? 'M6 1.5V10' : 'M6 10.5V2'" />
                 <path :d="(line.target ?? 0) > line.address ? 'M3 7.5L6 10.5L9 7.5' : 'M3 4.5L6 1.5L9 4.5'" />
               </template>
@@ -325,16 +327,16 @@ defineExpose({ clearSelection: sel.clear });
 </template>
 
 <style scoped>
-/* Le tableau ne défile que de haut en bas : ses colonnes sont fixes, sauf les opérandes qui prennent le reste (et se coupent par « … »). */
+/* The table scrolls only vertically: its columns are fixed, except the operands which take the rest (and are cut with "…"). */
 .asm {
   --lane: 30px; --cols: var(--lane) 24px 20px 9ch 10ch 9ch minmax(0, 1fr) 64px;
   container: asm / inline-size;
   border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 12.5px;
   max-height: 440px; overflow-x: hidden; overflow-y: auto; overflow-anchor: none;
 }
-/* Étroit : les octets disparaissent, la marge des flèches se resserre. */
+/* Narrow: the bytes disappear, the arrow margin tightens. */
 @container asm (max-width: 560px) {
-  /* Une requête de conteneur ne touche que l'intérieur du conteneur : la grille se redéfinit sur les lignes elles-mêmes. */
+    /* A container query affects only the inside of the container: the grid is redefined on the rows themselves. */
   .head, .row, .label { --lane: 24px; --cols: var(--lane) 24px 20px 9ch 9ch minmax(0, 1fr) 64px; }
   .bytes { display: none; }
 }
@@ -385,7 +387,7 @@ defineExpose({ clearSelection: sel.clear });
 .act { width: 28px; height: 22px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--accent-strong); cursor: pointer; }
 .act:hover { background: var(--accent-soft); border-color: var(--accent); }
 
-/* La flèche d'un saut, dans la marge de gauche. */
+/* A jump's arrow, in the left margin. */
 .overlay { position: absolute; left: 0; top: 0; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
 .overlay .line { fill: none; stroke: var(--accent-strong); stroke-width: 1.6; stroke-linejoin: round; }
 .overlay .head-shape, .overlay .origin { fill: var(--accent-strong); }

@@ -62,7 +62,7 @@ overwrite more. A file that no longer fits gives `FsError::NoSpace { needed }`; 
 | [`storage/mod.rs`](code:src/storage/mod.rs) | the API: [`Storage`](code:src/storage/mod.rs#Storage), [`Fs`](code:src/storage/mod.rs#Fs), [`FsError`](code:src/storage/mod.rs#FsError), [`generation`](code:src/storage/mod.rs#generation) |
 | [`storage/records.rs`](code:src/storage/records.rs) | the format, without memory access: [`parse`](code:src/storage/records.rs#parse), [`write`](code:src/storage/records.rs#write), [`remove`](code:src/storage/records.rs#remove), [`rename`](code:src/storage/records.rs#rename), [`check_name`](code:src/storage/records.rs#check_name) |
 | [`formats/nfs.rs`](code:src/formats/nfs.rs) | the `.nfs` format (exported files) |
-| [`Session::fs`](code:src/session/fichiers.rs#fs) | the `fs_*` commands |
+| [`Session::fs`](code:src/session/files.rs#fs) | the `fs_*` commands |
 | [`emulator_fs.rs`](code:tests/emulator_fs.rs) | the tests |
 
 ## Why it is done this way

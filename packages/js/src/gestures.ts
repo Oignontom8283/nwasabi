@@ -1,12 +1,12 @@
-// Reconnaissance des gestes tactiles : appui, double appui, appui long et balayage, à un, deux ou trois
-// doigts. Ne dépend ni du navigateur ni de la calculatrice : elle reçoit des positions de doigts (avec
-// l'heure) et rend des gestes. Le lien avec les touches est fait par `InputMapper`.
+// Touch gesture recognition: tap, double tap, long press and swipe, with one, two or three
+// fingers. It depends on neither the browser nor the calculator: it receives finger positions (with
+// the time) and returns gestures. The link with the keys is made by `InputMapper`.
 
 import type { GestureName, TouchRule, TouchSettings } from "./keymap.js";
 
-/** Minuteries et heure, remplaçables pour les tests. */
+/** Timers and time, replaceable for tests. */
 export interface Clock {
-  /** Heure en millisecondes (croissante). */
+  /** Time in milliseconds (increasing). */
   now(): number;
   setTimeout(callback: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
@@ -19,8 +19,8 @@ export const systemClock: Clock = {
 };
 
 /**
- * - `instant` : le geste est fini (appui, balayage, appui long sans « tant que le doigt reste posé ») ;
- * - `start` / `end` : un appui long dont la touche reste enfoncée jusqu'à ce que le doigt se lève.
+ * - `instant`: the gesture is over (tap, swipe, long press without "while the finger stays down");
+ * - `start` / `end`: a long press whose key stays pressed until the finger is lifted.
  */
 export type GesturePhase = "instant" | "start" | "end";
 
@@ -31,22 +31,22 @@ interface Finger {
   y0: number;
   x: number;
   y: number;
-  /** Le trajet du doigt, un point tous les `STEP` pixels au moins (pour reconnaître un demi-tour). */
+  /** The finger's path, one point every `STEP` pixels at least (to recognize a U-turn). */
   path: Array<[number, number]>;
 }
 
-/** Distance minimale entre deux points du trajet : en dessous, le tremblement du doigt fausserait la direction. */
+/** Minimum distance between two points of the path: below it, finger tremor would distort the direction. */
 const STEP = 10;
-/** Un demi-tour tourne d'au moins ce nombre de degrés (180 pour un demi-cercle parfait, un peu moins à la main) … */
+/** A U-turn turns by at least this many degrees (180 for a perfect half circle, a bit less by hand) ... */
 const UTURN_MIN_DEGREES = 150;
-/** … et d'au plus celui-ci : au-delà, c'est un cercle, pas un demi-tour. */
+/** ... and by at most this many: beyond that, it is a circle, not a U-turn. */
 const UTURN_MAX_DEGREES = 280;
-/** Le trajet doit être au moins aussi long que cette fois la distance d'un balayage. */
+/** The path must be at least this many times as long as a swipe distance. */
 const UTURN_MIN_LENGTH = 1.5;
-/** Un trajet en zigzag (qui tourne tantôt d'un côté, tantôt de l'autre) n'est pas un demi-tour. */
+/** A zigzag path (turning sometimes one way, sometimes the other) is not a U-turn. */
 const UTURN_STRAIGHTNESS = 1.6;
 
-/** Le plus petit angle entre deux directions, signé, en radians (de −π à π). */
+/** The smallest angle between two directions, signed, in radians (from −π to π). */
 const turnBetween = (a: number, b: number): number => {
   let d = b - a;
   while (d > Math.PI) d -= 2 * Math.PI;
@@ -55,8 +55,8 @@ const turnBetween = (a: number, b: number): number => {
 };
 
 /**
- * Le trajet est-il un demi-tour : une courbe qui tourne de la moitié d'un cercle (de 150° à 280°), toujours du même côté ?
- * Un quart de cercle (90°), une ligne droite ou un zigzag n'en sont pas.
+ * Is the path a U-turn: a curve that turns by half a circle (from 150° to 280°), always the same way?
+ * A quarter circle (90°), a straight line or a zigzag are not.
  */
 export function isUTurn(path: ReadonlyArray<readonly [number, number]>, swipeDistance: number): boolean {
   if (path.length < 3) return false;
@@ -82,11 +82,11 @@ export function isUTurn(path: ReadonlyArray<readonly [number, number]>, swipeDis
 
 export class GestureRecognizer {
   private readonly fingers = new Map<number, Finger>();
-  // Les doigts déjà levés pendant le geste (pour la distance parcourue).
+  // Fingers already lifted during the gesture (for the distance covered).
   private readonly lifted = new Map<number, Finger>();
   private maxFingers = 0;
   private longHandle: unknown = null;
-  /** Un appui long reconnu : `fingers` doigts, et s'il faut signaler sa fin. */
+  /** A recognized long press: `fingers` fingers, and whether its end must be reported. */
   private long: { fingers: number; held: boolean } | null = null;
   private lastTap: { fingers: number; time: number } | null = null;
   private tapHandle: unknown = null;
@@ -98,7 +98,7 @@ export class GestureRecognizer {
     private readonly clock: Clock = systemClock,
   ) {}
 
-  /** Change les règles (les gestes en cours sont abandonnés). */
+  /** Changes the rules (gestures in progress are abandoned). */
   configure(rules: readonly TouchRule[], settings: TouchSettings): void {
     this.cancel();
     this.rules = rules;
@@ -127,7 +127,7 @@ export class GestureRecognizer {
     this.extend(finger, x, y);
   }
 
-  /** Ajoute un point au trajet si le doigt a assez avancé depuis le dernier. */
+  /** Adds a point to the path if the finger has moved far enough since the last one. */
   private extend(finger: Finger, x: number, y: number): void {
     const [lastX, lastY] = finger.path[finger.path.length - 1]!;
     if (Math.hypot(x - lastX, y - lastY) >= STEP) finger.path.push([x, y]);
@@ -141,7 +141,7 @@ export class GestureRecognizer {
       finger.y = y;
       this.extend(finger, x, y);
     }
-    // Le geste se juge quand le dernier doigt se lève, avec les positions de tous les doigts.
+    // The gesture is judged when the last finger is lifted, using the positions of all fingers.
     if (this.fingers.size > 1) {
       this.lifted.set(id, finger);
       this.fingers.delete(id);
@@ -152,7 +152,7 @@ export class GestureRecognizer {
     this.finish();
   }
 
-  /** Abandonne le geste en cours, sans rien signaler (sauf la fin d'un appui long tenu). */
+  /** Abandons the current gesture, reporting nothing (except the end of a held long press). */
   cancel(): void {
     this.clearLong();
     if (this.long?.held) this.handler("long_press", this.long.fingers, "end");
@@ -180,7 +180,7 @@ export class GestureRecognizer {
     this.longHandle = null;
   }
 
-  /** Déplacement moyen de tous les doigts du geste depuis leur pose. */
+  /** Average displacement of all the gesture's fingers since they touched down. */
   private displacement(): { dx: number; dy: number } {
     const all = [...this.lifted.values(), ...this.fingers.values()];
     if (all.length === 0) return { dx: 0, dy: 0 };
@@ -194,7 +194,7 @@ export class GestureRecognizer {
     return Math.hypot(dx, dy) >= this.settings.swipeDistance;
   }
 
-  /** Le trajet du doigt qui a le plus bougé est-il un demi-tour ? */
+  /** Is the path of the finger that moved the most a U-turn? */
   private uTurn(): boolean {
     const all = [...this.lifted.values(), ...this.fingers.values()];
     return all.some((f) => isUTurn(f.path, this.settings.swipeDistance));
@@ -202,7 +202,7 @@ export class GestureRecognizer {
 
   private onLongPress(): void {
     this.longHandle = null;
-    // Un doigt qui a déjà bougé comme pour un balayage n'est plus un appui.
+    // A finger that has already moved like in a swipe is no longer a press.
     if (this.moved()) return;
     const rule = this.rule("long_press", Math.min(this.maxFingers, 3));
     if (!rule) return;
@@ -247,7 +247,7 @@ export class GestureRecognizer {
       if (once) this.handler("tap", fingers, "instant");
       return;
     }
-    // Un double appui est possible : l'appui simple attend de savoir si un second suit.
+    // A double tap is possible: the single tap waits to know whether a second one follows.
     this.lastTap = { fingers, time: now };
     if (once) {
       this.tapHandle = this.clock.setTimeout(() => {

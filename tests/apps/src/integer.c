@@ -1,9 +1,9 @@
-// Un mélange d'instructions entières comme un compilateur en produit : division, multiplications
-// longues, champs de bits, rotations, inversions, saturations, tables de branchement.
+// A mix of integer instructions as a compiler produces them: division, long multiplications,
+// bit fields, rotations, reversals, saturations, branch tables.
 #include "app.h"
 TEST_APP("Integer");
 
-// Les entrées passent par des volatile : le compilateur ne peut pas calculer les résultats lui-même.
+// The inputs go through volatile: the compiler cannot compute the results itself.
 static volatile int32_t a = -7, b = 2;
 static volatile uint32_t u = 0x80000001u, v = 3;
 

@@ -1,11 +1,14 @@
-// Petites fonctions communes aux vues.
+// Small functions shared by the views.
 
 export const hex = (n: number, width = 8) => (n >>> 0).toString(16).padStart(width, "0");
 export const hex0x = (n: number, width = 8) => `0x${hex(n, width)}`;
 
-/** Taille lisible : 1536 → "1,5 Kio". */
+/** Unit symbols by language (French writes `o` for octet). */
+const BYTE_UNITS: Record<string, string[]> = { fr: ["o", "Kio", "Mio", "Gio"], en: ["B", "KiB", "MiB", "GiB"] };
+
+/** Readable size: 1536 → "1,5 Kio" (French), "1.5 KiB" (English). */
 export function formatBytes(n: number, locale: string): string {
-  const units = ["o", "Kio", "Mio", "Gio"];
+  const units = BYTE_UNITS[locale.split("-")[0] ?? ""] ?? (BYTE_UNITS.en as string[]);
   let value = n;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {
@@ -16,7 +19,7 @@ export function formatBytes(n: number, locale: string): string {
   return `${text} ${units[unit]}`;
 }
 
-/** Durée lisible à partir de millisecondes : 3723000 → "1:02:03". */
+/** Readable duration from milliseconds: 3723000 → "1:02:03". */
 export function formatDuration(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);
@@ -26,7 +29,7 @@ export function formatDuration(ms: number): string {
   return h ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }
 
-/** Lit une adresse saisie : `0x20000000`, `20000000h`, ou décimal. `undefined` si invalide. */
+/** Reads a typed address: `0x20000000`, `20000000h`, or decimal. `undefined` if invalid. */
 export function parseAddress(text: string): number | undefined {
   const t = String(text).trim().replace(/_/g, "");
   if (!t) return undefined;
@@ -38,7 +41,7 @@ export function parseAddress(text: string): number | undefined {
   return Number.isFinite(n) && n >= 0 && n <= 0xffffffff ? n >>> 0 : undefined;
 }
 
-/** Télécharge un contenu sous ce nom. */
+/** Downloads content under this name. */
 export function download(name: string, content: BlobPart, type = "application/octet-stream"): void {
   const blob = content instanceof Blob ? content : new Blob([content], { type });
   const url = URL.createObjectURL(blob);
@@ -47,13 +50,13 @@ export function download(name: string, content: BlobPart, type = "application/oc
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Lit un fichier choisi par l'utilisateur. */
+/** Reads a file chosen by the user. */
 export const readBytes = async (file: Blob) => new Uint8Array(await file.arrayBuffer());
 
-/** Le même nom sans son extension. */
+/** The same name without its extension. */
 export const stem = (name: string) => String(name).replace(/\.[^.]+$/, "");
 
-/** Stockage du navigateur qui ne casse jamais (navigation privée, stockage bloqué…). */
+/** Browser storage that never throws (private browsing, blocked storage...). */
 export const remember = {
   get<T>(key: string, fallback: T): T {
     try {
@@ -68,33 +71,33 @@ export const remember = {
       localStorage.setItem(key, JSON.stringify(value));
       return true;
     } catch {
-      return false; // stockage plein ou bloqué
+      return false; // storage full or blocked
     }
   },
   remove(key: string): void {
     try {
       localStorage.removeItem(key);
     } catch {
-      /* rien à faire */
+      /* nothing to do */
     }
   },
 };
 
-/** La valeur du champ (`input`, `select`, `textarea`) qui a émis l'événement. */
+/** The value of the field (`input`, `select`, `textarea`) that emitted the event. */
 export const valueOf = (event: Event): string => (event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
 
-/** L'état coché de la case qui a émis l'événement. */
+/** The checked state of the checkbox that emitted the event. */
 export const checkedOf = (event: Event): boolean => (event.target as HTMLInputElement).checked;
 
 /**
- * Remplace la valeur d'une référence seulement si elle a changé (comparaison des données, pas des objets) : un relevé
- * périodique qui rend les mêmes données ne doit pas faire redessiner la vue, sous peine de perdre menus ouverts et survols.
+ * Replaces the value of a ref only if it changed (comparing the data, not the objects): a periodic poll that returns the same
+ * data must not redraw the view, or open menus and hover states would be lost.
  */
 export function assignIfChanged<T>(target: { value: T }, value: T): void {
   if (JSON.stringify(target.value) !== JSON.stringify(value)) target.value = value;
 }
 
-/** Les octets d'un texte hexadécimal (`"deadbeef"`), comme les rend le module pour une lecture de mémoire. */
+/** The bytes of a hexadecimal text (`"deadbeef"`), as the module returns them for a memory read. */
 export function hexToBytes(text: string): Uint8Array {
   const bytes = new Uint8Array(text.length >> 1);
   const digit = (code: number) => (code <= 57 ? code - 48 : (code | 32) - 87);

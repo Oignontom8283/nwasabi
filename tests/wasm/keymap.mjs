@@ -1,5 +1,5 @@
-// Le mapping des touches (@nwasabi/js) : lecture des fichiers NMK, clavier, gestes tactiles.
-// Sans module WebAssembly ni corpus : tout se joue avec une calculatrice factice et une horloge simulée.
+// The key mapping (@nwasabi/js): reading NMK files, keyboard, touch gestures.
+// No WebAssembly module or corpus: everything runs with a fake calculator and a simulated clock.
 //
 //   node tests/wasm/keymap.mjs
 
@@ -28,10 +28,10 @@ const check = (name, fn) => {
   }
 };
 
-// --- les fichiers partagés avec le cœur Rust (tests/nmk/) ---------------------------------------
+// --- the files shared with the Rust core (tests/nmk/) ---------------------------------------
 const fixtures = join(root, "tests", "nmk");
 for (const file of readdirSync(fixtures).filter((f) => f.endsWith(".nmk")).sort()) {
-  check(`fichier ${file}`, () => {
+  check(`file ${file}`, () => {
     const text = readFileSync(join(fixtures, file), "utf8");
     const expected = JSON.parse(readFileSync(join(fixtures, file.replace(/\.nmk$/, ".expected.json")), "utf8"));
     let actual;
@@ -45,17 +45,17 @@ for (const file of readdirSync(fixtures).filter((f) => f.endsWith(".nmk")).sort(
   });
 }
 
-check("le mapping par défaut est celui de src/keymap/default.nmk", () => {
+check("the default key mapping is the one in src/keymap/default.nmk", () => {
   const file = JSON.parse(readFileSync(join(root, "src", "keymap", "default.nmk"), "utf8"));
   assert.deepEqual(DEFAULT_NMK, file);
 });
 
-check("les noms de touches de la bibliothèque sont ceux du cœur", () => {
+check("the library's key names are the core's", () => {
   assert.equal(new Set(KEYS).size, KEYS.length);
   assert.equal(KEYS.length, 46);
 });
 
-// --- une calculatrice factice et une horloge simulée ----------------------------------------------
+// --- a fake calculator and a simulated clock ----------------------------------------------
 function rig(map = KeyMap.default()) {
   const log = [];
   const down = new Set();
@@ -96,22 +96,22 @@ function rig(map = KeyMap.default()) {
   return { input, log, down, advance, touch };
 }
 
-// --- clavier -------------------------------------------------------------------------------------
-check("une touche du clavier appuie et relâche la touche de la calculatrice", () => {
+// --- keyboard -------------------------------------------------------------------------------------
+check("a keyboard key presses and releases the calculator key", () => {
   const { input, log } = rig();
   assert.equal(input.hostKey({ code: "Enter", key: "Enter" }, true), true);
   assert.equal(input.hostKey({ code: "Enter", key: "Enter" }, false), true);
   assert.deepEqual(log, ["+ok", "-ok"]);
 });
 
-check("une touche inconnue n'est pas prise en charge", () => {
+check("an unknown key is not handled", () => {
   const { input, log } = rig();
   assert.equal(input.hostKey({ code: "KeyZ", key: "z" }, true), false);
   assert.equal(input.hostKey({ code: "KeyZ", key: "z" }, false), false);
   assert.deepEqual(log, []);
 });
 
-check("la répétition automatique d'une touche n'appuie qu'une fois", () => {
+check("a key's auto-repeat presses only once", () => {
   const { input, log } = rig();
   for (let i = 0; i < 5; i++) input.hostKey({ code: "ArrowUp", key: "ArrowUp" }, true);
   input.hostKey({ code: "ArrowUp", key: "ArrowUp" }, false);
@@ -120,21 +120,21 @@ check("la répétition automatique d'une touche n'appuie qu'une fois", () => {
 
 const wasd = KeyMap.parse(readFileSync(join(fixtures, "wasd.nmk"), "utf8"));
 
-check("la position prime sur le caractère, et AZERTY comme QWERTY donnent la même touche", () => {
+check("position takes precedence over the character, and AZERTY and QWERTY give the same key", () => {
   const { input, log } = rig(wasd);
-  input.hostKey({ code: "KeyW", key: "z" }, true); // AZERTY : la touche de la position W produit « z »
+  input.hostKey({ code: "KeyW", key: "z" }, true); // AZERTY: the key at position W produces "z"
   input.hostKey({ code: "KeyW", key: "w" }, true);
   assert.deepEqual(log, ["+up"]);
 });
 
-check("une combinaison appuie sur toutes ses touches et les relâche ensemble", () => {
+check("a chord presses all its keys and releases them together", () => {
   const { input, log } = rig(wasd);
   input.hostKey({ code: "KeyQ", key: "q" }, true);
   input.hostKey({ code: "KeyQ", key: "q" }, false);
   assert.deepEqual(log, ["+shift", "+alpha", "-shift", "-alpha"]);
 });
 
-check("deux entrées sur la même touche : elle reste enfoncée tant qu'une est tenue", () => {
+check("two inputs on the same key: it stays pressed as long as one is held", () => {
   const map = KeyMap.parse({ nmk: 1, keyboard: { KeyA: "ok", KeyB: ["ok", "back"] } });
   const { input, log, down } = rig(map);
   input.hostKey({ code: "KeyA", key: "a" }, true);
@@ -145,7 +145,7 @@ check("deux entrées sur la même touche : elle reste enfoncée tant qu'une est 
   assert.deepEqual(log, ["+ok", "+back", "-ok", "-back"]);
 });
 
-check("changer de mapping relâche ce qui était tenu, et le relâchement suit l'ancien mapping", () => {
+check("changing the key mapping releases what was held, and the release follows the old mapping", () => {
   const { input, log, down } = rig(wasd);
   input.hostKey({ code: "KeyW", key: "w" }, true);
   input.setKeyMap(KeyMap.default());
@@ -154,8 +154,8 @@ check("changer de mapping relâche ce qui était tenu, et le relâchement suit l
   assert.deepEqual(log, ["+up", "-up"]);
 });
 
-// --- gestes tactiles -----------------------------------------------------------------------------
-check("un balayage à un doigt vers la droite appuie brièvement sur la flèche droite (défaut)", () => {
+// --- touch gestures -----------------------------------------------------------------------------
+check("a one-finger swipe to the right briefly presses the right arrow (default)", () => {
   const { log, advance, touch } = rig();
   touch(1, "down", 100, 100);
   touch(1, "move", 160, 105);
@@ -167,7 +167,7 @@ check("un balayage à un doigt vers la droite appuie brièvement sur la flèche 
   assert.deepEqual(log, ["+right", "-right"]);
 });
 
-check("les quatre balayages par défaut", () => {
+check("the four default swipes", () => {
   for (const [dx, dy, key] of [[-80, 0, "left"], [80, 0, "right"], [0, -80, "up"], [0, 80, "down"]]) {
     const { log, touch } = rig();
     touch(1, "down", 200, 200);
@@ -176,14 +176,14 @@ check("les quatre balayages par défaut", () => {
   }
 });
 
-check("un déplacement trop court n'est pas un balayage mais un appui, qui appuie sur OK (défaut)", () => {
+check("a movement that is too short is not a swipe but a tap, which presses OK (default)", () => {
   const { log, touch } = rig();
   touch(1, "down", 100, 100);
   touch(1, "up", 110, 100);
   assert.deepEqual(log, ["+ok"]);
 });
 
-check("un clic de souris n'appuie sur rien, mais un balayage à la souris oui", () => {
+check("a mouse click presses nothing, but a mouse swipe does", () => {
   const { input, log } = rig();
   const mouse = (kind, x, y) => input[{ down: "pointerDown", up: "pointerUp" }[kind]]({ pointerId: 7, pointerType: "mouse", clientX: x, clientY: y });
   mouse("down", 100, 100);
@@ -194,14 +194,14 @@ check("un clic de souris n'appuie sur rien, mais un balayage à la souris oui", 
   assert.deepEqual(log, ["+right"]);
 });
 
-check("un doigt qui touche l'écran appuie sur OK", () => {
+check("a finger touching the screen presses OK", () => {
   const { input, log } = rig();
   input.pointerDown({ pointerId: 1, pointerType: "touch", clientX: 100, clientY: 100 });
   input.pointerUp({ pointerId: 1, pointerType: "touch", clientX: 100, clientY: 100 });
   assert.deepEqual(log, ["+ok"]);
 });
 
-// Un demi-cercle (ou un demi-tour) : le doigt part, tourne et revient en sens inverse.
+// A half circle (or U-turn): the finger starts, turns and comes back the other way.
 const arc = (cx, cy, r, from, to, steps = 18) =>
   Array.from({ length: steps + 1 }, (_, i) => {
     const a = ((from + ((to - from) * i) / steps) * Math.PI) / 180;
@@ -213,39 +213,39 @@ const drag = (touch, points) => {
   touch(1, "up", ...points[points.length - 1]);
 };
 
-check("un demi-cercle appuie sur retour (défaut), dans les deux sens et dans toutes les orientations", () => {
+check("a half circle presses back (default), in both directions and in all orientations", () => {
   for (const [from, to] of [[-90, 90], [90, -90], [180, 0], [0, -180], [-60, 130], [20, 215]]) {
     const { log, touch } = rig();
     drag(touch, arc(200, 200, 40, from, to));
-    assert.deepEqual(log, ["+back"], `de ${from}° à ${to}°`);
+    assert.deepEqual(log, ["+back"], `from ${from}° to ${to}°`);
   }
 });
 
-check("un quart de cercle n'est pas un demi-tour : c'est un balayage", () => {
+check("a quarter circle is not a U-turn: it is a swipe", () => {
   const { log, touch } = rig();
   drag(touch, arc(200, 200, 60, -90, 0));
   assert.deepEqual(log, ["+right"]);
 });
 
-check("un balayage droit n'est pas un demi-tour", () => {
+check("a straight swipe is not a U-turn", () => {
   const { log, touch } = rig();
   drag(touch, [[100, 100], [130, 100], [160, 100], [190, 100], [220, 100]]);
   assert.deepEqual(log, ["+right"]);
 });
 
-check("un zigzag n'est pas un demi-tour : seul son déplacement d'ensemble compte (un balayage)", () => {
+check("a zigzag is not a U-turn: only its overall displacement counts (a swipe)", () => {
   const { log, touch } = rig();
   drag(touch, [[100, 100], [140, 120], [100, 140], [140, 160], [100, 180], [140, 200]]);
   assert.deepEqual(log, ["+down"]);
 });
 
-check("un cercle entier n'est pas un demi-tour", () => {
+check("a full circle is not a U-turn", () => {
   const { log, touch } = rig();
   drag(touch, arc(200, 200, 40, 0, 360, 36));
   assert.deepEqual(log, ["+ok"]);
 });
 
-check("un petit tremblement du doigt reste un appui", () => {
+check("a small finger tremor stays a tap", () => {
   const { log, touch } = rig();
   drag(touch, [[100, 100], [103, 99], [101, 104], [99, 101], [102, 100]]);
   assert.deepEqual(log, ["+ok"]);
@@ -253,7 +253,7 @@ check("un petit tremblement du doigt reste un appui", () => {
 
 const game = KeyMap.parse(readFileSync(join(fixtures, "wasd.nmk"), "utf8"));
 
-check("un appui long tient la touche tant que le doigt reste posé", () => {
+check("a long press holds the key as long as the finger stays down", () => {
   const { log, advance, touch } = rig(game);
   touch(1, "down", 50, 50);
   advance(399);
@@ -265,7 +265,7 @@ check("un appui long tient la touche tant que le doigt reste posé", () => {
   assert.deepEqual(log, ["+ok", "-ok"]);
 });
 
-check("un appui court n'est pas un appui long : c'est un appui, bref", () => {
+check("a short press is not a long press: it is a brief tap", () => {
   const { log, advance, touch } = rig(game);
   touch(1, "down", 50, 50);
   advance(100);
@@ -275,7 +275,7 @@ check("un appui court n'est pas un appui long : c'est un appui, bref", () => {
   assert.deepEqual(log, ["+ok", "-ok"]);
 });
 
-check("un appui à deux doigts appuie sur la touche de la règle", () => {
+check("a two-finger tap presses the rule's key", () => {
   const { log, advance, touch } = rig(game);
   touch(1, "down", 50, 50);
   touch(2, "down", 90, 50);
@@ -287,7 +287,7 @@ check("un appui à deux doigts appuie sur la touche de la règle", () => {
   assert.deepEqual(log, ["+back", "-back"]);
 });
 
-check("un balayage à deux doigts n'a pas de règle : rien ne se passe", () => {
+check("a two-finger swipe has no rule: nothing happens", () => {
   const { log, touch } = rig(game);
   touch(1, "down", 50, 50);
   touch(2, "down", 90, 50);
@@ -296,21 +296,21 @@ check("un balayage à deux doigts n'a pas de règle : rien ne se passe", () => {
   assert.deepEqual(log, []);
 });
 
-check("un balayage remplacé par le fichier appuie sur une combinaison", () => {
+check("a swipe replaced by the file presses a chord", () => {
   const { log, touch } = rig(game);
   touch(1, "down", 200, 50);
   touch(1, "up", 100, 50);
   assert.deepEqual(log, ["+shift", "+left"]);
 });
 
-check("un balayage retiré par le fichier ne fait rien", () => {
+check("a swipe removed by the file does nothing", () => {
   const { log, touch } = rig(game);
   touch(1, "down", 50, 200);
   touch(1, "up", 50, 100);
   assert.deepEqual(log, []);
 });
 
-check("double appui : un seul des deux gestes, l'appui simple attend le délai", () => {
+check("double tap: only one of the two gestures, the single tap waits for the delay", () => {
   const map = KeyMap.parse({
     nmk: 1,
     touch: { rules: [{ gesture: "tap", key: "ok" }, { gesture: "double_tap", key: "back" }] },
@@ -332,7 +332,7 @@ check("double appui : un seul des deux gestes, l'appui simple attend le délai",
   assert.deepEqual(double.log, ["+back", "-back"]);
 });
 
-check("un appui long sans « while_held » est ponctuel", () => {
+check("a long press without `while_held` is one-shot", () => {
   const map = KeyMap.parse({ nmk: 1, touch: { rules: [{ gesture: "long_press", key: "home" }] } });
   const { log, advance, touch } = rig(map);
   touch(1, "down", 5, 5);
@@ -343,7 +343,7 @@ check("un appui long sans « while_held » est ponctuel", () => {
   assert.deepEqual(log, ["+home", "-home"]);
 });
 
-check("annuler un geste en cours relâche l'appui long", () => {
+check("canceling a gesture in progress releases the long press", () => {
   const { input, log, advance, touch } = rig(game);
   touch(1, "down", 50, 50);
   advance(500);
@@ -351,31 +351,31 @@ check("annuler un geste en cours relâche l'appui long", () => {
   assert.deepEqual(log, ["+ok", "-ok"]);
 });
 
-// --- modification et export ----------------------------------------------------------------------
-check("withBinding, withRule et withName rendent de nouveaux mappings sans toucher l'ancien", () => {
+// --- editing and export ----------------------------------------------------------------------
+check("withBinding, withRule and withName return new mappings without touching the old one", () => {
   const base = KeyMap.default();
-  const edited = base.withBinding("KeyW", ["up"]).withRule({ gesture: "double_tap", keys: ["ok"] }).withName("édité");
+  const edited = base.withBinding("KeyW", ["up"]).withRule({ gesture: "double_tap", keys: ["ok"] }).withName("edited");
   assert.deepEqual(edited.resolve("KeyW", "w"), ["up"]);
   assert.equal(base.resolve("KeyW", "w"), undefined);
-  assert.equal(edited.name, "édité");
+  assert.equal(edited.name, "edited");
   assert.ok(edited.rules.some((r) => r.gesture === "double_tap"));
   assert.ok(!base.rules.some((r) => r.gesture === "double_tap"));
 });
 
-check("retirer une liaison ou une règle", () => {
+check("removing a binding or a rule", () => {
   const edited = KeyMap.default().withBinding("key:e", null).withRule({ gesture: "swipe_up", keys: null });
   assert.equal(edited.resolve("", "e"), undefined);
   assert.ok(!edited.rules.some((r) => r.gesture === "swipe_up"));
 });
 
-check("les modifications refusent ce qu'un fichier refuserait", () => {
+check("edits reject what a file would reject", () => {
   assert.throws(() => KeyMap.default().withBinding("char:w", ["up"]), NmkError);
-  assert.throws(() => KeyMap.default().withBinding("KeyW", ["haut"]), NmkError);
+  assert.throws(() => KeyMap.default().withBinding("KeyW", ["unknown"]), NmkError);
   assert.throws(() => KeyMap.default().withSettings({ pressMs: 1 }), NmkError);
   assert.throws(() => KeyMap.default().withRule({ gesture: "tap", keys: ["ok"], whileHeld: true }), NmkError);
 });
 
-check("toNmk donne un fichier autonome qui se relit à l'identique", () => {
+check("toNmk gives a standalone file that reads back identically", () => {
   for (const map of [KeyMap.default(), wasd, KeyMap.default().withBinding("KeyZ", ["ok", "back"])]) {
     const file = JSON.parse(JSON.stringify(map.toNmk()));
     assert.equal(file.extends, "none");
@@ -384,7 +384,7 @@ check("toNmk donne un fichier autonome qui se relit à l'identique", () => {
   }
 });
 
-check("sourcesOf donne les touches de l'ordinateur et les gestes d'une touche de la calculatrice", () => {
+check("sourcesOf gives the computer keys and gestures of a calculator key", () => {
   const map = wasd;
   const up = map.sourcesOf("up");
   assert.ok(up.keyboard.includes("KeyW") && up.keyboard.includes("key:ArrowUp"));
@@ -393,6 +393,6 @@ check("sourcesOf donne les touches de l'ordinateur et les gestes d'une touche de
 });
 
 if (failures) {
-  console.log(`${failures} échec(s)`);
+  console.log(`${failures} failure(s)`);
   process.exit(1);
 }

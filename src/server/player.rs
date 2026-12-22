@@ -271,10 +271,7 @@ impl Player {
         self.state.needs_data = false;
         let reply = self.call(request);
         let error = reply.get("error").and_then(Value::as_str).unwrap_or("");
-        if !ok(&reply)
-            && self.data.is_none()
-            && (error.contains("données externes") || error.contains("external"))
-        {
+        if !ok(&reply) && self.data.is_none() && error.contains("external data") {
             // The app asks for external data: wait for it (see `run_without_data`).
             self.state.error.clear();
             self.state.needs_data = true;

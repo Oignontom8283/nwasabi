@@ -1,27 +1,27 @@
-//! Évaluation des expressions d'emplacement DWARF, lecture des valeurs et mise en forme.
+//! Evaluation of DWARF location expressions, reading of values and formatting.
 
 use super::{DebugInfo, Encoding, TypeId, TypeKind};
 use crate::json::{Value as Json, ValueExt};
 
-/// L'appareil que les expressions lisent et, pour les affectations et les appels de fonction, modifient.
+/// The device that expressions read and, for assignments and function calls, modify.
 pub trait Target {
-    /// Lit `len` octets à `address`, ou rien si l'adresse n'est pas lisible.
+    /// Reads `len` bytes at `address`, or nothing if the address is not readable.
     fn read(&mut self, address: u32, len: usize) -> Option<Vec<u8>>;
-    /// Écrit des octets ; faux si l'adresse n'est pas inscriptible.
+    /// Writes bytes; false if the address is not writable.
     fn write(&mut self, _address: u32, _data: &[u8]) -> bool {
         false
     }
-    /// Modifie un registre du cadre en cours (r0 à r15).
+    /// Modifies a register of the current frame (r0 to r15).
     fn set_register(&mut self, _index: usize, _value: u32) -> bool {
         false
     }
-    /// Appelle la fonction à `function` avec ces arguments (convention ARM à virgule flottante matérielle).
+    /// Calls the function at `function` with these arguments (ARM hardware floating-point convention).
     fn call(&mut self, _function: u32, _args: &[CallArg]) -> Result<CallResult, String> {
-        Err("les appels de fonction ne sont pas possibles ici".to_owned())
+        Err("function calls are not possible here".to_owned())
     }
 }
 
-/// Un argument d'un appel de fonction : entier ou pointeur (r0 à r3, puis la pile), flottant (s0…) ou double (d0…).
+/// An argument of a function call: integer or pointer (r0 to r3, then the stack), float (s0...) or double (d0...).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum CallArg {
     Int(u32),
@@ -29,7 +29,7 @@ pub enum CallArg {
     Double(f64),
 }
 
-/// Ce qu'une fonction rend : r0 et r1 (entiers, pointeurs, entiers de 64 bits), s0 et s1 (flottant, ou double dans d0).
+/// What a function returns: r0 and r1 (integers, pointers, 64-bit integers), s0 and s1 (float, or double in d0).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CallResult {
     pub r0: u32,
@@ -38,28 +38,28 @@ pub struct CallResult {
     pub s1: u32,
 }
 
-/// L'état dans lequel une expression s'évalue : les registres du cadre, son adresse de base, la mémoire.
+/// The state in which an expression is evaluated: the frame's registers, its base address, the memory.
 pub struct Context<'a> {
-    /// r0 à r15 (r13 = sp, r14 = lr, r15 = pc).
+    /// r0 to r15 (r13 = sp, r14 = lr, r15 = pc).
     pub regs: [u32; 16],
-    /// s0 à s31 (bits).
+    /// s0 to s31 (bits).
     pub fregs: [u32; 32],
-    /// Valeur de la CFA (adresse de la pile à l'entrée de la fonction) : `DW_OP_call_frame_cfa`.
+    /// Value of the CFA (stack address at function entry): `DW_OP_call_frame_cfa`.
     pub cfa: Option<u32>,
-    /// Adresse de base des variables de la fonction : `DW_OP_fbreg`.
+    /// Base address of the function's variables: `DW_OP_fbreg`.
     pub frame_base: Option<u32>,
     pub memory: &'a mut dyn Target,
 }
 
-/// Où se trouve une valeur.
+/// Where a value is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Place {
     Address(u32),
-    /// Registre DWARF (0 à 15 : r0 à r15 ; 64 à 95 : s0 à s31 ; 256 à 287 : d0 à d31).
+    /// DWARF register (0 to 15: r0 to r15; 64 to 95: s0 to s31; 256 to 287: d0 to d31).
     Register(u16),
-    /// Valeur calculée (`DW_OP_stack_value`), octets de poids faible en premier.
+    /// Computed value (`DW_OP_stack_value`), least significant bytes first.
     Computed(Vec<u8>),
-    /// Valeur répartie : `(où, taille en octets)`.
+    /// Split value: `(where, size in bytes)`.
     Pieces(Vec<(Place, u32)>),
     OptimizedOut,
 }
@@ -107,7 +107,7 @@ fn fixed<const N: usize>(bytes: &[u8], at: &mut usize) -> Option<[u8; N]> {
     slice.try_into().ok()
 }
 
-/// Évalue une expression d'emplacement.
+/// Evaluates a location expression.
 pub fn locate(expr: &[u8], ctx: &mut Context<'_>) -> Result<Place, String> {
     let mut stack: Vec<u64> = Vec::new();
     let mut pieces: Vec<(Place, u32)> = Vec::new();
@@ -115,17 +115,17 @@ pub fn locate(expr: &[u8], ctx: &mut Context<'_>) -> Result<Place, String> {
     let mut computed = false;
     let mut implicit: Option<Vec<u8>> = None;
     let mut at = 0usize;
-    let bad = || "expression d'emplacement illisible".to_owned();
+    let bad = || "unreadable location expression".to_owned();
     let pop = |stack: &mut Vec<u64>| {
         stack
             .pop()
-            .ok_or_else(|| "pile d'expression vide".to_owned())
+            .ok_or_else(|| "expression stack empty".to_owned())
     };
     let mut steps = 0;
     while at < expr.len() {
         steps += 1;
         if steps > 4096 {
-            return Err("expression trop longue".into());
+            return Err("expression too long".into());
         }
         let op = expr[at];
         at += 1;
@@ -138,7 +138,7 @@ pub fn locate(expr: &[u8], ctx: &mut Context<'_>) -> Result<Place, String> {
                 let bytes = ctx
                     .memory
                     .read(a, 4)
-                    .ok_or_else(|| format!("mémoire illisible à 0x{a:08x}"))?;
+                    .ok_or_else(|| format!("Cannot access memory at address 0x{a:08x}"))?;
                 stack.push(u64::from(u32::from_le_bytes(
                     bytes.try_into().map_err(|_| bad())?,
                 )));
@@ -259,9 +259,7 @@ pub fn locate(expr: &[u8], ctx: &mut Context<'_>) -> Result<Place, String> {
             0x90 => register = Some(uleb(expr, &mut at).ok_or_else(bad)? as u16),
             0x91 => {
                 let offset = sleb(expr, &mut at).ok_or_else(bad)?;
-                let base = ctx
-                    .frame_base
-                    .ok_or("la base de la fonction est inconnue")?;
+                let base = ctx.frame_base.ok_or("the function base is unknown")?;
                 stack.push(u64::from(base.wrapping_add(offset as u32)));
             }
             0x92 => {
@@ -292,22 +290,22 @@ pub fn locate(expr: &[u8], ctx: &mut Context<'_>) -> Result<Place, String> {
                 let bytes = ctx
                     .memory
                     .read(a, size)
-                    .ok_or_else(|| format!("mémoire illisible à 0x{a:08x}"))?;
+                    .ok_or_else(|| format!("Cannot access memory at address 0x{a:08x}"))?;
                 let mut padded = [0u8; 8];
                 padded[..size.min(8)].copy_from_slice(&bytes[..size.min(8)]);
                 stack.push(u64::from_le_bytes(padded));
             }
             0x96 => {}
-            0x9c => stack.push(u64::from(ctx.cfa.ok_or("la CFA est inconnue")?)),
+            0x9c => stack.push(u64::from(ctx.cfa.ok_or("the CFA is unknown")?)),
             0x9e => {
                 let len = uleb(expr, &mut at).ok_or_else(bad)? as usize;
                 implicit = Some(expr.get(at..at + len).ok_or_else(bad)?.to_vec());
                 at += len;
             }
             0x9f => computed = true,
-            // `DW_OP_entry_value` (valeur du paramètre à l'entrée de la fonction) : inconnue ici.
+            // `DW_OP_entry_value` (value of the parameter at function entry): unknown here.
             0xa3 | 0xf3 => return Ok(Place::OptimizedOut),
-            other => return Err(format!("opération DWARF 0x{other:02x} non gérée")),
+            other => return Err(format!("DWARF operation 0x{other:02x} not supported")),
         }
     }
     if !pieces.is_empty() {
@@ -340,9 +338,9 @@ pub enum ValueKind {
     Char(i64),
     Pointer {
         address: u32,
-        /// Pour `char *` : le début de la chaîne pointée.
+        /// For `char *`: the start of the pointed-to string.
         text: Option<String>,
-        /// Le type pointé, pour déréférencer.
+        /// The pointed-to type, to dereference.
         target: Option<TypeId>,
     },
     Enum {
@@ -350,14 +348,14 @@ pub enum ValueKind {
         name: Option<String>,
     },
     Struct(Vec<(String, Value)>),
-    /// Une énumération Rust : la variante active et ses champs.
+    /// A Rust enum: the active variant and its fields.
     Variant {
         name: String,
         fields: Vec<(String, Value)>,
     },
     Array {
         items: Vec<Value>,
-        /// Nombre total d'éléments (peut dépasser ceux que l'on a lus).
+        /// Total number of elements (may exceed those that were read).
         total: u32,
     },
     Function(u32),
@@ -365,7 +363,7 @@ pub enum ValueKind {
     Unavailable(String),
 }
 
-/// Une valeur lue : son type, son contenu, et l'endroit d'où elle vient (pour la modifier ou la surveiller).
+/// A value read: its type, its content, and the place it comes from (to modify or watch it).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Value {
     pub ty: Option<TypeId>,
@@ -375,12 +373,12 @@ pub struct Value {
     pub size: u32,
 }
 
-/// Au plus ce nombre d'éléments par tableau, de niveaux de structures imbriquées.
+/// At most this many elements per array, and levels of nested structs.
 const MAX_ITEMS: u32 = 64;
 const MAX_DEPTH: u32 = 6;
 
 impl Value {
-    /// La valeur sur une ligne, comme l'écrirait un débogueur.
+    /// The value on one line, as a debugger would write it.
     pub fn summary(&self) -> String {
         match &self.kind {
             ValueKind::Int(v) => v.to_string(),
@@ -415,7 +413,7 @@ impl Value {
                 if fields.is_empty() {
                     name.clone()
                 } else if fields.iter().all(|(n, _)| n.starts_with("__")) {
-                    // Une variante « tuple » : `Some(4)`.
+                    // A "tuple" variant: `Some(4)`.
                     let parts: Vec<String> = fields.iter().map(|(_, v)| v.summary()).collect();
                     format!("{name}({})", parts.join(", "))
                 } else {
@@ -436,12 +434,12 @@ impl Value {
                 format!("{{{}{more}}}", parts.join(", "))
             }
             ValueKind::Function(a) => format!("{{{}}} 0x{a:08x}", self.type_name),
-            ValueKind::OptimizedOut => "<optimisé>".to_owned(),
+            ValueKind::OptimizedOut => "<optimized out>".to_owned(),
             ValueKind::Unavailable(why) => format!("<{why}>"),
         }
     }
 
-    /// Une description JSON : type, résumé, adresse, et les champs ou éléments.
+    /// A JSON description: type, summary, address, and the fields or elements.
     pub fn to_json(&self) -> Json {
         let mut out = Json::object()
             .with("type", self.type_name.as_str())
@@ -495,7 +493,7 @@ fn format_float(v: f64) -> String {
     } else if v == v.trunc() && v.abs() < 1e15 {
         format!("{v:.1}")
     } else {
-        // 9 chiffres significatifs, sans zéros inutiles.
+        // 9 significant digits, without useless zeros.
         let s = format!("{v:.9e}");
         let parsed: f64 = s.parse().unwrap_or(v);
         format!("{parsed}")
@@ -517,15 +515,15 @@ fn register_bytes(ctx: &Context<'_>, reg: u16, len: u32) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-/// Les octets d'une valeur de `len` octets à `place`.
+/// The bytes of a `len`-byte value at `place`.
 fn bytes_at(place: &Place, len: u32, ctx: &mut Context<'_>) -> Result<Vec<u8>, String> {
     match place {
         Place::Address(a) => ctx
             .memory
             .read(*a, len as usize)
-            .ok_or_else(|| format!("mémoire illisible à 0x{a:08x}")),
+            .ok_or_else(|| format!("Cannot access memory at address 0x{a:08x}")),
         Place::Register(r) => {
-            register_bytes(ctx, *r, len).ok_or_else(|| "registre inconnu".to_owned())
+            register_bytes(ctx, *r, len).ok_or_else(|| "unknown register".to_owned())
         }
         Place::Computed(v) => {
             let mut v = v.clone();
@@ -540,7 +538,7 @@ fn bytes_at(place: &Place, len: u32, ctx: &mut Context<'_>) -> Result<Vec<u8>, S
             out.resize(len as usize, 0);
             Ok(out)
         }
-        Place::OptimizedOut => Err("optimisé".to_owned()),
+        Place::OptimizedOut => Err("optimized out".to_owned()),
     }
 }
 
@@ -561,7 +559,7 @@ fn sign_extend(v: u64, bits: u32) -> i64 {
     }
 }
 
-/// Lit la valeur de type `ty` à `place`.
+/// Reads the value of type `ty` at `place`.
 pub fn read_value(
     info: &DebugInfo,
     ty: Option<TypeId>,
@@ -583,7 +581,7 @@ fn read(
         return Value {
             ty: None,
             type_name,
-            kind: ValueKind::Unavailable("type void".into()),
+            kind: ValueKind::Unavailable("void type".into()),
             place: Some(place),
             size: 0,
         };
@@ -672,10 +670,10 @@ fn read(
         TypeKind::Reference(target) => match bytes_at(&place, 4, ctx) {
             Err(e) => value(ValueKind::Unavailable(e), place),
             Ok(bytes) => {
-                // Une référence se lit comme ce qu'elle désigne ; l'emplacement est celui de l'objet.
+                // A reference is read as what it designates; the location is that of the object.
                 let address = le(&bytes) as u32;
                 if address == 0 {
-                    return value(ValueKind::Unavailable("référence nulle".into()), place);
+                    return value(ValueKind::Unavailable("null reference".into()), place);
                 }
                 let mut v = read(info, *target, Place::Address(address), ctx, depth);
                 v.ty = Some(ty);
@@ -690,7 +688,7 @@ fn read(
                 return value(ValueKind::Unavailable("…".into()), place);
             }
             if let (Some(part), Place::Address(base)) = (variants, &place) {
-                // Une énumération Rust : l'étiquette dit quelle variante est active.
+                // A Rust enum: the tag says which variant is active.
                 let tag = bytes_at(
                     &Place::Address(base.wrapping_add(part.discr_offset)),
                     part.discr_size,
@@ -724,11 +722,11 @@ fn read(
                             place,
                         )
                     }
-                    None => value(ValueKind::Unavailable("variante inconnue".into()), place),
+                    None => value(ValueKind::Unavailable("unknown variant".into()), place),
                 };
             }
             let Place::Address(base) = place else {
-                // Un agrégat dans des registres : on lit chaque champ dans les octets rassemblés.
+                // An aggregate in registers: each field is read from the gathered bytes.
                 let all = bytes_at(&place, size, ctx).unwrap_or_default();
                 let mut out = Vec::new();
                 for f in fields {
@@ -754,7 +752,7 @@ fn read(
                     depth + 1,
                 );
                 if let Some((bit_size, bit_offset)) = f.bits {
-                    // Champ de bits : on relit le mot qui le contient.
+                    // Bit field: the word that contains it is read again.
                     if let Ok(bytes) =
                         bytes_at(&Place::Address(base.wrapping_add(f.offset)), 4, ctx)
                     {
@@ -779,9 +777,9 @@ fn read(
             let total: u32 = counts.iter().map(|c| c.unwrap_or(0)).product();
             let esize = info.size_of(*elem);
             let Place::Address(base) = place else {
-                return value(ValueKind::Unavailable("tableau hors mémoire".into()), place);
+                return value(ValueKind::Unavailable("array not in memory".into()), place);
             };
-            // Un tableau de caractères : on le montre comme du texte (par dessus les éléments).
+            // A character array: it is shown as text (on top of the elements).
             let mut items = Vec::new();
             for i in 0..total.min(MAX_ITEMS) {
                 items.push(read(
@@ -798,7 +796,7 @@ fn read(
             let a = if let Place::Address(a) = place { a } else { 0 };
             value(ValueKind::Function(a), place)
         }
-        _ => value(ValueKind::Unavailable("type inconnu".into()), place),
+        _ => value(ValueKind::Unavailable("unknown type".into()), place),
     }
 }
 
@@ -836,7 +834,7 @@ fn escape(bytes: &[u8]) -> String {
     s
 }
 
-/// Le nom d'un champ à l'affichage : une classe de base s'écrit `<Base>`.
+/// The name of a field for display: a base class is written `<Base>`.
 fn field_label(f: &super::Field) -> String {
     if f.base {
         format!("<{}>", f.name)

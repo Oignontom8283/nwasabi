@@ -1,6 +1,6 @@
-//! Des applications de test qui lisent et écrivent la flash comme le fait KhiCAS (voir `tests/apps/src/`) : données auxiliaires
-//! (`.nfd`), exécution de code placé en flash, effacement et programmation, état de shift et d'alpha ; et ce qu'en gardent
-//! les états enregistrés (`.nds`).
+//! Test applications that read and write the flash as KhiCAS does (see `tests/apps/src/`): auxiliary data
+//! (`.nfd`), execution of code placed in flash, erasing and programming, shift and alpha state; and what the
+//! saved states (`.nds`) keep of them.
 
 use nwasabi::json::{self, Value, ValueExt};
 use nwasabi::session::Session;
@@ -20,8 +20,8 @@ fn call(session: &mut Session, request: Value) -> Value {
     reply
 }
 
-/// Les données que `aux_flash` attend : le fichier `aux_flash.nfd` de `tests/apps/bin/` (le programme à 0x90400000 et la table à
-/// 0x90260000), fabriqué par `tests/apps/build.sh`.
+/// The data that `aux_flash` expects: the `aux_flash.nfd` file of `tests/apps/bin/` (the program at 0x90400000 and the table at
+/// 0x90260000), built by `tests/apps/build.sh`.
 fn aux_data() -> Value {
     let path = format!(
         "{}/tests/apps/bin/aux_flash.nfd",
@@ -40,7 +40,7 @@ fn load(name: &str, nfd: Option<Value>) -> Session {
     session
 }
 
-/// Exécute jusqu'à la fin de l'application ; rend son code de sortie (0 : toutes les vérifications ont réussi).
+/// Runs until the end of the application; returns its exit code (0: all the checks succeeded).
 fn exit_code(session: &mut Session) -> i64 {
     let reply = call(session, cmd("run").with("instructions", 5_000_000u64));
     assert_eq!(reply["stop"]["kind"], "exited", "{reply}");
@@ -65,21 +65,21 @@ fn an_app_reads_and_runs_its_auxiliary_flash_data() {
 
 #[test]
 fn without_its_data_the_app_fails_on_its_first_check() {
-    // La flash est vide : l'application ne trouve ni la signature ni la table, puis appelle du code qui n'existe pas (0xffff).
+    // The flash is empty: the application finds neither the signature nor the table, then calls code that does not exist (0xffff).
     let mut session = load("aux_flash", None);
     let reply = call(&mut session, cmd("run").with("instructions", 5_000_000u64));
     let exited_ok = reply["stop"]["kind"] == "exited" && reply["stop"]["code"] == 0;
     assert!(!exited_ok, "{reply}");
     assert_eq!(
         reply["stop"]["fault"], "usage",
-        "instruction indéfinie dans la flash vide : {reply}"
+        "undefined instruction in the empty flash: {reply}"
     );
 }
 
 #[test]
 fn wrong_data_is_noticed() {
     let mut data = aux_data();
-    // Le code de la routine devient `movs r0, #7` : la dernière vérification échoue.
+    // The routine code becomes `movs r0, #7`: the last check fails.
     let program = json::base64_encode(&[
         b'N', b'W', b'A', b'U', b'X', 0, 0, 0, 0x07, 0x20, 0x70, 0x47,
     ]);
@@ -98,10 +98,10 @@ fn auxiliary_data_survives_a_dump_and_restore() {
         .clone();
     assert!(
         dump["app"]["flash"]["segments"].is_array(),
-        "les données sont dans la partie app"
+        "the data is in the app part"
     );
 
-    // Un appareil neuf, sans rien : l'état rétablit l'application et ses données.
+    // A new device, with nothing: the state restores the application and its data.
     let mut other = Session::new();
     call(&mut other, cmd("restore").with("nds", dump));
     assert_eq!(read(&mut other, 0x9040_0000, 5), "4e57415558");
@@ -112,7 +112,7 @@ fn auxiliary_data_survives_a_dump_and_restore() {
 fn flash_can_be_erased_and_programmed_but_the_firmware_is_protected() {
     let mut session = load("flash_rw", None);
     assert_eq!(exit_code(&mut session), 0);
-    // Le dernier mot écrit est resté en flash.
+    // The last word written stayed in flash.
     assert_eq!(
         read(&mut session, 0x9070_0000, 8),
         "0df0feca".to_owned() + "ffffffff"

@@ -1,10 +1,10 @@
-//! Le désassembleur sur tout l'espace des encodages Thumb : les 65 536 demi-mots (instructions de 16 bits) et, pour les
-//! 6 144 premiers demi-mots d'instructions de 32 bits, 64 seconds demi-mots variés. Le texte de chaque instruction est
-//! résumé par un CRC-32 par tranche de 256 premiers demi-mots, pour situer une différence ; quelques lignes lisibles et des
-//! suites avec bloc `it` complètent le fichier. Garde-fou de tout remaniement ou remplacement du désassembleur : tant que le
-//! fichier de référence ne change pas, le texte affiché dans le débogueur est le même.
+//! The disassembler over the whole Thumb encoding space: the 65,536 halfwords (16-bit instructions) and, for the
+//! first 6,144 halfwords of 32-bit instructions, 64 varied second halfwords. The text of each instruction is
+//! summarized by a CRC-32 per slice of 256 first halfwords, to locate a difference; a few readable lines and
+//! sequences with an `it` block complete the file. Safeguard for any rework or replacement of the disassembler: as long as the
+//! reference file does not change, the text shown in the debugger is the same.
 //!
-//! Pour mettre à jour le fichier de référence après un changement voulu : `INSTA_UPDATE=always cargo test --test disasm_golden`.
+//! To update the reference file after an intended change: `INSTA_UPDATE=always cargo test --test disasm_golden`.
 
 mod support;
 
@@ -12,8 +12,8 @@ use nwasabi::cpu::{disassemble, is_32bit};
 
 const START: u32 = 0x0800_0000;
 
-/// Les seconds demi-mots essayés avec chaque premier demi-mot de 32 bits : des motifs de bits et des valeurs pseudo-aléatoires
-/// (suite fixe, sans dépendance).
+/// The second halfwords tried with each 32-bit first halfword: bit patterns and pseudo-random values
+/// (fixed sequence, no dependency).
 fn second_halfwords() -> Vec<u16> {
     let mut list: Vec<u16> = vec![
         0x0000, 0xffff, 0x8000, 0x0001, 0x1234, 0xa5a5, 0x5a5a, 0xf0f0, 0x0f0f, 0x00ff, 0xff00,
@@ -38,7 +38,7 @@ fn text_of(hw1: u16, hw2: u16) -> String {
     let lines = disassemble(&mut read, START, 1);
     match lines.first() {
         Some(l) => format!("{} {} {} {:?}", l.size, l.mnemonic, l.operands, l.target),
-        None => "(rien)".to_owned(),
+        None => "(nothing)".to_owned(),
     }
 }
 
@@ -56,7 +56,7 @@ fn sequence(words: &[u16]) -> String {
 fn transcript() -> String {
     let seconds = second_halfwords();
     let mut out = String::new();
-    out.push_str("# crc32 par tranche de 256 premiers demi-mots : 16 bits seuls | 32 bits avec 64 seconds demi-mots\n");
+    out.push_str("# crc32 per slice of 256 first halfwords: 16 bits alone | 32 bits with 64 second halfwords\n");
     for high in 0..=255u16 {
         let mut short = String::new();
         let mut long = String::new();
@@ -79,7 +79,7 @@ fn transcript() -> String {
         ));
     }
 
-    out.push_str("\n# des instructions lisibles\n");
+    out.push_str("\n# readable instructions\n");
     for (hw1, hw2) in [
         (0x2001, 0),
         (0x1840, 0),
@@ -99,7 +99,7 @@ fn transcript() -> String {
         out.push_str(&format!("{hw1:04x} {hw2:04x}  {}\n", text_of(hw1, hw2)));
     }
 
-    out.push_str("\n# des suites avec bloc it\n");
+    out.push_str("\n# sequences with an it block\n");
     out.push_str(&sequence(&[0xbf08, 0x1840, 0xbf1c, 0x1840, 0x2001, 0x4770]));
     out.push_str(&sequence(&[0xbfb8, 0x4608, 0x4608, 0x4608, 0x4608, 0x4770]));
     out

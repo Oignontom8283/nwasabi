@@ -31,7 +31,7 @@ only a few pages of RAM gives a few KB, not the 256 KiB of the SRAM.
 ```json
 {
   "nds": 1,
-  "created_by": "nwasabi 0.88.0",
+  "created_by": "nwasabi 0.89.0",
   "device": {
     "model": "n0110", "firmware": "24",
     "software_version": "24.11.0", "expected_userland_version": "24.11.0",

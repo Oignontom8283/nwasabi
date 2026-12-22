@@ -1,5 +1,5 @@
-// La recherche de la palette de commandes : tolérante (lettres éparpillées acceptées si elles se suivent de près) et classée, la
-// meilleure correspondance d'abord. Sans accents ni casse. Un champ vide garde toutes les commandes dans l'ordre de la liste.
+// The command palette search: tolerant (scattered letters accepted if they follow each other closely) and ranked, the
+// best match first. Without accents or case. An empty field keeps all commands in the list order.
 import fuzzysort from "fuzzysort";
 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

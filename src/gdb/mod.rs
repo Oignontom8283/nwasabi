@@ -1,23 +1,23 @@
-//! Serveur GDB : un débogueur (GDB, LLDB, VS Code…) se branche par TCP comme sur une sonde ST-Link et pilote un appareil émulé, par les
-//! commandes JSON de la session : une [`Session`] ou tout autre [`Debuggee`].
+//! GDB server: a debugger (GDB, LLDB, VS Code...) connects over TCP as to an ST-Link probe and drives an emulated device, through the
+//! session's JSON commands: a [`Session`] or any other [`Debuggee`].
 //!
-//! Le protocole est le « GDB Remote Serial Protocol » : des paquets `$données#somme`. Le sous-ensemble géré suffit pour poser des
-//! points d'arrêt et d'observation, avancer pas à pas, lire et écrire registres et mémoire, et reprendre ou interrompre l'exécution.
+//! The protocol is the "GDB Remote Serial Protocol": `$data#checksum` packets. The supported subset is enough to set
+//! breakpoints and watchpoints, step, read and write registers and memory, and resume or interrupt execution.
 //!
-//! Tout passe par les commandes JSON de la session (`run`, `step`, `break`, `watch`, `cpu`, `memory_read`…) : le débogueur voit
-//! exactement ce que voit l'interface web, sans second chemin d'exécution à maintenir.
+//! Everything goes through the session's JSON commands (`run`, `step`, `break`, `watch`, `cpu`, `memory_read`...): the debugger sees
+//! exactly what the web interface sees, with no second execution path to maintain.
 
 mod arch;
-mod cible;
-mod paquets;
+mod packets;
+mod target;
 
-pub use cible::serve_connection;
+pub use target::serve_connection;
 
 use crate::session::Session;
 
-/// Ce que pilote le serveur GDB : quelque chose qui répond à des commandes JSON de session, une ligne par commande.
+/// What the GDB server drives: something that answers session JSON commands, one line per command.
 pub trait Debuggee {
-    /// Exécute une commande (une ligne JSON) et rend la réponse (une ligne JSON).
+    /// Runs a command (one JSON line) and returns the response (one JSON line).
     fn exchange(&mut self, request: &str) -> String;
 }
 

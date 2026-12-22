@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// La fenêtre « i » : un texte Markdown simple (gras, italique, liens, listes) fourni par celui qui compile le site.
-// Le HTML brut est refusé et les adresses douteuses (`javascript:`) sont écartées par la bibliothèque.
+// The "i" window: a simple Markdown text (bold, italic, links, lists) provided by whoever builds the site.
+// Raw HTML is refused and dubious addresses (`javascript:`) are dropped by the library.
 import MarkdownIt from "markdown-it";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";

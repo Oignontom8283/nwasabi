@@ -1,6 +1,6 @@
-// Colore l'écran selon les touches enfoncées : rouge = haut, vert = bas, bleu = gauche, blanc = droite,
-// jaune = OK, noir = rien (ou plusieurs touches à la fois). Sert à vérifier de bout en bout qu'une touche
-// (venue du clavier, d'un geste ou d'un mapping) arrive bien jusqu'à l'application.
+// Colours the screen according to the pressed keys: red = up, green = down, blue = left, white = right,
+// yellow = OK, black = nothing (or several keys at once). Used to check end to end that a key
+// (coming from the keyboard, a gesture or a mapping) really reaches the application.
 #include "app.h"
 TEST_APP("Keys");
 

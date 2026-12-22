@@ -1,5 +1,5 @@
-// L'état de la recherche de valeurs, hors des composants : on le retrouve en revenant sur l'onglet Mémoire, et les trois
-// parties de l'interface (réglages, résultats, liste) le partagent sans se redessiner les unes les autres.
+// The state of the value search, outside the components: it is found again when returning to the Memory tab, and the three
+// parts of the interface (settings, results, list) share it without redrawing each other.
 
 import { reactive, ref, shallowRef } from "vue";
 import type { Emulator } from "./emulator.js";
@@ -12,11 +12,11 @@ export interface Watched {
   description: string;
   address: number;
   type: ScanType;
-  /** Valeur lue à la dernière relève, ou `null` si la lecture a échoué. */
+  /** Value read at the last poll, or `null` if the read failed. */
   current: number | null;
-  /** Valeur maintenue en permanence (« maintenir »), ou `null`. */
+  /** Value held permanently ("hold"), or `null`. */
   frozen: number | null;
-  /** Texte en cours de saisie dans le champ de valeur, ou `null` : tant qu'on saisit, les relevés ne le remplacent pas. */
+  /** Text being typed in the value field, or `null`: while typing, polls do not replace it. */
   draft: string | null;
 }
 
@@ -24,15 +24,15 @@ export const scan = shallowRef(new Scan());
 export const store = reactive({
   started: false,
   busy: false,
-  /** Augmente à chaque recherche : les résultats se recalculent. */
+  /** Increases with each search: the results are recomputed. */
   revision: 0,
   watched: [] as Watched[],
   nextId: 1,
 });
-/** Les erreurs de la liste (valeur saisie refusée, écriture impossible). */
+/** The list's errors (typed value refused, write impossible). */
 export const listMessage = ref("");
 
-/** Lecture et écriture de la mémoire de l'émulateur, pour la recherche et la liste. */
+/** Reading and writing the emulator's memory, for the search and the list. */
 export function memoryAccess(emulator: Emulator) {
   const read: MemoryReader = async (address, length) => {
     const reply = await emulator.quiet({ cmd: "memory_read", address, length });

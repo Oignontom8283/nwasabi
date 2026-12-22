@@ -1,28 +1,28 @@
-//! Encodage des instructions Thumb-2 que l'éditeur de liens doit corriger : les branchements longs
-//! (`bl`, `b.w`) et le chargement de constantes 16 bits (`movw`, `movt`).
+//! Encoding of the Thumb-2 instructions the linker must patch: long branches
+//! (`bl`, `b.w`) and 16-bit constant loads (`movw`, `movt`).
 //!
-//! Une instruction Thumb-2 de 32 bits est écrite sous la forme de deux demi-mots de 16 bits
-//! (`hw1` puis `hw2`). Les fonctions de ce module manipulent uniquement les champs « immédiats »
-//! et conservent tout le reste de l'instruction (registre, condition…).
+//! A 32-bit Thumb-2 instruction is written as two 16-bit halfwords
+//! (`hw1` then `hw2`). The functions of this module only handle the immediate fields
+//! and keep everything else in the instruction (register, condition...).
 
-/// Instruction `nop.w` (32 bits) : remplace un appel vers une fonction faible non définie.
+/// Instruction `nop.w` (32 bits): replaces a call to an undefined weak function.
 pub const NOP_W: (u16, u16) = (0xf3af, 0x8000);
 
-/// Le branchement de 24 bits atteint ±16 Mio.
+/// The 24-bit branch reaches ±16 MiB.
 const BRANCH_RANGE: i32 = 1 << 24;
 
-/// Nature d'un branchement long Thumb-2.
+/// Kind of a Thumb-2 long branch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Branch {
-    /// `bl` : appel avec retour, reste en Thumb.
+    /// `bl`: call with return, stays in Thumb.
     Bl,
-    /// `blx` : appel qui bascule en mode ARM (inexistant sur Cortex-M).
+    /// `blx`: call that switches to ARM mode (does not exist on Cortex-M).
     Blx,
-    /// `b.w` : saut inconditionnel (encodage T4).
+    /// `b.w`: unconditional jump (T4 encoding).
     BW,
 }
 
-/// Reconnaît `bl`, `blx` ou `b.w` d'après leurs deux demi-mots.
+/// Recognizes `bl`, `blx` or `b.w` from their two halfwords.
 pub fn classify_branch(hw1: u16, hw2: u16) -> Option<Branch> {
     if hw1 & 0xf800 != 0xf000 {
         return None;
@@ -35,7 +35,7 @@ pub fn classify_branch(hw1: u16, hw2: u16) -> Option<Branch> {
     }
 }
 
-/// Décalage (en octets, signé) encodé dans un `bl`/`b.w` : le champ vaut « cible − (adresse + 4) ».
+/// Offset (in bytes, signed) encoded in a `bl`/`b.w`: the field is `target - (address + 4)`.
 pub fn decode_branch_offset(hw1: u16, hw2: u16) -> i32 {
     let s = u32::from(hw1 >> 10) & 1;
     let imm10 = u32::from(hw1) & 0x3ff;
@@ -45,12 +45,12 @@ pub fn decode_branch_offset(hw1: u16, hw2: u16) -> i32 {
     let i1 = !(j1 ^ s) & 1;
     let i2 = !(j2 ^ s) & 1;
     let imm25 = (s << 24) | (i1 << 23) | (i2 << 22) | (imm10 << 12) | (imm11 << 1);
-    // Extension de signe depuis 25 bits.
+    // Sign extension from 25 bits.
     ((imm25 << 7) as i32) >> 7
 }
 
-/// Écrit `offset` dans les champs immédiats de `bl`/`b.w`. `None` si l'offset sort de ±16 Mio
-/// ou n'est pas pair.
+/// Writes `offset` into the immediate fields of `bl`/`b.w`. `None` if the offset is outside ±16 MiB
+/// or is odd.
 pub fn encode_branch_offset(hw1: u16, hw2: u16, offset: i32) -> Option<(u16, u16)> {
     if offset & 1 != 0 || !(-BRANCH_RANGE..BRANCH_RANGE).contains(&offset) {
         return None;
@@ -68,7 +68,7 @@ pub fn encode_branch_offset(hw1: u16, hw2: u16, offset: i32) -> Option<(u16, u16
     Some((new1, new2))
 }
 
-/// Reconnaît `movw` (T3) ou `movt` (T1) : renvoie `Some(true)` pour `movt`, `Some(false)` pour `movw`.
+/// Recognizes `movw` (T3) or `movt` (T1): returns `Some(true)` for `movt`, `Some(false)` for `movw`.
 pub fn classify_mov16(hw1: u16, hw2: u16) -> Option<bool> {
     if hw2 & 0x8000 != 0 {
         return None;
@@ -80,7 +80,7 @@ pub fn classify_mov16(hw1: u16, hw2: u16) -> Option<bool> {
     }
 }
 
-/// Constante 16 bits (`imm4:i:imm3:imm8`) d'un `movw`/`movt`.
+/// 16-bit constant (`imm4:i:imm3:imm8`) of a `movw`/`movt`.
 pub fn decode_mov16(hw1: u16, hw2: u16) -> u16 {
     let imm4 = hw1 & 0xf;
     let i = (hw1 >> 10) & 1;
@@ -89,7 +89,7 @@ pub fn decode_mov16(hw1: u16, hw2: u16) -> u16 {
     (imm4 << 12) | (i << 11) | (imm3 << 8) | imm8
 }
 
-/// Remplace la constante 16 bits d'un `movw`/`movt` en gardant le registre et l'opcode.
+/// Replaces the 16-bit constant of a `movw`/`movt`, keeping the register and the opcode.
 pub fn encode_mov16(hw1: u16, hw2: u16, value: u16) -> (u16, u16) {
     let imm4 = value >> 12;
     let i = (value >> 11) & 1;
@@ -105,17 +105,17 @@ pub fn encode_mov16(hw1: u16, hw2: u16, value: u16) -> (u16, u16) {
 mod tests {
     use super::*;
 
-    // Vecteurs produits par l'assembleur GNU pour ARM (arm-none-eabi-as 2.45) puis liés à 0x1000.
+    // Vectors produced by the GNU assembler for ARM (arm-none-eabi-as 2.45) then linked at 0x1000.
 
     #[test]
     fn decodes_bl_and_bw_like_the_gnu_assembler() {
         // 0x1000: bl 0x3026 ; 0x1004: b.w 0x3026
         assert_eq!(decode_branch_offset(0xf002, 0xf811), 0x3026 - 0x1004);
         assert_eq!(decode_branch_offset(0xf002, 0xb80f), 0x3026 - 0x1008);
-        // 0x101c: bl 0x1000 ; 0x1020: b.w 0x1000 (vers l'arrière)
+        // 0x101c: bl 0x1000 ; 0x1020: b.w 0x1000 (backwards)
         assert_eq!(decode_branch_offset(0xf7ff, 0xfff0), 0x1000 - 0x1020);
         assert_eq!(decode_branch_offset(0xf7ff, 0xbfee), 0x1000 - 0x1024);
-        // La valeur laissée par l'assembleur dans un `bl` à relocaliser est -4.
+        // The value the assembler leaves in a `bl` to relocate is -4.
         assert_eq!(decode_branch_offset(0xf7ff, 0xfffe), -4);
     }
 
@@ -130,7 +130,7 @@ mod tests {
 
     #[test]
     fn encodes_branches_like_the_gnu_assembler() {
-        // On repart d'un bl/b.w quelconque : seuls les champs immédiats doivent changer.
+        // Start from any bl/b.w: only the immediate fields must change.
         assert_eq!(
             encode_branch_offset(0xf000, 0xf800, 0x3026 - 0x1004),
             Some((0xf002, 0xf811))
@@ -156,7 +156,7 @@ mod tests {
             let (hw1, hw2) = encode_branch_offset(0xf000, 0xf800, offset).unwrap();
             assert_eq!(decode_branch_offset(hw1, hw2), offset);
             assert_eq!(classify_branch(hw1, hw2), Some(Branch::Bl));
-            offset += 2 * 4099; // pas premier avec la taille des champs, pour varier les bits
+            offset += 2 * 4099; // coprime with the field sizes, to vary the bits
         }
         for edge in [-(1 << 24), (1 << 24) - 2, 0, 2, -2] {
             let (hw1, hw2) = encode_branch_offset(0xf000, 0xb800, edge).unwrap();
@@ -180,7 +180,7 @@ mod tests {
         assert_eq!(decode_mov16(0xf240, 0x0000), 0);
         assert_eq!(decode_mov16(0xf64f, 0x7bff), 0xffff);
         assert_eq!(decode_mov16(0xf2c8, 0x0500), 0x8000);
-        // Écriture : on part d'une instruction avec la constante 0 et on retrouve celle de l'assembleur.
+        // Writing: start from an instruction with constant 0 and get the assembler's result.
         assert_eq!(encode_mov16(0xf240, 0x0300, 0xabcd), (0xf64a, 0x33cd));
         assert_eq!(encode_mov16(0xf2c0, 0x0300, 0x1234), (0xf2c1, 0x2334));
         assert_eq!(encode_mov16(0xf640, 0x0b00, 0xffff), (0xf64f, 0x7bff));
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn mov16_leaves_the_register_untouched() {
-        // movw r11, #0xffff -> on remplace la constante, le registre (bits 11:8 de hw2) reste.
+        // movw r11, #0xffff -> replace the constant, the register (bits 11:8 of hw2) stays.
         let (_, hw2) = encode_mov16(0xf64f, 0x7bff, 0x0000);
         assert_eq!(hw2 & 0x0f00, 0x0b00);
     }

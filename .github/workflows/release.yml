@@ -1,15 +1,15 @@
-# Une release s'écrit à la main sur GitHub (tag vX.Y.Z, titre, notes). Quand elle est publiée, ce workflow :
+# A release is written by hand on GitHub (tag vX.Y.Z, title, notes). When it is published, this workflow:
 #
-#   1. vérifie que le tag est la version du code (`just version` l'a écrite partout avant) ; sinon, rien n'est publié ;
-#   2. repasse toutes les vérifications ;
-#   3. joint à la release, sans toucher à son texte : le serveur `nwasabi` et l'outil `nwasabi-cli` pour chaque système,
-#      le module WebAssembly, l'émulateur web et le site de documentation (.zip), les paquets npm (.tgz), chacun avec une
-#      attestation de provenance signée (vérifiable avec `gh attestation verify`) ;
-#   4. publie la crate sur crates.io et les paquets @nwasabi/js et @nwasabi/wasm sur npm ;
-#   5. met en ligne le site de documentation (nwasabi.org) avec l'émulateur de cette version.
+#   1. checks that the tag is the version of the code (`just version` wrote it everywhere beforehand); otherwise, nothing is published;
+#   2. runs all the checks again;
+#   3. attaches to the release, without touching its text: the `nwasabi` server and the `nwasabi-cli` tool for each system,
+#      the WebAssembly module, the web emulator and the documentation site (.zip), the npm packages (.tgz), each with a
+#      signed provenance attestation (verifiable with `gh attestation verify`);
+#   4. publishes the crate on crates.io and the @nwasabi/js and @nwasabi/wasm packages on npm;
+#   5. publishes the documentation site (nwasabi.org) with the emulator of this version.
 #
-# Secrets attendus : CARGO_REGISTRY_TOKEN (crates.io) et NPM_TOKEN (npm). Une release marquée « pre-release » est publiée
-# sur npm sous l'étiquette `next` (pas `latest`) et ne remplace pas le site en ligne.
+# Expected secrets: CARGO_REGISTRY_TOKEN (crates.io) and NPM_TOKEN (npm). A release marked "pre-release" is published
+# on npm under the `next` tag (not `latest`) and does not replace the online site.
 
 name: Release
 
@@ -26,7 +26,7 @@ env:
 
 jobs:
   version:
-    name: tag et version du code
+    name: tag and code version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +49,7 @@ jobs:
       docs-ref: ${{ github.event.release.tag_name }}
 
   attach:
-    name: fichiers joints à la release
+    name: files attached to the release
     needs: [checks, artifacts]
     runs-on: ubuntu-latest
     permissions:
@@ -62,8 +62,8 @@ jobs:
           pattern: "nwasabi-*"
           path: assets
           merge-multiple: true
-      # Attestation de provenance (Sigstore) de chaque fichier : prouve qu'il sort de ce workflow, de ce dépôt et de ce tag,
-      # et n'a pas été modifié depuis. Se vérifie avec `gh attestation verify FICHIER --repo Oignontom8283/nwasabi`.
+      # Provenance attestation (Sigstore) of each file: proves that it comes from this workflow, this repository and this tag,
+      # and has not been modified since. Verified with `gh attestation verify FILE --repo Oignontom8283/nwasabi`.
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: assets/*
@@ -72,7 +72,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   crates-io:
-    name: publication crates.io
+    name: crates.io publication
     needs: attach
     runs-on: ubuntu-latest
     steps:
@@ -83,19 +83,19 @@ jobs:
         with:
           name: emulator
           path: emulator
-      # La vérification du paquet le compile : elle reprend l'émulateur déjà construit.
+      # Verifying the package builds it: it reuses the already built emulator.
       - run: cargo publish --locked
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
           NWASABI_WEB_DIR: ${{ github.workspace }}/emulator
 
   npm:
-    name: publication npm
+    name: npm publication
     needs: attach
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # provenance des paquets
+      id-token: write # provenance of the packages
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -106,7 +106,7 @@ jobs:
           pattern: "nwasabi-{js,wasm}-*.tgz"
           path: files
           merge-multiple: true
-      # Les paquets publiés sont exactement ceux joints à la release.
+      # The published packages are exactly those attached to the release.
       - name: Publication
         run: |
           channel=latest
@@ -119,7 +119,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   site:
-    name: mise en ligne du site
+    name: site publication
     if: ${{ !github.event.release.prerelease }}
     needs: attach
     runs-on: ubuntu-latest

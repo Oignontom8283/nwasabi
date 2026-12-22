@@ -1,9 +1,9 @@
-// Parité natif / WebAssembly : la même application, exécutée par le module wasm sous Node.js,
-// doit donner exactement les mêmes écrans que la version native (références de tests/golden/).
+// Native / WebAssembly parity: the same application, run by the wasm module under Node.js,
+// must give exactly the same screens as the native version (references in tests/golden/).
 //
-//   node tests/wasm/parity.mjs <dossier de .nwa>
+//   node tests/wasm/parity.mjs <folder of .nwa files>
 //
-// Sans dossier (ou sans la variable NWASABI_CORPUS), le test est ignoré.
+// Without a folder (or without the NWASABI_CORPUS variable), the test is skipped.
 
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -30,17 +30,17 @@ const check = (name, fn) => {
   }
 };
 
-// --- sans corpus : le protocole et les fichiers ---------------------------------------------
-check("help liste les commandes", () => {
+// --- without a corpus: the protocol and files ---------------------------------------------
+check("help lists the commands", () => {
   const reply = emu.call({ cmd: "help" });
   assert.ok(reply.commands.includes("fs_write"));
 });
-check("les erreurs sont des réponses", () => {
+check("errors are replies", () => {
   const reply = emu.request({ cmd: "fs_list" });
   assert.equal(reply.ok, false);
-  assert.match(reply.error, /aucun appareil/);
+  assert.match(reply.error, /no device/);
 });
-check("fichiers et réglages", () => {
+check("files and settings", () => {
   emu.call({ cmd: "new", model: "n0120" });
   emu.call({ cmd: "fs_write", name: "a.py", text: "print(1)", python: true, auto_import: true });
   assert.equal(emu.call({ cmd: "fs_list" }).files.length, 1);
@@ -50,13 +50,13 @@ check("fichiers et réglages", () => {
   assert.equal(st.device_name, "wasm");
   assert.equal(st.sram_base, 0x24000000);
 });
-check("écran noir au départ", () => {
+check("black screen at the start", () => {
   const pixels = emu.framebuffer();
   assert.equal(pixels.length, 320 * 240);
   assert.ok(pixels.every((p) => p === 0));
 });
 
-// --- avec corpus : mêmes écrans que le natif --------------------------------------------------
+// --- with a corpus: same screens as native --------------------------------------------------
 if (!corpus) {
 } else {
   const golden = new Map(
@@ -66,8 +66,8 @@ if (!corpus) {
       .map((l) => l.split("\t"))
       .map(([name, stop, frames, instructions, crc]) => [name, { stop, instructions, crc }]),
   );
-  // Applications qui s'exécutent exactement 40 M instructions sans dormir : même état final.
-  // (conway et minesweeper récents sont faits pour le N0120 : le test du corpus les y relance.)
+  // Applications that run exactly 40 M instructions without sleeping: same final state.
+  // (recent conway and minesweeper are made for the N0120: the corpus test reruns them there.)
   const apps = [
     ["sierpinski", "n0110"],
     ["mandelbrot", "n0110"],
@@ -78,15 +78,15 @@ if (!corpus) {
   for (const [name, model] of apps) {
     const file = readdirSync(corpus).find((f) => f.startsWith(name));
     if (!file) continue;
-    check(`parité écran ${name}`, () => {
+    check(`screen parity ${name}`, () => {
       const nwa = readFileSync(join(corpus, file));
       emu.call({ cmd: "load", model, nwa: toBase64(nwa) });
       emu.call({ cmd: "run", instructions: 40_000_000 });
       const crc = emu.call({ cmd: "screen" }).crc32;
-      assert.equal(crc, golden.get(name).crc, "empreinte de l'écran différente du natif");
+      assert.equal(crc, golden.get(name).crc, "screen fingerprint differs from native");
     });
   }
-  check("capture : pixels RGBA bruts", () => {
+  check("capture: raw RGBA pixels", () => {
     const rgba = fromBase64(emu.call({ cmd: "screen", rgba: true }).rgba);
     assert.equal(rgba.length, 320 * 240 * 4);
   });

@@ -1,5 +1,5 @@
-// Les fichiers de langue de l'interface web : mêmes clés partout, aucun texte vide, et toutes les clés
-// écrites en dur dans le code (`t("…")`) existent.
+// The web UI's language files: same keys everywhere, no empty text, and every key
+// hard-coded in the code (`t("...")`) exists.
 //
 //   node tests/web/locales.mjs
 
@@ -21,17 +21,17 @@ const all = new Set(codes.flatMap((c) => Object.keys(locales[c])));
 for (const key of all) {
   for (const code of codes) {
     const text = locales[code][key];
-    if (text === undefined) problems.push(`${code} : clé manquante « ${key} »`);
-    else if (String(text).trim() === "") problems.push(`${code} : texte vide « ${key} »`);
+    if (text === undefined) problems.push(`${code}: missing key \`${key}\``);
+    else if (String(text).trim() === "") problems.push(`${code}: empty text \`${key}\``);
   }
 }
-// Les paramètres {nom} doivent être les mêmes dans toutes les langues.
+// The {name} parameters must be the same in all languages.
 for (const key of all) {
   const params = codes.map((c) => [...String(locales[c][key] ?? "").matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(","));
-  if (new Set(params).size > 1) problems.push(`paramètres différents pour « ${key} » : ${params.join(" | ")}`);
+  if (new Set(params).size > 1) problems.push(`different parameters for \`${key}\`: ${params.join(" | ")}`);
 }
 
-// Clés utilisées dans le code : `t("a.b")`, `t('a.b')` ; les clés construites (`t(\`a.${x}\`)`) ne sont pas vérifiées.
+// Keys used in the code: `t("a.b")`, `t('a.b')`; built keys (`t(\`a.${x}\`)`) are not checked.
 const files = [];
 const walk = (dir) => {
   for (const name of readdirSync(dir)) {
@@ -45,21 +45,23 @@ const used = new Set();
 for (const file of files) {
   for (const m of readFileSync(file, "utf8").matchAll(/\bt\(\s*["']([\w.]+)["']/g)) used.add(m[1]);
 }
-for (const key of used) if (!all.has(key)) problems.push(`utilisée mais absente des langues : « ${key} »`);
+for (const key of used) if (!all.has(key)) problems.push(`used but missing from the languages: \`${key}\``);
 
-// Les clés que personne n'utilise : écrites en dur quelque part (n'importe quel guillemet), ou couvertes par une clé construite
-// (`a.b.${x}`, `${base}Hint`). Les autres sont à retirer des fichiers de langue.
+// Keys that nobody uses: hard-coded somewhere (any quote), or covered by a built key
+// (`a.b.${x}`, `${base}Hint`). The others are to be removed from the language files.
 const source = files.map((f) => readFileSync(f, "utf8")).join("\n");
 const prefixes = [...source.matchAll(/[`"']([\w.]+?)\.?\$\{/g)].map((m) => m[1]);
 const suffixes = [...source.matchAll(/\}(\w+)`/g)].map((m) => m[1]);
+// Groups read as a whole object, not key by key: `asm` (the tooltips of thumbDocs.ts, in AsmTable.vue).
+prefixes.push("asm");
 for (const key of all) {
   const written = source.includes(`"${key}"`) || source.includes(`'${key}'`) || source.includes(`\`${key}\``);
   const built = prefixes.some((p) => key === p || key.startsWith(`${p}.`)) || suffixes.some((s) => key.endsWith(s));
-  if (!written && !built) problems.push(`clé inutilisée : « ${key} » (à retirer des fichiers de langue)`);
+  if (!written && !built) problems.push(`unused key: \`${key}\` (remove it from the language files)`);
 }
 
 if (problems.length) {
   console.log(problems.join("\n"));
   process.exit(1);
 }
-console.log(`ok   ${all.size} textes, ${codes.length} langues (${codes.join(", ")}), ${used.size} clés utilisées dans le code`);
+console.log(`ok   ${all.size} texts, ${codes.length} languages (${codes.join(", ")}), ${used.size} keys used in the code`);

@@ -1,4 +1,4 @@
-// L'avance image par image du lecteur (en pause), avec une application de test committée (pas de corpus nécessaire).
+// The player's frame-by-frame advance (when paused), with a committed test application (no corpus needed).
 //
 //   node tests/wasm/step.mjs
 
@@ -13,17 +13,17 @@ const wasm = readFileSync(process.env.NWASABI_WASM ?? join(root, "target/wasm32-
 const nwa = new Uint8Array(readFileSync(join(root, "tests/apps/bin/keys.nwa")));
 
 const player = await Player.create(wasm, { scheduler: { now: () => 0, request: () => 0, cancel: () => {} } });
-assert.equal(player.stepFrame(), false, "sans application, rien n'avance");
+assert.equal(player.stepFrame(), false, "without an application, nothing advances");
 assert.ok(player.load(nwa, "keys"));
 player.stop();
 const frames = player.state.frames;
 const time = player.time();
 assert.equal(player.stepFrame(), true);
-assert.equal(player.state.frames, frames + 1, "une image de plus");
+assert.equal(player.state.frames, frames + 1, "one more frame");
 const elapsed = player.time() - time;
-assert.ok(elapsed >= 1000 / 60 - 0.5 && elapsed < 40, `1/60 s passe pour l'application (${elapsed} ms)`);
+assert.ok(elapsed >= 1000 / 60 - 0.5 && elapsed < 40, `1/60 s passes for the application (${elapsed} ms)`);
 player.stepFrame();
 player.stepFrame();
-assert.equal(player.state.frames, frames + 3, "trois images après trois pas");
-assert.equal(player.state.running, false, "la simulation reste en pause");
-console.log("ok   l'avance image par image : une image et 1/60 s par pas, simulation en pause");
+assert.equal(player.state.frames, frames + 3, "three frames after three steps");
+assert.equal(player.state.running, false, "the simulation stays paused");
+console.log("ok   frame-by-frame advance: one frame and 1/60 s per step, simulation paused");

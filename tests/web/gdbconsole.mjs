@@ -1,4 +1,4 @@
-// La console de commandes à la GDB (web/src/gdbConsole.ts), contre un module simulé.
+// The GDB-style command console (web/src/gdbConsole.ts), against a simulated module.
 //
 //   node tests/web/gdbconsole.mjs
 
@@ -18,7 +18,7 @@ for (const name of ["util", "gdbConsole"]) {
 }
 const { runCommand } = await import(pathToFileURL(join(dir, "gdbConsole.mjs")).href);
 
-// Un module simulé : registres, quelques octets à 0x20000000, une fonction `main` à 0x90000100.
+// A simulated module: registers, a few bytes at 0x20000000, a `main` function at 0x90000100.
 const memory = new Uint8Array(64).map((_, i) => i);
 const state = { regs: { r: [1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0], sp: 0x20000000, lr: 0x90000201, pc: 0x90000100, xpsr: 0x01000000 }, breaks: [], watches: [], running: false, steps: 0 };
 const backend = {
@@ -45,17 +45,17 @@ const backend = {
 };
 const run = (line) => runCommand(line, backend);
 
-assert.match((await run("help"))[0], /Commandes/);
-assert.deepEqual(await run("break main"), ["Point d'arrêt à 0x90000100 <main>"]);
-assert.deepEqual(await run("b 0x90000110"), ["Point d'arrêt à 0x90000110 <main+16>"]);
-assert.deepEqual(await run("break main+8 if r0 == 5"), ["Point d'arrêt à 0x90000108 <main+8> si r0 == 5"]);
+assert.match((await run("help"))[0], /Commands/);
+assert.deepEqual(await run("break main"), ["Breakpoint at 0x90000100 <main>"]);
+assert.deepEqual(await run("b 0x90000110"), ["Breakpoint at 0x90000110 <main+16>"]);
+assert.deepEqual(await run("break main+8 if r0 == 5"), ["Breakpoint at 0x90000108 <main+8> if r0 == 5"]);
 assert.deepEqual(state.lastCondition, { register: "r0", op: "==", value: 5 });
 assert.match((await run("break main if r0 ~ 5"))[0], /condition/);
 state.breaks.pop();
 assert.equal((await run("info breakpoints")).length, 2);
-assert.deepEqual(await run("delete main"), ["Point d'arrêt à 0x90000100 retiré."]);
-assert.deepEqual(await run("delete 0x1"), ["Pas de point d'arrêt à 0x00000001."]);
-assert.deepEqual(await run("delete"), ["1 point(s) d'arrêt retiré(s)."]);
+assert.deepEqual(await run("delete main"), ["Breakpoint at 0x90000100 removed."]);
+assert.deepEqual(await run("delete 0x1"), ["No breakpoint at 0x00000001."]);
+assert.deepEqual(await run("delete"), ["1 breakpoint(s) removed."]);
 assert.deepEqual(await run("x/4xw $sp"), ["0x20000000:\t0x03020100\t0x07060504\t0x0b0a0908\t0x0f0e0d0c"]);
 assert.deepEqual(await run("x/3xb 0x20000001"), ["0x20000001:\t0x01\t0x02\t0x03"]);
 assert.deepEqual(await run("x/2dh 0x20000000"), ["0x20000000:\t256\t770"]);
@@ -70,21 +70,21 @@ assert.deepEqual(await run("bt"), ["#0  0x90000104 in main+0x4", "#1  0x90000300
 assert.deepEqual(await run("si"), ["0x90000102 <main+2>"]);
 assert.equal(state.steps, 1);
 assert.deepEqual(await run("stepi 3"), ["0x90000108 <main+8>"]);
-assert.match((await run("watch 0x20000010 8"))[0], /Point d'observation 7/);
-assert.deepEqual(await run("info watchpoints"), ["7\twrite\t0x20000010 +8\tinterrompt"]);
+assert.match((await run("watch 0x20000010 8"))[0], /Hardware watchpoint 7/);
+assert.deepEqual(await run("info watchpoints"), ["7\twrite\t0x20000010 +8\tstops"]);
 assert.match((await run("disassemble main 2"))[0], /^ {3}0x90000100:\tbx lr$/);
-assert.match((await run("frobnicate"))[0], /commande inconnue/);
-assert.match((await run("p $nope"))[0], /registre inconnu/);
-assert.match((await run("break unknown_fn"))[0], /symbole inconnu/);
-assert.match((await run("x/4x"))[0], /adresse attendu/);
-assert.match((await run("info line"))[0], /informations de débogage/);
+assert.match((await run("frobnicate"))[0], /Undefined command/);
+assert.match((await run("p $nope"))[0], /unknown register/);
+assert.match((await run("break unknown_fn"))[0], /No symbol/);
+assert.match((await run("x/4x"))[0], /address expected/);
+assert.match((await run("info line"))[0], /debug information/);
 assert.deepEqual(await run(""), []);
 state.running = true;
-assert.match((await run("stepi"))[0], /tapez « pause »/);
-console.log("ok   console GDB : points, mémoire, registres, pas-à-pas, erreurs");
+assert.match((await run("stepi"))[0], /type `pause`/);
+console.log("ok   GDB console: breakpoints, memory, registers, stepping, errors");
 
 state.running = false;
-// ---- avec les informations de débogage du code source ----------------------------------------------------------
+// ---- with the source-level debug information ----------------------------------------------------------
 const lines = ["#include <x.h>", "int add(int a, int b) {", "  int sum = a + b;", "  return sum;", "}", "int main(void) {", "  return add(2, 3);", "}"];
 const code = { frame: 0, steps: [], assigned: null, watches: [], stepped: false };
 const sourceBackend = {
@@ -100,11 +100,11 @@ const sourceBackend = {
       case "eval":
         if (req.expr === "sum") return { ok: true, type: "int", value: "5", address: 0x2000ff00, size: 4 };
         if (req.expr === "a + b") return { ok: true, type: "int", value: "5", size: 4 };
-        return { ok: false, error: `symbole inconnu : ${req.expr}` };
+        return { ok: false, error: `unknown symbol: ${req.expr}` };
       case "break_line": return { ok: true, line: req.line < 2 ? 2 : req.line, addresses: [0x90000104] };
-      case "break_function": return req.name === "add" ? { ok: true, address: 0x90000108, line: 3, path: "src/app.c", function: "add" } : { ok: false, error: "fonction inconnue" };
+      case "break_function": return req.name === "add" ? { ok: true, address: 0x90000108, line: 3, path: "src/app.c", function: "add" } : { ok: false, error: "unknown function" };
       case "step_source": code.steps.push(req.mode); code.stepped = true; return { ok: true, function: "main", path: "src/app.c", line: 7, pc: 0x90000150 };
-      case "ptype": return req.expr === "Point" ? { ok: true, type: "struct Point {\n    int x;\n} /* 4 octets */" } : { ok: true, type: "int" };
+      case "ptype": return req.expr === "Point" ? { ok: true, type: "struct Point {\n    int x;\n} /* 4 bytes */" } : { ok: true, type: "int" };
       case "assign": code.assigned = req; return { ok: true };
       case "globals": return { ok: true, globals: [{ name: "counter", type: "int", value: "7" }] };
       case "watch": code.watches.push(req); return { ok: true, id: 9 };
@@ -113,41 +113,41 @@ const sourceBackend = {
   },
 };
 const src = (line) => runCommand(line, sourceBackend);
-assert.deepEqual(await src("break src/app.c:3"), ["Point d'arrêt à src/app.c:3 (0x90000104)"]);
-assert.deepEqual(await src("b 1"), ["Point d'arrêt à src/app.c:2 (0x90000104)"], "une ligne sans code se pose sur la suivante");
-assert.match((await src("break add"))[0], /Point d'arrêt à 0x90000108, src\/app.c:3 \(add\)/);
-assert.match((await src("break nowhere.c:3"))[0], /fichier inconnu/);
+assert.deepEqual(await src("break src/app.c:3"), ["Breakpoint at src/app.c:3 (0x90000104)"]);
+assert.deepEqual(await src("b 1"), ["Breakpoint at src/app.c:2 (0x90000104)"], "a line without code lands on the next one");
+assert.match((await src("break add"))[0], /Breakpoint at 0x90000108, src\/app.c:3 \(add\)/);
+assert.match((await src("break nowhere.c:3"))[0], /unknown file/);
 const listing = await src("list");
-assert.equal(listing[0], "src/app.c :");
-assert.match(listing[3], /^=> {1}\s*3\t {2}int sum = a \+ b;$/, "la ligne en cours est marquée");
-assert.deepEqual((await src("list 6")).slice(0, 2), ["src/app.c :", "      1\t#include <x.h>"]);
+assert.equal(listing[0], "src/app.c:");
+assert.match(listing[3], /^=> {1}\s*3\t {2}int sum = a \+ b;$/, "the current line is marked");
+assert.deepEqual((await src("list 6")).slice(0, 2), ["src/app.c:", "      1\t#include <x.h>"]);
 assert.deepEqual(await src("step"), ["main () at src/app.c:7", "7\t  return add(2, 3);"]);
 assert.deepEqual(await src("next"), ["main () at src/app.c:7", "7\t  return add(2, 3);"]);
 assert.deepEqual(code.steps, ["into", "over"]);
-assert.match((await src("finish"))[0], /Exécuté jusqu'au retour : main \(\) at src\/app.c:7/);
+assert.match((await src("finish"))[0], /Run till exit: main \(\) at src\/app.c:7/);
 assert.deepEqual(code.steps.at(-1), "out");
 code.stepped = false;
 assert.deepEqual(await src("print sum"), ["$1 = 5"]);
 assert.deepEqual(await src("p a + b"), ["$2 = 5"]);
-assert.match((await src("print nothing"))[0], /symbole inconnu/);
-assert.deepEqual(await src("p $r0+4"), ["5 (0x5)"], "une expression de registre retombe sur l'évaluation d'adresse");
-assert.deepEqual(await src("ptype Point"), ["type = struct Point {\n    int x;\n} /* 4 octets */"]);
+assert.match((await src("print nothing"))[0], /No symbol/);
+assert.deepEqual(await src("p $r0+4"), ["5 (0x5)"], "a register expression falls back to address evaluation");
+assert.deepEqual(await src("ptype Point"), ["type = struct Point {\n    int x;\n} /* 4 bytes */"]);
 assert.deepEqual(await src("whatis sum"), ["type = int"]);
 assert.deepEqual(await src("info locals"), ["sum = 5"]);
 assert.deepEqual(await src("info args"), ["a = 2", "b = 3"]);
-assert.deepEqual(await src("info source"), ["Fichier courant : src/app.c", "  src/app.c"]);
-assert.match((await src("info frame"))[0], /Cadre 0 : add \(a=2, b=3\) at src\/app.c:3/);
+assert.deepEqual(await src("info source"), ["Current source file is src/app.c", "  src/app.c"]);
+assert.match((await src("info frame"))[0], /Frame 0: add \(a=2, b=3\) at src\/app.c:3/);
 assert.deepEqual(await src("bt"), ["#0  0x90000110 in add (a=2, b=3) at src/app.c:3", "#1  0x90000150 in main () at src/app.c:7"]);
 assert.match((await src("up"))[0], /^#1 {2}0x90000150 in main/);
 assert.equal(code.frame, 1);
-assert.match((await src("up"))[0], /pas de cadre 2/);
+assert.match((await src("up"))[0], /no frame 2/);
 assert.match((await src("down"))[0], /^#0 {2}0x90000110 in add/);
 assert.match((await src("frame 1"))[1], /^7\t/);
 code.frame = 0;
 assert.deepEqual(await src("set var sum = 9"), ["sum = 9"]);
 assert.equal(code.assigned.expr, "sum");
 assert.equal(code.assigned.value, 9);
-assert.match((await src("watch sum"))[0], /Point d'observation 9 : sum \(0x2000ff00, 4 octets, write/);
+assert.match((await src("watch sum"))[0], /Hardware watchpoint 9: sum \(0x2000ff00, 4 bytes, write/);
 assert.deepEqual(code.watches[0], { cmd: "watch", address: 0x2000ff00, length: 4, kind: "write", stop: true });
 assert.deepEqual(await src("info variables"), ["int counter = 7"]);
-console.log("gdbconsole : ok");
+console.log("gdbconsole: ok");

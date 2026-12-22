@@ -1,9 +1,9 @@
-//! La commande `help` : la liste des commandes du protocole.
+//! The `help` command: the list of the protocol's commands.
 
 use super::Reply;
 use crate::json::{Value, ValueExt};
 
-/// Les commandes connues, dans l'ordre où `help` les rend.
+/// The known commands, in the order `help` returns them.
 pub(super) const COMMANDS: &[&str] = &[
     "new",
     "load",
@@ -72,7 +72,7 @@ pub(super) const COMMANDS: &[&str] = &[
     "export_elf",
 ];
 
-/// La commande `help`.
+/// The `help` command.
 pub(super) fn help() -> Reply {
     Ok(Value::object().with("commands", COMMANDS.to_vec()))
 }

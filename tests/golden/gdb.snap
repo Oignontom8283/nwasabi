@@ -80,7 +80,7 @@ source: tests/support/mod.rs
 < OK
 > vCont;s
 < S05
-> inconnu
+> unknown
 < 
 > D
 < OK

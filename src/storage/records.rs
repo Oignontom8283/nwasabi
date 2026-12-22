@@ -1,48 +1,48 @@
-//! Le contenu du tampon du système de fichiers : une suite d'enregistrements.
+//! The contents of the filesystem buffer: a sequence of records.
 //!
 //! ```text
-//! enregistrement = [taille u16][nom complet, terminé par un zéro][corps]
-//! taille         = 2 + longueur du nom + 1 + longueur du corps   (elle compte ses propres 2 octets)
-//! fin            = une taille égale à 0
+//! record = [size u16][full name, zero-terminated][body]
+//! size   = 2 + length of the name + 1 + length of the body   (it counts its own 2 bytes)
+//! end    = a size equal to 0
 //! ```
 //!
-//! Ces fonctions travaillent sur une copie du tampon (un `&[u8]`) : elles n'ont aucun accès à la
-//! mémoire de l'appareil, ce qui les rend faciles à tester. Elles ne s'appuient sur aucun index
-//! gardé en mémoire : le tampon est relu à chaque opération, car l'application émulée peut l'avoir
-//! modifié, voire abîmé.
+//! These functions work on a copy of the buffer (a `&[u8]`): they have no access to the
+//! device's memory, which makes them easy to test. They rely on no index
+//! kept in memory: the buffer is read again at each operation, because the emulated app may have
+//! modified it, or even damaged it.
 
 use super::FsError;
 
-/// Taille minimale d'un enregistrement : sa taille (2), un nom d'au moins un caractère et son zéro.
+/// Minimum size of a record: its size field (2), a name of at least one character and its zero.
 const MIN_RECORD: usize = 4;
-/// Octets réservés à la marque de fin.
+/// Bytes reserved for the end marker.
 const END_MARK: usize = 2;
 
-/// Un enregistrement trouvé dans le tampon.
+/// A record found in the buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Record {
-    /// Position de l'enregistrement dans le tampon.
+    /// Position of the record in the buffer.
     pub offset: usize,
-    /// Taille de l'enregistrement entier, en-tête compris.
+    /// Size of the whole record, header included.
     pub size: usize,
     pub name: String,
-    /// Position du corps dans le tampon.
+    /// Position of the body in the buffer.
     pub body_offset: usize,
     pub body_len: usize,
 }
 
-/// Résultat de la lecture d'un tampon.
+/// Result of reading a buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parsed {
     pub records: Vec<Record>,
-    /// Octets occupés, marque de fin comprise (ou jusqu'à l'endroit où le tampon est abîmé).
+    /// Bytes used, end marker included (or up to where the buffer is damaged).
     pub used: usize,
-    /// Position où le tampon cesse d'être lisible, s'il l'est.
+    /// Position where the buffer stops being readable, if it does.
     pub corrupt_at: Option<usize>,
 }
 
-/// Lit tous les enregistrements. Une structure abîmée n'est pas une erreur : on rend ce qui a pu
-/// être lu avant, et la position du problème.
+/// Reads all the records. A damaged structure is not an error: we return what could be
+/// read before it, and the position of the problem.
 pub fn parse(buffer: &[u8]) -> Parsed {
     let mut records = Vec::new();
     let mut offset = 0;
@@ -83,7 +83,7 @@ pub fn parse(buffer: &[u8]) -> Parsed {
     }
 }
 
-/// Vérifie qu'un nom complet (`nom.extension`) est acceptable.
+/// Checks that a full name (`name.extension`) is acceptable.
 pub fn check_name(name: &str) -> Result<(), FsError> {
     let dot = name.rfind('.');
     let ok = !name.is_empty()
@@ -119,7 +119,7 @@ fn encode(name: &str, body: &[u8]) -> Result<Vec<u8>, FsError> {
     Ok(out)
 }
 
-/// Reconstruit un tampon de `capacity` octets : `head`, `middle`, `tail`, marque de fin, zéros.
+/// Rebuilds a buffer of `capacity` bytes: `head`, `middle`, `tail`, end marker, zeros.
 fn assemble(capacity: usize, parts: [&[u8]; 3]) -> Result<Vec<u8>, FsError> {
     let used: usize = parts.iter().map(|p| p.len()).sum::<usize>() + END_MARK;
     if used > capacity {
@@ -137,14 +137,14 @@ fn assemble(capacity: usize, parts: [&[u8]; 3]) -> Result<Vec<u8>, FsError> {
     Ok(out)
 }
 
-/// Corps du fichier `name`.
+/// Body of the file `name`.
 pub fn read(buffer: &[u8], name: &str) -> Result<Vec<u8>, FsError> {
     let parsed = parse(buffer);
     let record = find(&parsed, name).ok_or_else(|| FsError::NotFound(name.to_owned()))?;
     Ok(buffer[record.body_offset..record.body_offset + record.body_len].to_vec())
 }
 
-/// Crée le fichier à la fin, ou remplace son corps en gardant sa place. Rend le nouveau tampon.
+/// Creates the file at the end, or replaces its body keeping its place. Returns the new buffer.
 pub fn write(buffer: &[u8], name: &str, body: &[u8]) -> Result<Vec<u8>, FsError> {
     check_name(name)?;
     let parsed = parse(buffer);
@@ -166,7 +166,7 @@ pub fn write(buffer: &[u8], name: &str, body: &[u8]) -> Result<Vec<u8>, FsError>
     }
 }
 
-/// Supprime le fichier : les suivants remontent. Rend le nouveau tampon.
+/// Deletes the file: the following ones move up. Returns the new buffer.
 pub fn remove(buffer: &[u8], name: &str) -> Result<Vec<u8>, FsError> {
     let parsed = parse(buffer);
     require_sound(&parsed)?;
@@ -181,7 +181,7 @@ pub fn remove(buffer: &[u8], name: &str) -> Result<Vec<u8>, FsError> {
     )
 }
 
-/// Change le nom d'un fichier en gardant sa place et son corps.
+/// Renames a file keeping its place and its body.
 pub fn rename(buffer: &[u8], from: &str, to: &str) -> Result<Vec<u8>, FsError> {
     check_name(to)?;
     let parsed = parse(buffer);
@@ -227,7 +227,7 @@ mod tests {
     #[test]
     fn records_have_the_documented_layout() {
         let b = write(&empty(), "a.py", b"xy").unwrap();
-        // taille = 2 + 4 + 1 + 2 = 9
+        // size = 2 + 4 + 1 + 2 = 9
         assert_eq!(&b[..9], [9, 0, b'a', b'.', b'p', b'y', 0, b'x', b'y']);
         assert_eq!(&b[9..11], [0, 0]);
         let p = parse(&b);
@@ -263,7 +263,7 @@ mod tests {
         );
         b = remove(&b, "c.txt").unwrap();
         assert_eq!(names(&b), ["b.py"]);
-        // enregistrement b.py : 2 + 4 + 1 + 1 octets, plus la marque de fin
+        // record b.py: 2 + 4 + 1 + 1 bytes, plus the end marker
         assert_eq!(parse(&b).used, 8 + 2);
         assert_eq!(remove(&b, "zz.py"), Err(FsError::NotFound("zz.py".into())));
     }
@@ -280,7 +280,7 @@ mod tests {
         let b = write(&empty(), "a.py", &[7; 40]).unwrap();
         let err = write(&b, "b.py", &[8; 40]).unwrap_err();
         assert!(matches!(err, FsError::NoSpace { .. }));
-        // Exactement plein : 2 (marque de fin) de réserve.
+        // Exactly full: 2 (end marker) in reserve.
         let full = write(&empty(), "a.py", &[1; SIZE - 2 - 2 - 5]).unwrap();
         assert_eq!(parse(&full).used, SIZE);
         assert!(write(&empty(), "a.py", &[1; SIZE - 2 - 2 - 4]).is_err());
@@ -302,7 +302,7 @@ mod tests {
         let mut b = write(&empty(), "a.py", b"A").unwrap();
         b = write(&b, "b.py", b"B").unwrap();
         let second = parse(&b).records[1].offset;
-        b[second] = 0xff; // taille absurde
+        b[second] = 0xff; // absurd size
         b[second + 1] = 0xff;
         let p = parse(&b);
         assert_eq!(p.corrupt_at, Some(second));
@@ -313,12 +313,12 @@ mod tests {
             Err(FsError::Corrupt { offset: second })
         );
 
-        // Un nom sans zéro final.
+        // A name without a final zero.
         let c = [6, 0, b'a', b'b', b'c', b'd', 0, 0];
         assert_eq!(parse(&c).corrupt_at, Some(0));
-        // Une taille trop petite.
+        // A size that is too small.
         assert_eq!(parse(&[3, 0, 1, 0]).corrupt_at, Some(0));
-        // Un tampon sans marque de fin.
+        // A buffer without an end marker.
         assert_eq!(parse(&[]).corrupt_at, Some(0));
     }
 

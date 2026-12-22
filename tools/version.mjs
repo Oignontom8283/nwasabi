@@ -1,14 +1,14 @@
-// Le numéro de version du projet, écrit à plusieurs endroits qui doivent rester d'accord : la crate (`Cargo.toml`,
-// `Cargo.lock`), les quatre paquets npm de l'espace de travail (`package.json`, `package-lock.json`) et les exemples de
-// la documentation qui le citent.
+// The project's version number, written in several places that must stay in agreement: the crate (`Cargo.toml`,
+// `Cargo.lock`), the four npm packages of the workspace (`package.json`, `package-lock.json`) and the
+// documentation examples that quote it.
 //
-//   node tools/version.mjs check              vérifie que tous les endroits ont la même version (code 1 sinon)
-//   node tools/version.mjs check --tag v1.2.0 vérifie aussi qu'elle est celle du tag (avec ou sans `v`)
-//   node tools/version.mjs current            affiche la version
-//   node tools/version.mjs bump <niveau>      passe à la version suivante partout et l'affiche ;
-//                                             niveau : patch (ou fix), minor, major, ou une version X.Y.Z
+//   node tools/version.mjs check              checks that all places have the same version (exit code 1 otherwise)
+//   node tools/version.mjs check --tag v1.2.0 also checks that it is the tag's (with or without `v`)
+//   node tools/version.mjs current            prints the version
+//   node tools/version.mjs bump <level>       moves to the next version everywhere and prints it;
+//                                             level: patch (or fix), minor, major, or an X.Y.Z version
 //
-// `just version` s'en sert pour changer de version (voir le justfile). Rien ici ne lance git ni cargo.
+// `just version` uses it to change version (see the justfile). Nothing here runs git or cargo.
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,14 +18,14 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
 const write = (path, text) => writeFileSync(join(root, path), text);
 
-/** Les paquets npm de l'espace de travail : leur `package.json` et leur entrée dans `package-lock.json`. */
+/** The workspace's npm packages: their `package.json` and their entry in `package-lock.json`. */
 const WORKSPACES = ["packages/js", "packages/wasm", "web", "docs"];
-/** Les pages de la documentation dont l'exemple cite la version (`"created_by": "nwasabi 1.0.0"`). */
+/** The documentation pages whose example quotes the version (`"created_by": "nwasabi 1.0.0"`). */
 const DOC_EXAMPLES = ["fr", "en"].flatMap((lang) => [`docs/${lang}/reference/formats/nds.md`, `docs/${lang}/reference/formats/nrp.md`]);
 
 const SEMVER = /^\d+\.\d+\.\d+$/;
 
-/** Chaque endroit : comment y lire la version, et comment l'y écrire. */
+/** Each place: how to read the version there, and how to write it. */
 const places = [
   {
     name: "Cargo.toml",
@@ -40,7 +40,7 @@ const places = [
   ...WORKSPACES.map((dir) => ({
     name: `${dir}/package.json`,
     get: () => JSON.parse(read(`${dir}/package.json`)).version,
-    // Le texte est modifié en place (pas réécrit depuis le JSON) : l'ordre et la mise en forme restent ceux du fichier.
+    // The text is modified in place (not rewritten from the JSON): the order and formatting stay those of the file.
     set: (v) => write(`${dir}/package.json`, read(`${dir}/package.json`).replace(/("version":\s*")[^"]+(")/, `$1${v}$2`)),
   })),
   ...WORKSPACES.map((dir) => ({
@@ -59,25 +59,25 @@ const places = [
   })),
 ];
 
-/** La version de chaque endroit ; arrête tout si l'un d'eux est introuvable. */
+/** The version of each place; stops everything if one of them cannot be found. */
 function versions() {
   return places.map((place) => {
     const version = place.get();
-    if (!version) fail(`${place.name} : version introuvable`);
+    if (!version) fail(`${place.name}: version not found`);
     return { name: place.name, version };
   });
 }
 
-/** La version commune, ou la liste des désaccords. */
+/** The common version, or the list of disagreements. */
 function common() {
   const found = versions();
   const reference = found[0].version;
   const different = found.filter((f) => f.version !== reference);
   if (different.length) {
     const lines = found.map((f) => `  ${f.version.padEnd(12)} ${f.name}`).join("\n");
-    fail(`les versions ne sont pas toutes les mêmes :\n${lines}\nCorriger à la main, ou repartir d'un état cohérent et utiliser « just version ».`);
+    fail(`the versions are not all the same:\n${lines}\nFix by hand, or start again from a consistent state and use \`just version\`.`);
   }
-  if (!SEMVER.test(reference)) fail(`version « ${reference} » : trois nombres séparés par des points attendus (1.2.3)`);
+  if (!SEMVER.test(reference)) fail(`version \`${reference}\`: three numbers separated by dots expected (1.2.3)`);
   return reference;
 }
 
@@ -92,14 +92,14 @@ function next(version, level) {
     case "major":
       return `${major + 1}.0.0`;
     default:
-      // Une version explicite (X.Y.Z), pour sauter à un numéro précis.
+      // An explicit version (X.Y.Z), to jump to a specific number.
       if (/^\d+\.\d+\.\d+$/.test(level ?? "")) return level;
-      fail(`niveau « ${level ?? ""} » : patch (ou fix), minor, major ou une version X.Y.Z attendu`);
+      fail(`level \`${level ?? ""}\`: patch (or fix), minor, major or an X.Y.Z version expected`);
   }
 }
 
 function fail(message) {
-  console.error(`version : ${message}`);
+  console.error(`version: ${message}`);
   process.exit(1);
 }
 
@@ -110,15 +110,15 @@ if (command === "current") {
   const version = common();
   const tagIndex = args.indexOf("--tag");
   if (tagIndex >= 0) {
-    const tag = args[tagIndex + 1] ?? fail("--tag demande un nom de tag");
-    if (tag.replace(/^v/, "") !== version) fail(`le tag ${tag} ne correspond pas à la version du code, ${version}`);
+    const tag = args[tagIndex + 1] ?? fail("--tag needs a tag name");
+    if (tag.replace(/^v/, "") !== version) fail(`tag ${tag} does not match the code's version, ${version}`);
   }
-  console.log(`version ${version} : tous les endroits sont d'accord${tagIndex >= 0 ? ", et le tag aussi" : ""}`);
+  console.log(`version ${version}: all places agree${tagIndex >= 0 ? ", and so does the tag" : ""}`);
 } else if (command === "bump") {
   const target = next(common(), args[0]);
   for (const place of places) place.set(target);
-  if (common() !== target) fail("la nouvelle version n'a pas été écrite partout");
+  if (common() !== target) fail("the new version was not written everywhere");
   console.log(target);
 } else {
-  fail("commande attendue : check [--tag TAG], current ou bump <patch|fix|minor|major|X.Y.Z>");
+  fail("expected command: check [--tag TAG], current or bump <patch|fix|minor|major|X.Y.Z>");
 }

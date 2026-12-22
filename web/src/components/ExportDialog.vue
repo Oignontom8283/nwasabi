@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Fenêtre qui enregistre une zone de mémoire dans un fichier : en octets bruts, ou en texte hexadécimal.
+// Window that saves a memory area to a file: as raw bytes, or as hexadecimal text.
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";

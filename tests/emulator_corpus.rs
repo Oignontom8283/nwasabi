@@ -1,10 +1,10 @@
-//! Lance chaque application du corpus dans l'émulateur, sans aucune touche appuyée, et vérifie :
-//! (1) qu'aucune ne s'arrête sur une faute d'émulation (instruction inconnue, appel système
-//! inconnu, accès mémoire invalide) ; (2) que l'écran obtenu après un nombre fixe d'instructions
-//! est toujours le même (références dans `tests/golden/screens.tsv`).
+//! Runs each corpus application in the emulator, with no key pressed, and checks:
+//! (1) that none stops on an emulation fault (unknown instruction, unknown system call,
+//! invalid memory access); (2) that the screen obtained after a fixed number of instructions
+//! is always the same (references in `tests/golden/screens.tsv`).
 //!
-//! Les applications qui réclament des données externes (ROM de jeu…) en reçoivent un jeu vide :
-//! elles peuvent alors se terminer ou échouer, ce qui est attendu.
+//! Applications that ask for external data (game ROMs...) receive an empty one:
+//! they can then end or fail, which is expected.
 
 mod support;
 
@@ -25,12 +25,12 @@ struct Outcome {
     needed_data: bool,
 }
 
-/// Exécute l'application jusqu'à sa fin, une attente d'événement ou le budget d'instructions.
+/// Runs the application until its end, an event wait or the instruction budget.
 fn run_app(model: Model, nwa: &[u8]) -> Outcome {
-    let mut emu = Emulator::new(model).expect("appareil");
+    let mut emu = Emulator::new(model).expect("device");
     let needed_data = emu.install_nwa(nwa, None).is_err();
     if needed_data {
-        let mut again = Emulator::new(model).expect("appareil");
+        let mut again = Emulator::new(model).expect("device");
         again.install_nwa(nwa, Some(&[])).expect("installation");
         emu = again;
     }
@@ -87,7 +87,7 @@ fn corpus_apps_run_and_draw_the_same_screen() {
     let mut failures = Vec::new();
     for (name, nwa) in &apps {
         let mut outcome = run_app(Model::N0110, nwa);
-        // Une application faite pour le N0120 sonde la RAM à 0x24000000, absente du N0110.
+        // An application made for the N0120 probes the RAM at 0x24000000, absent from the N0110.
         if matches!(outcome.stop, RunStop::Fault(Fault::Bus(f)) if f.address >> 24 == 0x24) {
             outcome = run_app(Model::N0120, nwa);
         }
@@ -108,7 +108,7 @@ fn corpus_apps_run_and_draw_the_same_screen() {
 
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(GOLDEN);
     if std::env::var_os("NWASABI_UPDATE_GOLDEN").is_some() {
-        let mut text = String::from("# nom\tarrêt\timages\tinstructions\tcrc32_écran\n");
+        let mut text = String::from("# name\tstop\tframes\tinstructions\tscreen_crc32\n");
         for (name, line) in &results {
             text += &format!("{name}\t{line}\n");
         }
@@ -116,7 +116,7 @@ fn corpus_apps_run_and_draw_the_same_screen() {
         return;
     }
     let golden = std::fs::read_to_string(&path).unwrap_or_else(|e| {
-        panic!("{GOLDEN} illisible ({e}) ; le générer avec NWASABI_UPDATE_GOLDEN=1")
+        panic!("{GOLDEN} unreadable ({e}); generate it with NWASABI_UPDATE_GOLDEN=1")
     });
     let expected: BTreeMap<&str, &str> = golden
         .lines()
@@ -125,11 +125,11 @@ fn corpus_apps_run_and_draw_the_same_screen() {
         .collect();
     for (name, line) in &results {
         match expected.get(name.as_str()) {
-            Some(want) => assert_eq!(line, want, "{name}: l'exécution a changé"),
+            Some(want) => assert_eq!(line, want, "{name}: the execution changed"),
             None if support::corpus_required() => {
-                panic!("{name} absent de {GOLDEN} (NWASABI_UPDATE_GOLDEN=1 pour l'ajouter)")
+                panic!("{name} missing from {GOLDEN} (NWASABI_UPDATE_GOLDEN=1 to add it)")
             }
-            None => eprintln!("{name} absent de {GOLDEN} : comparaison ignorée"),
+            None => eprintln!("{name} missing from {GOLDEN}: comparison skipped"),
         }
     }
 }

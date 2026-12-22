@@ -1,7 +1,7 @@
-//! L'application liée, au format ELF exécutable : ce que GDB attend de `file application.elf`.
+//! The linked application, as an executable ELF: what GDB expects from `file application.elf`.
 //!
-//! Le débogueur y lit les symboles, les sections et les informations DWARF aux adresses définitives ; le code et les données
-//! d'exécution, eux, viennent de la calculatrice (ou de Nwasabi) par la connexion `target remote`.
+//! The debugger reads the symbols, the sections and the DWARF information from it, at the final addresses; the code and the
+//! run-time data come from the calculator (or from Nwasabi) through the `target remote` connection.
 
 use super::{LinkedApp, SectionClass};
 use crate::elf::SymbolKind;
@@ -14,7 +14,7 @@ const SHF_WRITE: u32 = 1;
 const SHF_ALLOC: u32 = 2;
 const SHF_EXECINSTR: u32 = 4;
 
-/// Une table de chaînes ELF qui évite les doublons.
+/// An ELF string table.
 #[derive(Default)]
 struct Strings {
     bytes: Vec<u8>,
@@ -42,7 +42,7 @@ struct Section {
     flags: u32,
     address: u32,
     data: Vec<u8>,
-    /// Taille d'une section sans contenu (`.bss`).
+    /// Size of a section without content (`.bss`).
     nobits_size: u32,
     link: u32,
     info: u32,
@@ -59,8 +59,8 @@ fn push32(out: &mut Vec<u8>, v: u32) {
 }
 
 impl LinkedApp {
-    /// Le fichier ELF de l'application : une section par section placée (`.text`, `.rodata`, `.data`, `.bss`), la table des symboles,
-    /// et les sections de débogage.
+    /// The application's ELF file: one section per placed section (`.text`, `.rodata`, `.data`, `.bss`), the symbol table,
+    /// and the debug sections.
     pub fn to_elf(&self) -> Vec<u8> {
         let mut names = Strings::new();
         let mut sections: Vec<Section> = vec![Section {
@@ -76,7 +76,7 @@ impl LinkedApp {
             entry_size: 0,
         }];
 
-        // Les sections de l'image, dans l'ordre des adresses.
+        // The image sections, in address order.
         let mut placed: Vec<&super::PlacedSection> =
             self.sections.iter().filter(|s| s.size > 0).collect();
         placed.sort_by_key(|s| (s.address, s.name.clone()));
@@ -118,7 +118,7 @@ impl LinkedApp {
         }
         let image_count = sections.len();
 
-        // Les informations de débogage (sans adresse).
+        // The debug information (no address).
         for d in &self.debug {
             sections.push(Section {
                 name: names.add(&d.name),
@@ -134,7 +134,7 @@ impl LinkedApp {
             });
         }
 
-        // Les symboles : les locaux d'abord (obligatoire), puis les globaux.
+        // The symbols: locals first (required), then globals.
         let mut symstr = Strings::new();
         let find_section = |address: u32| -> u16 {
             sections[1..image_count]
@@ -150,7 +150,7 @@ impl LinkedApp {
                 .map_or(0xfff1, |i| (i + 1) as u16)
         };
         let mut symtab = Vec::new();
-        symtab.extend_from_slice(&[0u8; 16]); // symbole nul
+        symtab.extend_from_slice(&[0u8; 16]); // null symbol
         let mut count = 1u32;
         let mut emit = |symtab: &mut Vec<u8>,
                         count: &mut u32,
@@ -178,7 +178,7 @@ impl LinkedApp {
             .collect();
         symbols.sort_by_key(|s| (s.address, s.name.clone()));
         for s in symbols {
-            // Une fonction Thumb porte le bit 0 à 1 dans la table des symboles.
+            // A Thumb function has bit 0 set in the symbol table.
             let value = if s.kind == SymbolKind::Func {
                 s.address | 1
             } else {
@@ -195,7 +195,7 @@ impl LinkedApp {
             data: symtab,
             nobits_size: 0,
             link: strtab_index as u32,
-            info: 1, // un seul symbole local : le symbole nul
+            info: 1, // a single local symbol: the null symbol
             align: 4,
             entry_size: 16,
         });
@@ -213,7 +213,7 @@ impl LinkedApp {
         });
         let shstrtab_name = names.add(".shstrtab");
         let shstrtab_index = sections.len();
-        // Le contenu de .shstrtab est complet une fois son propre nom ajouté.
+        // The content of .shstrtab is complete once its own name is added.
         sections.push(Section {
             name: shstrtab_name,
             kind: SHT_STRTAB,
@@ -227,7 +227,7 @@ impl LinkedApp {
             entry_size: 0,
         });
 
-        // Disposition du fichier : en-tête (52), contenu des sections, puis la table des sections.
+        // File layout: header (52), section contents, then the section table.
         let mut out = vec![0u8; 52];
         let mut offsets = Vec::new();
         for s in &sections {
@@ -262,7 +262,7 @@ impl LinkedApp {
             push32(&mut out, s.entry_size);
         }
 
-        // En-tête ELF32 little-endian, ARM, exécutable.
+        // ELF32 little-endian header, ARM, executable.
         let mut header = Vec::with_capacity(52);
         header.extend_from_slice(&[0x7f, b'E', b'L', b'F', 1, 1, 1, 0]);
         header.extend_from_slice(&[0; 8]);
@@ -270,9 +270,9 @@ impl LinkedApp {
         push16(&mut header, 40); // EM_ARM
         push32(&mut header, 1);
         push32(&mut header, self.entry);
-        push32(&mut header, 0); // pas de table de segments
+        push32(&mut header, 0); // no segment table
         push32(&mut header, table);
-        push32(&mut header, 0x0500_0400); // EABI v5, flottants matériels
+        push32(&mut header, 0x0500_0400); // EABI v5, hardware floats
         push16(&mut header, 52);
         push16(&mut header, 0);
         push16(&mut header, 0);

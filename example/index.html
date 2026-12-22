@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>nwasabi — exemple d'intégration</title>
+    <title>nwasabi — embedding example</title>
     <style>
       body { font-family: system-ui, sans-serif; max-width: 680px; margin: 2em auto; padding: 0 1em; }
       canvas { width: 640px; max-width: 100%; image-rendering: pixelated; background: #000; display: block; }
@@ -13,7 +13,7 @@
   <body>
     <h1>nwasabi</h1>
     <p>
-      Choisissez une application <code>.nwa</code> de NumWorks : elle s'exécute dans cette page.
+      Choose a NumWorks <code>.nwa</code> app: it runs in this page.
       <input id="file" type="file" accept=".nwa" />
     </p>
     <canvas id="screen" width="320" height="240"></canvas>
@@ -21,11 +21,11 @@
       <button data-key="left">◀</button><button data-key="up">▲</button><button data-key="down">▼</button
       ><button data-key="right">▶</button><button data-key="ok">OK</button><button data-key="back">back</button>
     </p>
-    <p id="status">chargement du module…</p>
+    <p id="status">loading the module…</p>
 
     <script type="module">
-      // Les fichiers viennent de `just example` : le dossier js/ (@nwasabi/js compilé) et nwasabi.wasm,
-      // à copier à côté de cette page.
+      // The files come from `just example`: the js/ folder (built @nwasabi/js) and nwasabi.wasm,
+      // to copy next to this page.
       import { Nwasabi, toBase64 } from "./js/index.js";
 
       const emu = await Nwasabi.load(await fetch("./nwasabi.wasm"));
@@ -33,21 +33,21 @@
       const context = canvas.getContext("2d");
       const image = context.createImageData(320, 240);
       const status = document.getElementById("status");
-      status.textContent = "prêt";
+      status.textContent = "ready";
 
       let running = false;
       let last = 0;
 
       function frame(now) {
         if (!running) return;
-        // Une image : on exécute l'application jusqu'à sa prochaine image (ou 2 millions d'instructions).
+        // One frame: run the app until its next frame (or 2 million instructions).
         const reply = emu.call({ cmd: "run", instructions: 2_000_000, frames: 1 });
         if (reply.stop.kind === "wait_event") {
-          // L'application attend une touche : le temps ne passe que si on le lui donne.
+          // The app waits for a key: time only passes if we give it some.
           emu.call({ cmd: "advance", ms: Math.min(now - last, 250) });
         } else if (!["frame", "sleep", "budget"].includes(reply.stop.kind)) {
-          running = false; // fin de l'application, faute, touche Home…
-          status.textContent = "arrêt : " + JSON.stringify(reply.stop);
+          running = false; // end of the app, fault, Home key…
+          status.textContent = "stopped: " + JSON.stringify(reply.stop);
         }
         last = now;
         if (emu.drawTo(image)) context.putImageData(image, 0, 0);

@@ -1,11 +1,11 @@
-# Ce qui tourne à chaque envoi de code :
+# What runs on every code push:
 #
-#   push sur une branche quelconque  clippy
-#   pull request                     clippy, formatage, versions, compilation et tous les tests (à exiger pour fusionner)
-#   push sur main                    la même chose, plus les fichiers de release construits sans rien publier
+#   push on any branch   clippy
+#   pull request         clippy, formatting, versions, build and all the tests (to require before merging)
+#   push on main         the same, plus the release files built without publishing anything
 #
-# Un nouveau push arrête les vérifications encore en cours pour la même branche (ou la même pull request) : seul le
-# dernier état compte. Les tags ne déclenchent rien ici ; les releases passent par release.yml.
+# A new push stops the checks still running for the same branch (or the same pull request): only the
+# latest state counts. Tags trigger nothing here; releases go through release.yml.
 
 name: CI
 

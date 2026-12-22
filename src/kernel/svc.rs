@@ -1,20 +1,20 @@
-//! Les appels système (`svc #N`) : numéros du noyau d'Epsilon et appels privés de nwasabi.
+//! System calls (`svc #N`): Epsilon kernel numbers and private nwasabi calls.
 //!
-//! Convention d'appel : arguments dans `r0`–`r3` puis sur la pile, résultat dans `r0` (`r0:r1`
-//! pour 64 bits, `s0` pour un flottant).
+//! Calling convention: arguments in `r0`–`r3` then on the stack, result in `r0` (`r0:r1`
+//! for 64 bits, `s0` for a float).
 
 use super::display::Rect;
 use super::{ClockMode, FRAME_US, Kernel, KernelStop, event_text, keyboard::EVENT_NONE};
 use crate::cpu::{Bus, BusFault, Cpu, Hooks, SvcAction};
 use crate::link::runtime::{SVC_DRAW_STRING, SVC_EXIT, SVC_SBRK, SVC_WRITE};
 
-/// Longueur maximale d'une chaîne lue dans la mémoire de l'application.
+/// Maximum length of a string read from the app's memory.
 const MAX_STRING: u32 = 4096;
-/// Longueur maximale d'un `write`.
+/// Maximum length of a `write`.
 const MAX_WRITE: u32 = 1 << 16;
-/// Taille maximale d'une programmation de la flash d'un seul appel.
+/// Maximum size of a flash programming in a single call.
 const MAX_FLASH_WRITE: u32 = 1 << 20;
-/// Taille du numéro de série copié, zéro final compris.
+/// Size of the copied serial number, final zero included.
 const SERIAL_BUFFER: usize = 17;
 
 fn read_bytes<B: Bus>(bus: &mut B, address: u32, count: u32) -> Result<Vec<u8>, BusFault> {
@@ -34,9 +34,9 @@ fn read_c_string<B: Bus>(bus: &mut B, address: u32) -> Result<Vec<u8>, BusFault>
     Ok(out)
 }
 
-/// `eadk_event_copy_text(id, tampon, taille)` : copie le texte de l'événement comme `strlcpy`
-/// (tronqué, zéro final) et rend la longueur du texte entier ; 0 sans texte ou si le tampon n'est pas
-/// utilisable.
+/// `eadk_event_copy_text(id, buffer, size)`: copies the event text like `strlcpy`
+/// (truncated, final zero) and returns the length of the whole text; 0 without text or if the buffer is not
+/// usable.
 fn copy_event_text<B: Bus>(bus: &mut B, id: u32, buffer: u32, size: u32) -> u32 {
     let Some(text) = event_text::event_text(id) else {
         return 0;
@@ -64,8 +64,8 @@ impl Kernel {
         SvcAction::HandledAndStop
     }
 
-    /// `eadk_event_get` : rend le plus ancien événement, ou attend (en refaisant l'appel à la
-    /// reprise) jusqu'à l'expiration du délai.
+    /// `eadk_event_get`: returns the oldest event, or waits (by redoing the call on
+    /// resume) until the timeout expires.
     fn event_get<B: Bus>(&mut self, cpu: &mut Cpu, bus: &mut B) -> Result<SvcAction, BusFault> {
         let now = self.micros(cpu.cycles);
         let pointer = cpu.regs.r[0];
@@ -95,10 +95,10 @@ impl Kernel {
             cpu.regs.r[0] = u32::from(event.unwrap_or(EVENT_NONE));
             return Ok(SvcAction::Handled);
         }
-        // Rien à rendre : on refera l'appel (l'instruction `svc` fait 2 octets).
+        // Nothing to return: the call will be redone (the `svc` instruction is 2 bytes).
         cpu.regs.pc = cpu.regs.pc.wrapping_sub(2);
         let timeout_ms = (wait.timeout_ms >= 0).then_some(remaining as u32);
-        // On reprend au plus tard quand la touche enfoncée doit se répéter.
+        // Resume at the latest when the held key must repeat.
         let remaining_ms = match (timeout_ms, self.repeat_remaining_ms(now)) {
             (Some(a), Some(b)) => Some(a.min(b)),
             (a, b) => a.or(b),
@@ -106,9 +106,9 @@ impl Kernel {
         Ok(self.stop_with(KernelStop::WaitEvent { remaining_ms }))
     }
 
-    /// `msleep` et `usleep`. Horloge virtuelle : le temps saute de la durée demandée. Horloge de l'hôte :
-    /// on fixe la fin de l'attente et on refait l'appel (comme `event_get`) tant que l'hôte n'a pas
-    /// fait avancer le temps jusque-là ; en pause, l'attente ne se termine donc jamais.
+    /// `msleep` and `usleep`. Virtual clock: time jumps by the requested duration. Host clock:
+    /// the end of the wait is set and the call is redone (like `event_get`) until the host has
+    /// advanced time to that point; when paused, the wait therefore never ends.
     fn sleep(&mut self, cpu: &mut Cpu, duration_us: u64) -> SvcAction {
         let ms = duration_us.div_ceil(1000) as u32;
         if self.config.clock == ClockMode::Virtual {
@@ -121,13 +121,13 @@ impl Kernel {
             self.sleep_until_us = None;
             return SvcAction::Handled;
         }
-        // L'instruction `svc` fait 2 octets : on la refera à la reprise.
+        // The `svc` instruction is 2 bytes: it will be redone on resume.
         cpu.regs.pc = cpu.regs.pc.wrapping_sub(2);
         let remaining = (deadline - now).div_ceil(1000) as u32;
         self.stop_with(KernelStop::Sleep { ms: remaining })
     }
 
-    /// `shiftAlphaStatus` : 1 shift, 2 alpha, 4 alpha verrouillé (3 et 5 : shift avec l'un des deux).
+    /// `shiftAlphaStatus`: 1 shift, 2 alpha, 4 alpha lock (3 and 5: shift with one of the two).
     fn shift_alpha(&self) -> u32 {
         let (shift, alpha, lock) = self.keyboard.modifiers();
         u32::from(shift) | if lock { 4 } else { 2 * u32::from(alpha) }
@@ -138,9 +138,9 @@ impl Kernel {
             .set_modifiers(status & 1 != 0, status & 6 != 0, status & 4 != 0);
     }
 
-    /// Efface un secteur de la flash externe (`Ion::Device::Flash::EraseSector`) : 8 secteurs de 4 Kio,
-    /// un de 32 Kio, puis des secteurs de 64 Kio. Faux si le secteur n'existe pas ou fait partie
-    /// de ce que le noyau protège.
+    /// Erases a sector of the external flash (`Ion::Device::Flash::EraseSector`): 8 sectors of 4 KiB,
+    /// one of 32 KiB, then sectors of 64 KiB. False if the sector does not exist or is part
+    /// of what the kernel protects.
     fn erase_sector<B: Bus>(&mut self, bus: &mut B, sector: u32) -> bool {
         let (start, len) = match sector {
             0..=7 => (sector * 0x1000, 0x1000),
@@ -152,8 +152,8 @@ impl Kernel {
         start >= self.flash_protected_end && bus.privileged_write(start, &vec![0xff; len as usize])
     }
 
-    /// Programme la flash externe (`Ion::Device::Flash::WriteMemory`) : une écriture ne peut que passer des
-    /// bits à 0, seul l'effacement d'un secteur les remet à 1.
+    /// Programs the external flash (`Ion::Device::Flash::WriteMemory`): a write can only turn
+    /// bits to 0, only erasing a sector sets them back to 1.
     fn write_flash<B: Bus>(
         &mut self,
         bus: &mut B,
@@ -191,7 +191,7 @@ impl Kernel {
         }
         match number {
             0 => cpu.regs.r[0] = self.status.clearance_level,
-            // La luminosité tient sur 4 bits : lue et écrite par pas de 16 (écrire 100 puis relire donne 96).
+            // Brightness fits in 4 bits: read and written in steps of 16 (writing 100 then reading gives 96).
             1 => cpu.regs.r[0] = u32::from(self.status.brightness >> 4 << 4),
             2 => self.status.brightness = (r0 as u8) >> 4 << 4,
             3 => cpu.regs.r[0] = u32::from(self.status.battery_charging),
@@ -208,8 +208,8 @@ impl Kernel {
             }
             20 => self.display.fill(Rect::from_registers(r0, r1), r2 as u16),
             21 => {
-                // Horloge virtuelle : on saute à la prochaine image. Horloge de l'hôte : c'est lui qui
-                // règle la cadence (une image par appel à `run`), le temps n'est pas touché.
+                // Virtual clock: jump to the next frame. Host clock: the host
+                // sets the pace (one frame per call to `run`), time is not touched.
                 if self.config.clock == ClockMode::Virtual {
                     let now = self.micros(cpu.cycles);
                     self.advance_time(FRAME_US - now % FRAME_US);
@@ -241,10 +241,10 @@ impl Kernel {
             56 => cpu.regs.r[0] = u32::from(self.status.compilation_flags),
             57 => cpu.regs.r[0] = self.status.bootloader_crc,
             59 => cpu.regs.r[0] = u32::from(self.status.last_reset_type),
-            // Sans effet visible dans l'émulateur : mise à jour des niveaux d'autorisation,
-            // circuit breaker, CRC, texte d'événement, état de shift/alpha, LED, mise en veille,
-            // USB, appui long. Ils rendent 0.
-            // Entrées vides de la table du noyau : l'appel est ignoré, les registres restent intacts.
+            // No visible effect in the emulator: authorization level updates,
+            // circuit breaker, CRC, event text, shift/alpha state, LED, standby,
+            // USB, long press. They return 0.
+            // Empty entries of the kernel table: the call is ignored, registers stay intact.
             25 | 40 | 41 => {}
             55 => cpu.regs.r[0] = self.repeat_count,
             26 => self.set_shift_alpha(r0),
@@ -280,7 +280,7 @@ impl Kernel {
             _ if self.config.strict_svc => {
                 return Ok(self.stop_with(KernelStop::UnknownSvc(number)));
             }
-            // Sur l'appareil, un numéro hors de la table est ignoré : rien ne change.
+            // On the device, a number outside the table is ignored: nothing changes.
             _ => self.unknown_svcs += 1,
         }
         Ok(SvcAction::Handled)
@@ -291,7 +291,7 @@ impl Hooks for Kernel {
     fn on_svc<B: Bus>(&mut self, imm8: u8, cpu: &mut Cpu, bus: &mut B) -> SvcAction {
         let entry = self.svc_log.is_some().then(|| {
             let r = &cpu.regs;
-            // `pc` a déjà avancé de 2 octets : l'instruction est juste avant.
+            // `pc` has already advanced by 2 bytes: the instruction is just before.
             (r.pc.wrapping_sub(2), [r.r[0], r.r[1], r.r[2], r.r[3]])
         });
         let result = self.handle(imm8, cpu, bus);

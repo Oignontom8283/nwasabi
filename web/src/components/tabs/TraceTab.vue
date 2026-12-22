@@ -50,7 +50,7 @@ const flags = computed(() => {
   return ["N", "Z", "C", "V", "Q"].map((name, i) => ({ name, on: !!((x >>> (31 - i)) & 1) }));
 });
 const registers = computed(() => (cpu.value ? [...(cpu.value.r as number[]).map((v, i) => [`r${i}`, v]), ["sp", cpu.value.sp], ["lr", cpu.value.lr], ["pc", cpu.value.pc], ["xpsr", cpu.value.xpsr], ["fpscr", cpu.value.fpscr]] : []));
-// Le rôle d'un registre : r0–r3 portent les arguments, r4–r11 sont conservés par les fonctions, le reste a un rôle propre.
+// The role of a register: r0–r3 carry the arguments, r4–r11 are preserved by functions, the rest has its own role.
 const LABELS: Record<string, string> = { r0: "r0–r3", r4: "r4–r11" };
 const ROLES = ["r0", "r4", "r12", "sp", "lr", "pc", "xpsr", "fpscr"];
 const roleKey = (name: string) => (/^r[0-3]$/.test(name) ? "args" : /^r([4-9]|1[01])$/.test(name) ? "saved" : name);
@@ -63,7 +63,7 @@ async function copyOutput() {
   try {
     await navigator.clipboard.writeText(stdout.value);
   } catch {
-    /* refusé */
+    /* refused */
   }
 }
 </script>
@@ -81,7 +81,7 @@ async function copyOutput() {
         </div>
         <p class="flags mono">
           <span v-for="f in flags" :key="f.name" class="flag" :class="{ on: f.on }" :title="t(`trace.flag.${f.name}`)">{{ f.name }}</span>
-          <span class="muted"> · {{ t("trace.instructions") }} : {{ n(cpu.instructions) }}</span>
+          <span class="muted"> · {{ t("common.labelled", { label: t("trace.instructions"), value: n(cpu.instructions) }) }}</span>
         </p>
         <dl class="notes muted">
           <template v-for="id in ROLES" :key="id"><dt class="mono">{{ LABELS[id] ?? id }}</dt><dd>{{ t(`trace.regInfo.${roleKey(id)}`) }}</dd></template>

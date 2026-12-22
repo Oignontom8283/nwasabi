@@ -1,19 +1,19 @@
-// Liens vers le code source depuis la documentation.
+// Links to the source code from the documentation.
 //
-// Dans une page : `[`step_inline`](code:src/cpu/exec.rs#step_inline)`. Au moment de la construction, ce lien est remplacé par
-// l'adresse GitHub du fichier, avec les **lignes** de la définition (`#L102-L155`). Le symbole est cherché dans le fichier
-// au moment de la construction : s'il a été renommé ou supprimé, **la construction échoue**, ce qui garde la documentation
-// à jour avec le code.
+// In a page: `[`step_inline`](code:src/cpu/exec.rs#step_inline)`. At build time, this link is replaced by
+// the GitHub address of the file, with the **lines** of the definition (`#L102-L155`). The symbol is searched in the file
+// at build time: if it was renamed or removed, **the build fails**, which keeps the documentation
+// up to date with the code.
 //
-// Formes acceptées après `code:` :
-//   chemin/du/fichier.rs               tout le fichier
-//   chemin/du/dossier/                 un dossier
-//   chemin/du/fichier.rs#nom           la définition de `nom` (fn, struct, enum, trait, type, const, static, mod, class, function…)
-//   chemin/du/fichier.rs#nom:2         la 2ᵉ définition de ce nom dans le fichier
-//   chemin/du/fichier.rs#~texte        la première ligne qui contient `texte`
-//   chemin/du/fichier.rs#L10-L40       des lignes données
+// Forms accepted after `code:`:
+//   path/to/file.rs                    the whole file
+//   path/to/folder/                    a folder
+//   path/to/file.rs#name               the definition of `name` (fn, struct, enum, trait, type, const, static, mod, class, function…)
+//   path/to/file.rs#name:2             the 2nd definition of this name in the file
+//   path/to/file.rs#~text              the first line that contains `text`
+//   path/to/file.rs#L10-L40            given lines
 //
-// La branche ou l'étiquette visée est `NWASABI_REF` (par défaut `main`).
+// The targeted branch or tag is `NWASABI_REF` (`main` by default).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -31,7 +31,7 @@ function lines(file) {
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Expression qui reconnaît la ligne où `name` est défini. */
+/** Expression that recognizes the line where `name` is defined. */
 function definition(name) {
   const n = escape(name);
   return new RegExp(
@@ -39,7 +39,7 @@ function definition(name) {
   );
 }
 
-/** Dernière ligne du bloc qui commence à `start` (0-indexé) : accolades appariées, ou la ligne même si elle finit par `;`. */
+/** Last line of the block that starts at `start` (0-indexed): matched braces, or the line itself if it ends with `;`. */
 function end(all, start) {
   let depth = 0;
   let opened = false;
@@ -60,7 +60,7 @@ function end(all, start) {
 export function resolve(spec, where) {
   const [file, anchor] = spec.split("#");
   const full = path.join(root, file);
-  if (!fs.existsSync(full)) throw new Error(`code: « ${spec} » (${where}) : fichier introuvable`);
+  if (!fs.existsSync(full)) throw new Error(`code: "${spec}" (${where}): file not found`);
   if (file.endsWith("/")) return `${repo}/tree/${ref}/${file}`;
   const base = `${repo}/blob/${ref}/${file}`;
   if (!anchor) return base;
@@ -81,7 +81,7 @@ export function resolve(spec, where) {
       }
     }
   }
-  if (index < 0) throw new Error(`code: « ${spec} » (${where}) : définition introuvable dans ${file}`);
+  if (index < 0) throw new Error(`code: "${spec}" (${where}): definition not found in ${file}`);
   const last = end(all, index);
   return `${base}#L${index + 1}${last > index ? `-L${last + 1}` : ""}`;
 }
@@ -92,9 +92,9 @@ export function codeLinks(md) {
     for (const block of state.tokens) {
       if (block.type !== "inline" || !block.children) continue;
       for (const token of block.children) {
-        // Un lien `code:` mal écrit (espaces, parenthèse oubliée) n'est pas reconnu par Markdown : on le détecte.
+        // A badly written `code:` link (spaces, forgotten parenthesis) is not recognized by Markdown: we detect it.
         if (token.type === "text" && /\]\(<?code:/.test(token.content)) {
-          throw new Error(`code: lien mal formé dans ${where} : ${token.content.slice(0, 120)}`);
+          throw new Error(`code: malformed link in ${where}: ${token.content.slice(0, 120)}`);
         }
         if (token.type !== "link_open") continue;
         const href = token.attrGet("href");

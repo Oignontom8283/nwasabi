@@ -1,6 +1,6 @@
-//! Un vrai GDB contre le serveur GDB de Nwasabi, avec l'ELF de l'application : points d'arrêt sur une fonction, pile, variables, lignes
-//! de source, `finish`, `watch`. Ignoré sans GDB (variable `NWASABI_GDB`, sinon `gdb-multiarch` ou `arm-none-eabi-gdb` dans le PATH ;
-//! `NWASABI_GDB_DATA` donne son `--data-directory` si besoin).
+//! A real GDB against Nwasabi's GDB server, with the application's ELF: breakpoints on a function, stack, variables, source
+//! lines, `finish`, `watch`. Skipped without GDB (variable `NWASABI_GDB`, otherwise `gdb-multiarch` or `arm-none-eabi-gdb` in the PATH;
+//! `NWASABI_GDB_DATA` gives its `--data-directory` if needed).
 
 use std::net::TcpListener;
 use std::process::Command;
@@ -27,7 +27,7 @@ fn gdb() -> Option<String> {
 #[test]
 fn a_real_gdb_debugs_the_source_of_an_application() {
     let Some(gdb) = gdb() else {
-        eprintln!("GDB absent : test ignoré");
+        eprintln!("GDB missing: test skipped");
         return;
     };
     let dir = format!("{}/tests/apps", env!("CARGO_MANIFEST_DIR"));
@@ -102,7 +102,7 @@ fn a_real_gdb_debugs_the_source_of_an_application() {
     ] {
         assert!(
             text.contains(expected),
-            "« {expected} » absent de la sortie de GDB :\n{text}\n{}",
+            "`{expected}` missing from the GDB output:\n{text}\n{}",
             String::from_utf8_lossy(&output.stderr)
         );
     }

@@ -1,5 +1,5 @@
-// Les points d'observation vus par l'interface : ceux que le cœur a posés (il en est la seule source) et, pour chacun, les
-// accès relevés, regroupés par instruction qui les fait (« quelle instruction écrit ici ? »).
+// The watchpoints seen by the interface: those the core has set (it is the only source) and, for each, the
+// recorded accesses, grouped by the instruction that makes them ("which instruction writes here?").
 
 import { reactive } from "vue";
 import type { Emulator } from "./emulator.js";
@@ -14,14 +14,14 @@ export interface Watchpoint {
   stop: boolean;
 }
 
-/** Les accès d'une même instruction à un même point d'observation. */
+/** The accesses of one instruction to one watchpoint. */
 export interface HitRow {
   key: string;
   id: number;
-  /** Adresse de l'instruction qui fait l'accès. */
+  /** Address of the instruction that makes the access. */
   pc: number;
   write: boolean;
-  /** Dernière adresse touchée, sa largeur et la dernière valeur lue ou écrite. */
+  /** Last address touched, its width and the last value read or written. */
   address: number;
   width: number;
   value: number;
@@ -35,7 +35,7 @@ export const watching = reactive({
   rows: [] as HitRow[],
 });
 
-/** Relit la liste des points posés dans le cœur. */
+/** Reads the list of points set in the core again. */
 export async function refreshWatches(emulator: Emulator): Promise<void> {
   const reply = await emulator.quiet({ cmd: "watch_list" });
   const list = reply.ok ? (reply.watches as Watchpoint[]) : [];
@@ -43,7 +43,7 @@ export async function refreshWatches(emulator: Emulator): Promise<void> {
   if (list.length === 0 && watching.rows.length > 0) watching.rows = [];
 }
 
-/** Relève les accès observés depuis la dernière fois et les ajoute aux lignes. */
+/** Collects the accesses observed since last time and adds them to the rows. */
 export async function drainHits(emulator: Emulator): Promise<void> {
   const reply = await emulator.quiet({ cmd: "watch_hits" });
   if (!reply.ok) return;
@@ -68,7 +68,7 @@ export async function drainHits(emulator: Emulator): Promise<void> {
   if (watching.rows.length > MAX_ROWS) watching.rows.length = MAX_ROWS;
 }
 
-/** Pose un point d'observation ; rend le message d'erreur du cœur, ou `null`. */
+/** Sets a watchpoint; returns the core's error message, or `null`. */
 export async function addWatch(emulator: Emulator, address: number, length: number, kind: WatchKind, stop: boolean): Promise<string | null> {
   const reply = await emulator.quiet({ cmd: "watch", address, length, kind, stop });
   if (!reply.ok) return String(reply.error);

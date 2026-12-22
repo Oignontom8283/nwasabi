@@ -1,11 +1,11 @@
-//! Zones de mémoire : description publique et stockage interne.
+//! Memory regions: public description and internal storage.
 
-/// Taille d'une page de stockage : une zone n'alloue de mémoire que pour les pages touchées.
+/// Size of a storage page: a region only allocates memory for the pages that are touched.
 pub const PAGE_SIZE: u32 = 4096;
-/// Taille d'une ligne de suivi : le suivi des accès se fait par blocs de 32 octets.
+/// Size of a tracking line: access tracking is done in blocks of 32 bytes.
 pub const LINE_SIZE: u32 = 32;
 
-/// Ce que le programme émulé a le droit de faire dans une zone.
+/// What the emulated program is allowed to do in a region.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Perms {
     pub read: bool,
@@ -14,25 +14,25 @@ pub struct Perms {
 }
 
 impl Perms {
-    /// Lecture et exécution : la flash vue du programme.
+    /// Read and execute: flash as seen by the program.
     pub const READ_EXECUTE: Self = Self {
         read: true,
         write: false,
         execute: true,
     };
-    /// Lecture seule.
+    /// Read only.
     pub const READ_ONLY: Self = Self {
         read: true,
         write: false,
         execute: false,
     };
-    /// Lecture, écriture et exécution : la RAM.
+    /// Read, write and execute: RAM.
     pub const READ_WRITE_EXECUTE: Self = Self {
         read: true,
         write: true,
         execute: true,
     };
-    /// Aucun accès (mémoire réservée au noyau).
+    /// No access (memory reserved for the kernel).
     pub const NONE: Self = Self {
         read: false,
         write: false,
@@ -40,16 +40,16 @@ impl Perms {
     };
 }
 
-/// Nature d'une zone, pour l'affichage et l'analyse.
+/// Kind of a region, for display and analysis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RegionKind {
     Flash,
     Ram,
-    /// Mémoire qui existe mais que le programme ne peut pas toucher (noyau).
+    /// Memory that exists but that the program cannot touch (kernel).
     Reserved,
 }
 
-/// Description d'une zone de mémoire à créer.
+/// Description of a memory region to create.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegionSpec {
     pub name: String,
@@ -57,11 +57,11 @@ pub struct RegionSpec {
     pub size: u32,
     pub perms: Perms,
     pub kind: RegionKind,
-    /// Valeur des octets jamais écrits (0xFF pour une flash effacée).
+    /// Value of the bytes that were never written (0xFF for erased flash).
     pub fill: u8,
 }
 
-/// Une zone telle que la voit l'extérieur.
+/// A region as seen from the outside.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegionInfo {
     pub name: String,
@@ -71,31 +71,31 @@ pub struct RegionInfo {
     pub kind: RegionKind,
 }
 
-/// Indicateurs d'accès par ligne de 32 octets.
+/// Access flags per 32-byte line.
 pub mod access {
     pub const READ: u8 = 1;
     pub const WRITE: u8 = 2;
     pub const EXECUTE: u8 = 4;
 }
 
-/// Une plage d'adresses qui a changé.
+/// A range of addresses that has changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChangedRange {
     pub start: u32,
     pub len: u32,
 }
 
-/// Une page de mémoire, et la copie des pages allouées d'une zone (index de page, contenu).
+/// A memory page, and the copy of the allocated pages of a region (page index, contents).
 pub type Page = Box<[u8; PAGE_SIZE as usize]>;
 pub type SavedPages = Vec<(usize, Page)>;
 
-/// Stockage d'une zone : pages allouées à la demande, indicateurs d'accès, dates des écritures.
+/// Storage of a region: pages allocated on demand, access flags, write dates.
 pub(super) struct Region {
     pub spec: RegionSpec,
     pages: Vec<Option<Box<[u8; PAGE_SIZE as usize]>>>,
-    /// Un octet par ligne : combinaison de [`access`].
+    /// One byte per line: combination of [`access`].
     pub access: Vec<u8>,
-    /// Date (compteur d'écritures) de la dernière écriture de chaque ligne ; créé à la première écriture.
+    /// Date (write counter) of the last write of each line; created at the first write.
     pub stamps: Option<Vec<u64>>,
 }
 
@@ -113,12 +113,12 @@ impl Region {
 
     #[inline]
     pub fn contains(&self, address: u32, len: u32) -> bool {
-        // Décalage depuis le début de la zone : un `address` plus petit que `base` donne un grand nombre et échoue.
+        // Offset from the start of the region: an `address` smaller than `base` gives a large number and fails.
         let offset = address.wrapping_sub(self.spec.base);
         u64::from(offset) + u64::from(len) <= u64::from(self.spec.size)
     }
 
-    /// Copie `out.len()` octets à partir de `offset` (déjà vérifié dans la zone).
+    /// Copies `out.len()` bytes from `offset` (already checked to be inside the region).
     pub fn copy_out(&self, offset: u32, out: &mut [u8]) {
         let mut done = 0usize;
         while done < out.len() {
@@ -133,7 +133,7 @@ impl Region {
         }
     }
 
-    /// Écrit `data` à partir de `offset` (déjà vérifié dans la zone).
+    /// Writes `data` from `offset` (already checked to be inside the region).
     pub fn copy_in(&mut self, offset: u32, data: &[u8]) {
         let fill = self.spec.fill;
         let mut done = 0usize;
@@ -147,7 +147,7 @@ impl Region {
         }
     }
 
-    /// Lit `N` octets (1 à 4) à `offset` : chemin rapide quand ils sont dans une même page.
+    /// Reads `N` bytes (1 to 4) at `offset`: fast path when they are in the same page.
     #[inline]
     pub fn read_small<const N: usize>(&self, offset: u32) -> [u8; N] {
         let at = offset as usize;
@@ -167,7 +167,7 @@ impl Region {
         out
     }
 
-    /// Écrit `N` octets (1 à 4) à `offset` : chemin rapide quand ils sont dans une même page.
+    /// Writes `N` bytes (1 to 4) at `offset`: fast path when they are in the same page.
     #[inline]
     pub fn write_small<const N: usize>(&mut self, offset: u32, data: [u8; N]) {
         let at = offset as usize;
@@ -181,7 +181,7 @@ impl Region {
         }
     }
 
-    /// Comme `mark_access` pour un accès de 1 à 4 octets (au plus deux lignes).
+    /// Like `mark_access` for an access of 1 to 4 bytes (at most two lines).
     #[inline]
     pub fn mark_small(&mut self, offset: u32, len: u32, flag: u8) {
         let first = (offset / LINE_SIZE) as usize;
@@ -192,7 +192,7 @@ impl Region {
         }
     }
 
-    /// Comme `stamp` pour un accès de 1 à 4 octets.
+    /// Like `stamp` for an access of 1 to 4 bytes.
     #[inline]
     pub fn stamp_small(&mut self, offset: u32, len: u32, tick: u64) {
         let lines = (self.spec.size / LINE_SIZE) as usize;
@@ -203,28 +203,28 @@ impl Region {
         stamps[last] = tick;
     }
 
-    /// Indique que les lignes touchées par `[offset, offset + len)` ont reçu l'indicateur `flag`.
+    /// Marks the lines touched by `[offset, offset + len)` with the flag `flag`.
     pub fn mark_access(&mut self, offset: u32, len: u32, flag: u8) {
         for line in &mut self.access[line_range(offset, len)] {
             *line |= flag;
         }
     }
 
-    /// Vrai si une des lignes de `[offset, offset + len)` porte l'indicateur `flag`.
+    /// True if any of the lines of `[offset, offset + len)` carries the flag `flag`.
     pub fn has_access(&self, offset: u32, len: u32, flag: u8) -> bool {
         self.access[line_range(offset, len)]
             .iter()
             .any(|line| line & flag != 0)
     }
 
-    /// Date l'écriture des lignes touchées par `[offset, offset + len)`.
+    /// Dates the write of the lines touched by `[offset, offset + len)`.
     pub fn stamp(&mut self, offset: u32, len: u32, tick: u64) {
         let lines = (self.spec.size / LINE_SIZE) as usize;
         let stamps = self.stamps.get_or_insert_with(|| vec![0; lines]);
         stamps[line_range(offset, len)].fill(tick);
     }
 
-    /// Copie des pages allouées (index de page, contenu).
+    /// Copy of the allocated pages (page index, contents).
     pub fn snapshot_pages(&self) -> SavedPages {
         self.pages
             .iter()
@@ -233,7 +233,7 @@ impl Region {
             .collect()
     }
 
-    /// Remet les pages dans l'état d'une copie : celles qui n'y sont pas redeviennent vierges.
+    /// Puts the pages back in the state of a copy: those that are not in it become blank again.
     pub fn restore_pages(&mut self, saved: &[(usize, Page)]) {
         self.pages.fill(None);
         for (i, data) in saved {
@@ -241,7 +241,7 @@ impl Region {
         }
     }
 
-    /// Adresses de début des pages réellement allouées.
+    /// Start addresses of the pages actually allocated.
     pub fn allocated_page_addresses(&self) -> Vec<u32> {
         (0..self.pages.len())
             .filter(|&i| self.pages[i].is_some())
@@ -249,13 +249,13 @@ impl Region {
             .collect()
     }
 
-    /// Nombre de pages réellement allouées.
+    /// Number of pages actually allocated.
     pub fn allocated_pages(&self) -> usize {
         self.pages.iter().filter(|p| p.is_some()).count()
     }
 }
 
-/// Indices des lignes de 32 octets touchées par `[offset, offset + len)`.
+/// Indices of the 32-byte lines touched by `[offset, offset + len)`.
 fn line_range(offset: u32, len: u32) -> std::ops::Range<usize> {
     let first = (offset / LINE_SIZE) as usize;
     let last = ((offset + len.max(1) - 1) / LINE_SIZE) as usize;

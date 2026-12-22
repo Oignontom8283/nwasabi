@@ -1,17 +1,17 @@
-//! Cache des instructions décodées.
+//! Cache of decoded instructions.
 //!
-//! Décoder une instruction coûte plus cher que l'exécuter : la plupart du temps, un programme
-//! repasse en boucle sur les mêmes instructions. Le cache garde, pour une adresse, l'instruction
-//! décodée et sa taille. Il est « à correspondance directe » : l'adresse désigne une seule case.
+//! Decoding an instruction costs more than executing it: most of the time, a program
+//! loops over the same instructions. The cache keeps, for an address, the decoded
+//! instruction and its size. It is "direct mapped": an address maps to a single slot.
 //!
-//! Le contenu de la mémoire peut changer (code copié en RAM, flash reprogrammée par l'hôte) ; le
-//! bus dit alors que son « époque du code » a changé (`Bus::code_epoch`) et tout le cache est
-//! vidé. Un bus qui ne sait pas suivre ses modifications répond `None` : le cache est désactivé.
+//! The memory contents can change (code copied to RAM, flash reprogrammed by the host); the
+//! bus then says that its "code epoch" has changed (`Bus::code_epoch`) and the whole cache is
+//! cleared. A bus that cannot track its modifications answers `None`: the cache is disabled.
 
 use super::instr::Instr;
 
-/// Nombre de cases (puissance de deux). Une instruction occupe 2 ou 4 octets : 4096 cases
-/// couvrent 8 Kio de code sans conflit.
+/// Number of slots (power of two). An instruction takes 2 or 4 bytes: 4096 slots
+/// cover 8 KiB of code without conflict.
 const SLOTS: usize = 4096;
 
 #[derive(Clone, Copy)]
@@ -44,7 +44,7 @@ impl DecodeCache {
         (address >> 1) as usize & (SLOTS - 1)
     }
 
-    /// Prend en compte l'époque du code annoncée par le bus ; vide le cache si elle a changé.
+    /// Takes into account the code epoch announced by the bus; clears the cache if it changed.
     #[inline]
     fn sync(&mut self, epoch: Option<u64>) {
         if self.epoch != epoch || self.entries.is_empty() {
@@ -56,7 +56,7 @@ impl DecodeCache {
         }
     }
 
-    /// L'instruction décodée à `address` et sa taille, si elle est en cache.
+    /// The decoded instruction at `address` and its size, if it is cached.
     #[inline]
     pub fn lookup(&mut self, address: u32, epoch: Option<u64>) -> Option<(Instr, u8)> {
         self.sync(epoch);

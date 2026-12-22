@@ -1,15 +1,15 @@
-//! Des émulateurs dans l'émulateur : nofrendo (NES) et Peanut-GB (Game Boy) sont des applications
-//! du corpus qui exécutent une ROM donnée comme « données externes ». On leur fabrique ici deux
-//! ROM minuscules, écrites à la main, qui peignent tout l'écran d'une couleur : si l'écran de la
-//! calculatrice change de la bonne façon, c'est que des centaines de milliers d'instructions
-//! (processeur 6502 ou Sharp LR35902 émulé, PPU, affichage) se sont exécutées correctement.
+//! Emulators inside the emulator: nofrendo (NES) and Peanut-GB (Game Boy) are corpus applications
+//! that run a given ROM as "external data". Here we build for them two tiny
+//! hand-written ROMs that paint the whole screen one colour: if the calculator
+//! screen changes the right way, hundreds of thousands of instructions
+//! (emulated 6502 or Sharp LR35902 processor, PPU, display) ran correctly.
 
 mod support;
 
 use nwasabi::emulator::{Emulator, RunStop};
 use nwasabi::profile::Model;
 
-/// ROM NES (mapper 0, 16 Kio de programme) qui règle la couleur de fond du PPU puis boucle.
+/// NES ROM (mapper 0, 16 KiB of program) that sets the PPU background colour then loops.
 fn nes_rom() -> Vec<u8> {
     #[rustfmt::skip]
     let code = [
@@ -17,9 +17,9 @@ fn nes_rom() -> Vec<u8> {
         0xa9, 0x3f, 0x8d, 0x06, 0x20,             // lda #$3f ; sta $2006
         0xa9, 0x00, 0x8d, 0x06, 0x20,             // lda #$00 ; sta $2006   (adresse $3f00 : palette)
         0xa9, 0x21, 0x8d, 0x07, 0x20,             // lda #$21 ; sta $2007   (couleur de fond : bleu clair)
-        0xa9, 0x00, 0x8d, 0x05, 0x20, 0x8d, 0x05, 0x20, // défilement à zéro
-        0xa9, 0x0a, 0x8d, 0x01, 0x20,             // lda #$0a ; sta $2001   (affiche le fond)
-        0x4c, 0x21, 0xc0,                         // boucle : jmp boucle
+        0xa9, 0x00, 0x8d, 0x05, 0x20, 0x8d, 0x05, 0x20, // scroll to zero
+        0xa9, 0x0a, 0x8d, 0x01, 0x20,             // lda #$0a ; sta $2001   (show the background)
+        0x4c, 0x21, 0xc0,                         // loop: jmp loop
     ];
     let mut prg = code.to_vec();
     prg.resize(0x4000 - 6, 0);
@@ -31,7 +31,7 @@ fn nes_rom() -> Vec<u8> {
     rom
 }
 
-/// ROM Game Boy de 32 Kio qui remplit la tuile 0 (couleur 1) puis boucle.
+/// 32 KiB Game Boy ROM that fills tile 0 (colour 1) then loops.
 fn game_boy_rom() -> Vec<u8> {
     let mut rom = vec![0u8; 0x8000];
     rom[0x100..0x104].copy_from_slice(&[0x00, 0xc3, 0x50, 0x01]); // nop ; jp $0150
@@ -39,7 +39,7 @@ fn game_boy_rom() -> Vec<u8> {
     let code = [
         0x21, 0x00, 0x80,                         // ld hl,$8000
         0x06, 0x08,                               // ld b,8
-        0x3e, 0xff, 0x22, 0xaf, 0x22, 0x05, 0x20, 0xf8, // boucle : une ligne de la tuile, 8 fois
+        0x3e, 0xff, 0x22, 0xaf, 0x22, 0x05, 0x20, 0xf8, // loop: one line of the tile, 8 times
         0x18, 0xfe,                               // jr $
     ];
     rom[0x150..0x150 + code.len()].copy_from_slice(&code);
@@ -51,7 +51,7 @@ fn game_boy_rom() -> Vec<u8> {
     rom
 }
 
-/// Lance l'application avec la ROM et rend l'écran après `instructions` instructions.
+/// Runs the application with the ROM and returns the screen after `instructions` instructions.
 fn run(app_prefix: &str, rom: &[u8], instructions: u64) -> Option<Vec<u16>> {
     let apps = support::corpus().or_else(|| {
         support::skip_without_corpus();
@@ -63,7 +63,7 @@ fn run(app_prefix: &str, rom: &[u8], instructions: u64) -> Option<Vec<u16>> {
     while emu.cpu.cycles < instructions {
         match emu.run(1_000_000) {
             RunStop::Fault(f) => panic!("{app_prefix} : {f:?}"),
-            RunStop::Exited(code) => panic!("{app_prefix} s'est terminée (code {code})"),
+            RunStop::Exited(code) => panic!("{app_prefix} exited (code {code})"),
             _ => {}
         }
     }
@@ -79,14 +79,14 @@ fn nofrendo_paints_the_background_color_of_a_nes_rom() {
     let Some(screen) = run("nofrendo-1.2.4", &nes_rom(), 60_000_000) else {
         return;
     };
-    // Image de 256 × 240 centrée sur les 320 pixels de l'écran : bandes noires de 32 pixels.
+    // 256 × 240 image centred on the 320 screen pixels: black bands of 32 pixels.
     let color = pixel(&screen, 160, 120);
-    assert_ne!(color, 0, "le fond est peint");
+    assert_ne!(color, 0, "the background is painted");
     assert_eq!(pixel(&screen, 32, 0), color);
     assert_eq!(pixel(&screen, 287, 239), color);
-    assert_eq!(pixel(&screen, 5, 120), 0, "bande noire à gauche");
-    assert_eq!(pixel(&screen, 310, 120), 0, "bande noire à droite");
-    // Bleu clair de la palette NES ($21) : plus de bleu que de rouge.
+    assert_eq!(pixel(&screen, 5, 120), 0, "black band on the left");
+    assert_eq!(pixel(&screen, 310, 120), 0, "black band on the right");
+    // Light blue of the NES palette ($21): more blue than red.
     assert!(color & 0x1f > (color >> 11) & 0x1f);
 }
 
@@ -97,9 +97,9 @@ fn peanut_gb_draws_the_tile_of_a_game_boy_rom() {
             return;
         };
         let color = pixel(&screen, 160, 120);
-        assert_ne!(color, 0, "{app} : la tuile est dessinée");
+        assert_ne!(color, 0, "{app}: the tile is drawn");
         assert_eq!(pixel(&screen, 40, 5), color, "{app}");
-        assert_eq!(pixel(&screen, 2, 120), 0, "{app} : bande noire à gauche");
+        assert_eq!(pixel(&screen, 2, 120), 0, "{app}: black band on the left");
     }
 }
 
@@ -119,7 +119,7 @@ fn nofrendo_refuses_an_invalid_rom_and_exits_cleanly() {
             RunStop::Frame | RunStop::Sleep { .. } | RunStop::Budget => {}
             other => break other,
         }
-        assert!(emu.cpu.cycles < 50_000_000, "ne se termine pas");
+        assert!(emu.cpu.cycles < 50_000_000, "does not terminate");
     };
     assert!(matches!(stop, RunStop::Exited(_)), "{stop:?}");
 }

@@ -1,5 +1,5 @@
-// Dossier de .nwa de tiers pour les tests : argument, sinon NWASABI_CORPUS, sinon `local/nwa` s'il existe.
-// Sans aucun des trois, les tests qui en ont besoin sont ignorés avec un message ; avec NWASABI_REQUIRE_CORPUS=1, ils échouent.
+// Folder of third-party .nwa files for the tests: argument, else NWASABI_CORPUS, else `local/nwa` if it exists.
+// With none of the three, the tests that need it are skipped with a message; with NWASABI_REQUIRE_CORPUS=1, they fail.
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,9 +11,9 @@ export function corpusDir() {
   if (existsSync(fallback)) return fallback;
   const required = process.env.NWASABI_REQUIRE_CORPUS;
   if (required && required !== "0") {
-    console.error("NWASABI_REQUIRE_CORPUS est demandé mais aucun corpus n'est disponible (argument, NWASABI_CORPUS ou local/nwa)");
+    console.error("NWASABI_REQUIRE_CORPUS is set but no corpus is available (argument, NWASABI_CORPUS or local/nwa)");
     process.exit(1);
   }
-  console.error("test ignoré : pas de corpus d'applications (argument, NWASABI_CORPUS ou local/nwa)");
+  console.error("test skipped: no application corpus (argument, NWASABI_CORPUS or local/nwa)");
   return undefined;
 }

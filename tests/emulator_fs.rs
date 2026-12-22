@@ -1,5 +1,5 @@
-//! Les fichiers de l'hôte et ceux de l'application sont les mêmes : l'application lit le tampon
-//! du système de fichiers en mémoire, et l'hôte le modifie pendant qu'elle tourne.
+//! The host's files and the application's files are the same: the application reads the file system
+//! buffer in memory, and the host modifies it while it runs.
 
 mod support;
 
@@ -7,15 +7,15 @@ use nwasabi::emulator::{Emulator, RunStop};
 use nwasabi::profile::Model;
 use nwasabi::storage::FsError;
 
-/// Laisse tourner l'application pendant 20 millions d'instructions (elle dessine sa page, puis
-/// attend en dormant).
+/// Lets the application run for 20 million instructions (it draws its page, then
+/// waits, sleeping).
 fn settle(emu: &mut Emulator) {
     let end = emu.cpu.cycles + 20_000_000;
     while emu.cpu.cycles < end {
         if let RunStop::Fault(f) = emu.run(1_000_000) {
             panic!("{f:?}");
         }
-        // Une application qui dort rend la main presque aussitôt : on fait passer du temps.
+        // A sleeping application gives control back almost at once: we let time pass.
         emu.cpu.cycles += 10_000;
     }
 }
@@ -32,28 +32,25 @@ fn host_files_show_up_in_the_storage_app_while_it_runs() {
     let (_, nwa) = apps
         .iter()
         .find(|(n, _)| n.starts_with("storage-1.1.1"))
-        .expect("storage-1.1.1.nwa dans le corpus");
+        .expect("storage-1.1.1.nwa in the corpus");
     let mut emu = Emulator::new(Model::N0110).unwrap();
     emu.install_nwa(nwa, None).unwrap();
 
     settle(&mut emu);
     let before = screen(&emu);
-    assert!(
-        before.iter().any(|&p| p != 0),
-        "la première page est dessinée"
-    );
+    assert!(before.iter().any(|&p| p != 0), "the first page is drawn");
     assert_eq!(emu.fs().list().unwrap().files.len(), 0);
 
     emu.fs().write("hello.py", b"\x00print(1)\x00").unwrap();
     emu.fs().write("data.txt", &[0xaa; 500]).unwrap();
     assert_eq!(emu.fs().list().unwrap().files.len(), 2);
 
-    // L'application, relancée, relit le stockage et affiche autre chose.
+    // The application, restarted, reads the storage again and shows something else.
     emu.launch().unwrap();
     settle(&mut emu);
     assert!(
         before != screen(&emu),
-        "l'application doit voir les fichiers de l'hôte"
+        "the application must see the host's files"
     );
 
     emu.fs().remove("data.txt").unwrap();
@@ -67,7 +64,7 @@ fn host_files_show_up_in_the_storage_app_while_it_runs() {
 fn python_scripts_have_a_source_view_and_generations_change() {
     let mut emu = Emulator::new(Model::N0110).unwrap();
     let g0 = emu.fs().generation().unwrap();
-    assert_eq!(emu.fs().generation().unwrap(), g0, "rien n'a changé");
+    assert_eq!(emu.fs().generation().unwrap(), g0, "nothing changed");
 
     let source = nwasabi::storage::PythonSource {
         auto_import: true,

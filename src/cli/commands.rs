@@ -1,4 +1,4 @@
-//! Les sous-commandes de `nwasabi-cli`.
+//! The `nwasabi-cli` subcommands.
 
 use std::fs;
 use std::io::{BufRead, Write};
@@ -20,34 +20,34 @@ use crate::options::{
     LinkArgs, ReplayArgs, RunArgs, SessionArgs, SurveyArgs,
 };
 
-/// Taille du tampon du système de fichiers d'un N0110 (octets).
+/// Size of the file system buffer of an N0110 (bytes).
 const STORAGE_SIZE: usize = 0xa800;
 
 pub type Outcome = Result<i32, String>;
 
 fn read_file(path: impl AsRef<Path>) -> Result<Vec<u8>, String> {
     let path = path.as_ref();
-    fs::read(path).map_err(|e| format!("{} : {e}", path.display()))
+    fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Un document JSON lu sur le disque, ses liens `{"url": …}` suivis (chemins relatifs à son dossier).
+/// A JSON document read from disk, its `{"url": ...}` links followed (paths relative to its folder).
 fn read_json(path: &Path) -> Result<Value, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{} : {e}", path.display()))?;
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut document =
-        json::parse(&text).map_err(|e| format!("{} : JSON invalide : {e}", path.display()))?;
+        json::parse(&text).map_err(|e| format!("{}: invalid JSON: {e}", path.display()))?;
     let base = path.parent().unwrap_or(Path::new("."));
     formats::links::resolve_from(&mut document, base)
-        .map_err(|e| format!("{} : {e}", path.display()))?;
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(document)
 }
 
 fn write_file(path: impl AsRef<Path>, data: &[u8]) -> Result<(), String> {
     let path = path.as_ref();
-    fs::write(path, data).map_err(|e| format!("{} : {e}", path.display()))
+    fs::write(path, data).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 thread_local! {
-    /// L'enregistrement en cours (`--record`) : chaque requête passée par `call` y est notée.
+    /// The recording in progress (`--record`): each request sent through `call` is noted in it.
     static RECORDER: std::cell::RefCell<Option<Recorder>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -59,7 +59,7 @@ fn note(request: &Value, reply: &Value) {
     });
 }
 
-/// Écrit l'enregistrement en cours dans `path`.
+/// Writes the recording in progress to `path`.
 fn write_recording(path: &Path, app: Option<&Path>) -> Result<(), String> {
     let name = app
         .and_then(|p| p.file_name())
@@ -71,7 +71,7 @@ fn write_recording(path: &Path, app: Option<&Path>) -> Result<(), String> {
     }
 }
 
-/// Envoie une requête à la session ; une réponse « ok: false » devient une erreur.
+/// Sends a request to the session; a response with `ok: false` becomes an error.
 fn call(session: &mut Session, request: Value) -> Result<Value, String> {
     let reply = session.handle(&request);
     note(&request, &reply);
@@ -81,12 +81,12 @@ fn call(session: &mut Session, request: Value) -> Result<Value, String> {
         Err(reply
             .get("error")
             .and_then(Value::as_str)
-            .unwrap_or("erreur inconnue")
+            .unwrap_or("unknown error")
             .to_owned())
     }
 }
 
-/// Requête `new` ou `load` pour l'appareil demandé.
+/// `new` or `load` request for the requested device.
 fn device_request(command: &str, device: &DeviceOpts) -> Value {
     let request = Value::object()
         .with("cmd", command)
@@ -117,14 +117,14 @@ fn print(json: bool, value: &Value, text: impl FnOnce() -> String) {
     }
 }
 
-/// Les pixels bruts d'une réponse `screen` (`rgba`) encodés en PNG : l'encodage est fait ici,
-/// côté hôte, le cœur ne rend que des pixels.
+/// The raw pixels of a `screen` response (`rgba`) encoded as PNG: the encoding is done here,
+/// on the host side, the core only returns pixels.
 fn png_from_reply(screen: &Value) -> Result<Vec<u8>, String> {
     let rgba = screen
         .get("rgba")
         .and_then(Value::as_str)
         .and_then(json::base64_decode)
-        .ok_or("capture illisible")?;
+        .ok_or("unreadable capture")?;
     let width = screen.get("width").and_then(Value::as_u64).unwrap_or(0) as u32;
     let height = screen.get("height").and_then(Value::as_u64).unwrap_or(0) as u32;
     let mut out = Vec::new();
@@ -138,15 +138,15 @@ fn png_from_reply(screen: &Value) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-// ---- mapping des touches (.nmk) -----------------------------------------------------------------
+// ---- key mapping (.nmk) -----------------------------------------------------------------
 
 fn read_keymap(path: &Path) -> Result<KeyMap, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{} : {e}", path.display()))?;
-    KeyMap::parse(&text).map_err(|e| format!("{} : {e}", path.display()))
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    KeyMap::parse(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Les touches de la calculatrice visées par une valeur de `--press` : un nom de touche, sinon (avec un
-/// mapping) une touche de l'ordinateur comme `KeyW` ou `key:e`.
+/// The calculator keys targeted by a `--press` value: a key name, otherwise (with a
+/// mapping) a computer key such as `KeyW` or `key:e`.
 fn pressed_keys(keymap: Option<&KeyMap>, name: &str) -> Result<Vec<String>, String> {
     if Key::from_name(name).is_some() {
         return Ok(vec![name.to_owned()]);
@@ -157,9 +157,7 @@ fn pressed_keys(keymap: Option<&KeyMap>, name: &str) -> Result<Vec<String>, Stri
             .resolve_named(name)
             .map(|keys| keys.iter().map(|k| k.name().to_owned()).collect())
             .ok_or_else(|| {
-                format!(
-                    "« {name} » n'est ni une touche de la calculatrice ni une touche du mapping"
-                )
+                format!("`{name}` is neither a calculator key nor a key of the mapping")
             }),
     }
 }
@@ -174,7 +172,7 @@ pub fn run(args: RunArgs) -> Outcome {
     match (&args.nds, &args.app) {
         (Some(nds), _) => {
             let document = read_json(nds)?;
-            // Une application donnée en plus sert quand le fichier n'a pas de `.nwa` (partie « app » décochée).
+            // An application given in addition is used when the file has no `.nwa` (the `app` part unchecked).
             if let Some(app) = &args.app {
                 call(&mut session, load_request(&args.device, &read_file(app)?)?)?;
             }
@@ -186,7 +184,7 @@ pub fn run(args: RunArgs) -> Outcome {
         (None, Some(app)) => {
             call(&mut session, load_request(&args.device, &read_file(app)?)?)?;
         }
-        (None, None) => unreachable!("clap exige l'application ou --nds"),
+        (None, None) => unreachable!("clap requires the application or --nds"),
     }
     if let Some(nfs) = &args.nfs {
         let document = read_json(nfs)?;
@@ -255,7 +253,7 @@ pub fn run(args: RunArgs) -> Outcome {
         .with("stdout", stdout.get("text").cloned());
     print(args.json, &summary, || {
         format!(
-            "arrêt : {}\nimages : {}\ninstructions : {}\ntemps virtuel : {} ms\nécran (crc32) : {}\nsortie standard : {:?}",
+            "stop: {}\nframes: {}\ninstructions: {}\nvirtual time: {} ms\nscreen (crc32): {}\nstandard output: {:?}",
             summary.get("stop").map_or(String::new(), |s| s.to_string()),
             summary
                 .get("frames")
@@ -286,7 +284,7 @@ pub fn inspect(args: InspectArgs) -> Outcome {
         }
     }
     let reply = call(&mut session, Value::object().with("cmd", "inspect"))?;
-    // Toujours en JSON : c'est le format de référence de cette vue.
+    // Always JSON: it is the reference format of this view.
     println!("{reply}");
     Ok(0)
 }
@@ -297,7 +295,7 @@ pub fn link_cmd(args: LinkArgs) -> Outcome {
     let model = Model::ALL
         .into_iter()
         .find(|m| m.name().eq_ignore_ascii_case(args.device.model.as_str()))
-        .expect("modèle connu de clap");
+        .expect("model known to clap");
     let profile = match args.device.firmware {
         FirmwareOpt::V24 => FirmwareProfile::epsilon_24(model),
         FirmwareOpt::V26 => FirmwareProfile::epsilon_26_4_0(model),
@@ -371,7 +369,7 @@ pub fn link_cmd(args: LinkArgs) -> Outcome {
     }
     print(args.json, &out, || {
         let mut text = format!(
-            "{} (API {})\nflash {:#010x}, {} octets (installé : {})\nentrée {:#010x}\ndata {:#010x}+{:#x}  bss {:#010x}+{:#x}  tas {:#010x}+{:#x}",
+            "{} (API {})\nflash {:#010x}, {} bytes (installed: {})\nentry {:#010x}\ndata {:#010x}+{:#x}  bss {:#010x}+{:#x}  heap {:#010x}+{:#x}",
             app.name,
             app.api_level,
             app.flash_start,
@@ -386,10 +384,10 @@ pub fn link_cmd(args: LinkArgs) -> Outcome {
             app.heap.size
         );
         for w in &app.warnings {
-            text += &format!("\navertissement : {w:?}");
+            text += &format!("\nwarning: {w:?}");
         }
         if args.map {
-            text += "\n\nsections :";
+            text += "\n\nsections:";
             for s in &app.sections {
                 text += &format!(
                     "\n  {:#010x} {:>7} {:?} {}",
@@ -398,7 +396,7 @@ pub fn link_cmd(args: LinkArgs) -> Outcome {
             }
             let mut symbols: Vec<_> = app.symbols.iter().collect();
             symbols.sort_by(|a, b| (a.address, &a.name).cmp(&(b.address, &b.name)));
-            text += "\n\nsymboles :";
+            text += "\n\nsymbols:";
             for s in symbols {
                 text += &format!("\n  {:#010x} {:>6} {}", s.address, s.size, s.name);
             }
@@ -410,7 +408,7 @@ pub fn link_cmd(args: LinkArgs) -> Outcome {
 
 // ---- fs ------------------------------------------------------------------------------------------
 
-/// Manipule une image du système de fichiers (le tampon de 42 Kio) stockée dans un fichier.
+/// Handles a file system image (the 42 KiB buffer) stored in a file.
 pub fn fs_cmd(args: FsArgs) -> Outcome {
     let image_path = &args.image;
     let shown = image_path.display();
@@ -418,12 +416,12 @@ pub fn fs_cmd(args: FsArgs) -> Outcome {
         Ok(bytes) if bytes.len() == STORAGE_SIZE => bytes,
         Ok(bytes) => {
             return Err(format!(
-                "{shown} : {} octets au lieu de {STORAGE_SIZE}",
+                "{shown}: {} bytes instead of {STORAGE_SIZE}",
                 bytes.len()
             ));
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![0; STORAGE_SIZE],
-        Err(e) => return Err(format!("{shown} : {e}")),
+        Err(e) => return Err(format!("{shown}: {e}")),
     };
     let e = |e: nwasabi::storage::FsError| e.to_string();
     match &args.op {
@@ -448,7 +446,7 @@ pub fn fs_cmd(args: FsArgs) -> Outcome {
                     t += &format!("{:>6}  {}\n", r.body_len, r.name);
                 }
                 if let Some(at) = parsed.corrupt_at {
-                    t += &format!("système de fichiers abîmé à l'octet {at}\n");
+                    t += &format!("file system damaged at byte {at}\n");
                 }
                 t.trim_end().to_owned()
             });
@@ -462,7 +460,7 @@ pub fn fs_cmd(args: FsArgs) -> Outcome {
                 .with("records", parsed.records.len());
             print(args.json, &out, || {
                 format!(
-                    "{} octets utilisés sur {}, {} fichier(s)",
+                    "{} bytes used out of {}, {} file(s)",
                     parsed.used,
                     buffer.len(),
                     parsed.records.len()
@@ -482,7 +480,7 @@ pub fn fs_cmd(args: FsArgs) -> Outcome {
             let body = match (from, text) {
                 (Some(path), _) => read_file(path)?,
                 (None, Some(t)) => t.as_bytes().to_vec(),
-                (None, None) => unreachable!("clap exige --from ou --text"),
+                (None, None) => unreachable!("clap requires --from or --text"),
             };
             buffer = records::write(&buffer, name, &body).map_err(e)?;
             write_file(image_path, &buffer)?;
@@ -510,8 +508,8 @@ pub fn fs_cmd(args: FsArgs) -> Outcome {
     Ok(0)
 }
 
-/// Fait travailler le module des fichiers sur un tampon brut : le tampon est copié dans la mémoire d'un
-/// appareil neuf, puis relu après l'opération.
+/// Makes the files module work on a raw buffer: the buffer is copied into the memory of a
+/// new device, then read back after the operation.
 fn with_fs_buffer<T>(
     buffer: &mut Vec<u8>,
     operation: impl FnOnce(&mut nwasabi::storage::Fs<'_>) -> Result<T, String>,
@@ -534,7 +532,7 @@ fn collect_apps(paths: &[PathBuf]) -> Result<Vec<String>, String> {
     let mut files = Vec::new();
     for path in paths {
         if path.is_dir() {
-            let entries = fs::read_dir(path).map_err(|e| format!("{} : {e}", path.display()))?;
+            let entries = fs::read_dir(path).map_err(|e| format!("{}: {e}", path.display()))?;
             let mut found: Vec<String> = entries
                 .filter_map(Result::ok)
                 .map(|e| e.path())
@@ -550,11 +548,11 @@ fn collect_apps(paths: &[PathBuf]) -> Result<Vec<String>, String> {
     Ok(files)
 }
 
-/// Lance chaque application sans touche et résume ce qui s'est passé (comme le test du corpus).
+/// Runs each application without any key and summarizes what happened (like the corpus test).
 pub fn survey(args: SurveyArgs) -> Outcome {
     let files = collect_apps(&args.paths)?;
     if files.is_empty() {
-        return Err("aucun fichier .nwa (donner des fichiers ou un dossier)".to_owned());
+        return Err("no .nwa file (give files or a folder)".to_owned());
     }
     let budget = args.instructions.unwrap_or(40_000_000);
     let mut results = Vec::new();
@@ -586,7 +584,7 @@ pub fn survey(args: SurveyArgs) -> Outcome {
                 .with("screen_crc32", screen.get("crc32").cloned()))
         };
         let mut result = attempt("n0110", None).or_else(|_| attempt("n0110", Some(&[])));
-        // Une application faite pour le N0120 sonde la RAM à 0x24000000.
+        // An application made for the N0120 probes the RAM at 0x24000000.
         let wants_n0120 = result
             .as_ref()
             .ok()
@@ -624,9 +622,9 @@ pub fn survey(args: SurveyArgs) -> Outcome {
                 .get("stop")
                 .and_then(|s| s.get("kind"))
                 .and_then(Value::as_str)
-                .unwrap_or("erreur");
+                .unwrap_or("error");
             println!(
-                "{:42} {:10} images={:<8} instructions={:<10} écran={}",
+                "{:42} {:10} frames={:<8} instructions={:<10} screen={}",
                 r.get("app").and_then(Value::as_str).unwrap_or(""),
                 stop,
                 r.get("frames").map_or(String::new(), |v| v.to_string()),
@@ -641,7 +639,7 @@ pub fn survey(args: SurveyArgs) -> Outcome {
 
 // ---- session -------------------------------------------------------------------------------------
 
-/// Remplace les chemins de fichiers d'une requête par leur contenu, et inversement pour la réponse.
+/// Replaces the file paths of a request with their content, and the other way round for the response.
 fn read_paths(request: &mut Value) -> Result<(), String> {
     for (path_key, content_key) in [
         ("nwa_path", "nwa"),
@@ -657,8 +655,8 @@ fn read_paths(request: &mut Value) -> Result<(), String> {
         }
     }
     if request.get("save_png").is_some() {
-        // Le PNG est demandé pour l'écrire dans le fichier ; il ne reste dans la réponse que si
-        // l'appelant l'avait réclamé lui-même.
+        // The PNG is requested to write it to the file; it stays in the response only if
+        // the caller had asked for it itself.
         let asked = request.get("rgba").is_some();
         request.set("rgba", true);
         request.set("_strip_rgba", !asked);
@@ -683,14 +681,14 @@ fn write_paths(request: &Value, reply: &mut Value) -> Result<(), String> {
         let content = reply.get("content").and_then(Value::as_str).unwrap_or("");
         write_file(
             path,
-            &json::base64_decode(content).ok_or("contenu illisible")?,
+            &json::base64_decode(content).ok_or("unreadable content")?,
         )?;
         reply.set("saved", path);
     }
     Ok(())
 }
 
-/// Une requête JSON par ligne sur l'entrée standard, une réponse par ligne sur la sortie.
+/// One JSON request per line on standard input, one response per line on output.
 pub fn session(args: SessionArgs) -> Outcome {
     if args.record.is_some() {
         RECORDER.with(|r| *r.borrow_mut() = Some(Recorder::new()));
@@ -706,7 +704,7 @@ pub fn session(args: SessionArgs) -> Outcome {
         let reply = match json::parse(&line) {
             Err(e) => Value::object()
                 .with("ok", false)
-                .with("error", format!("JSON invalide : {e}")),
+                .with("error", format!("invalid JSON: {e}")),
             Ok(request) if request.get("cmd").and_then(Value::as_str) == Some("quit") => break,
             Ok(mut request) => match read_paths(&mut request) {
                 Err(e) => Value::object().with("ok", false).with("error", e),
@@ -743,7 +741,7 @@ pub fn replay_cmd(args: ReplayArgs) -> Outcome {
         flash: flash.as_ref(),
     };
     let report = nrp::replay(&document, &material, &mut session)
-        .map_err(|e| format!("{} : {e}", args.recording.display()))?;
+        .map_err(|e| format!("{}: {e}", args.recording.display()))?;
     if let Some(out) = &args.screenshot {
         let screen = session.handle(&Value::object().with("cmd", "screen").with("rgba", true));
         write_file(out, &png_from_reply(&screen)?)?;
@@ -766,17 +764,17 @@ pub fn replay_cmd(args: ReplayArgs) -> Outcome {
         .with("warnings", report.warnings.clone());
     print(args.json, &summary, || {
         let mut text = format!(
-            "{} entrées rejouées, {} vérifications, {} différence(s)",
+            "{} entries replayed, {} checks, {} difference(s)",
             report.entries,
             report.checks,
             report.mismatches.len()
         );
         for w in &report.warnings {
-            text += &format!("\nattention : {w}");
+            text += &format!("\nwarning: {w}");
         }
         for m in &report.mismatches {
             text += &format!(
-                "\nentrée {} : {} : enregistré {}, rejoué {}",
+                "\nentry {}: {}: recorded {}, replayed {}",
                 m.entry, m.what, m.recorded, m.replayed
             );
         }
@@ -807,7 +805,7 @@ pub fn keys(args: KeysArgs) -> Outcome {
     Ok(0)
 }
 
-/// Le mapping en texte : une ligne par touche de l'ordinateur, puis une par règle tactile.
+/// The mapping as text: one line per computer key, then one per touch rule.
 fn describe_keymap(map: &KeyMap) -> String {
     let joined = |keys: &[Key]| {
         keys.iter()
@@ -815,20 +813,20 @@ fn describe_keymap(map: &KeyMap) -> String {
             .collect::<Vec<_>>()
             .join(" + ")
     };
-    let mut lines = vec![format!("mapping : {}", map.name().unwrap_or("(sans nom)"))];
-    lines.push("clavier :".into());
+    let mut lines = vec![format!("mapping: {}", map.name().unwrap_or("(unnamed)"))];
+    lines.push("keyboard:".into());
     for (host, keys) in map.keyboard() {
         lines.push(format!("  {:<18} -> {}", host.to_string(), joined(keys)));
     }
-    lines.push("tactile :".into());
+    lines.push("touch:".into());
     for rule in map.rules() {
         let held = if rule.while_held {
-            " (tant que le doigt reste posé)"
+            " (while the finger stays down)"
         } else {
             ""
         };
         lines.push(format!(
-            "  {:<12} {} doigt(s) -> {}{held}",
+            "  {:<12} {} finger(s) -> {}{held}",
             rule.gesture.name(),
             rule.fingers,
             joined(&rule.keys)
@@ -850,10 +848,10 @@ pub fn flash_cmd(args: FlashArgs) -> Outcome {
             for spec in &segments {
                 let (address, path) = spec
                     .split_once('=')
-                    .ok_or_else(|| format!("« {spec} » : la forme ADRESSE=FICHIER est attendue"))?;
+                    .ok_or_else(|| format!("`{spec}`: the form ADDRESS=FILE is expected"))?;
                 let address = Value::from(address)
                     .as_u32()
-                    .ok_or_else(|| format!("« {address} » : adresse invalide (0x90400000…)"))?;
+                    .ok_or_else(|| format!("`{address}`: invalid address (0x90400000...)"))?;
                 let name = Path::new(path)
                     .file_name()
                     .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
@@ -872,14 +870,13 @@ pub fn flash_cmd(args: FlashArgs) -> Outcome {
             print(
                 args.json,
                 &Value::object().with("segments", list.len()),
-                || format!("{} : {} segment(s)", out.display(), list.len()),
+                || format!("{}: {} segment(s)", out.display(), list.len()),
             );
             Ok(0)
         }
         FlashOp::List { file } => {
             let document = read_json(&file)?;
-            let segments =
-                nfd::parse(&document).map_err(|e| format!("{} : {e}", file.display()))?;
+            let segments = nfd::parse(&document).map_err(|e| format!("{}: {e}", file.display()))?;
             let slot = document.get("active_slot").and_then(Value::as_str);
             let rows: Vec<Value> = segments
                 .iter()
@@ -896,11 +893,11 @@ pub fn flash_cmd(args: FlashArgs) -> Outcome {
             print(args.json, &json, || {
                 let mut text = String::new();
                 if let Some(slot) = slot {
-                    text += &format!("slot actif : {slot}\n");
+                    text += &format!("active slot: {slot}\n");
                 }
                 for s in &segments {
                     text += &format!(
-                        "0x{:08x}..0x{:08x}  {:>9} octets  {}\n",
+                        "0x{:08x}..0x{:08x}  {:>9} bytes  {}\n",
                         s.address,
                         s.end(),
                         s.data.len(),
@@ -916,7 +913,7 @@ pub fn flash_cmd(args: FlashArgs) -> Outcome {
 
 // ---- check ---------------------------------------------------------------------------------------
 
-/// Vérifie un fichier d'après son extension ; rend un résumé de son contenu.
+/// Checks a file according to its extension; returns a summary of its content.
 fn check_file(path: &Path) -> Result<String, String> {
     let extension = path
         .extension()
@@ -928,14 +925,14 @@ fn check_file(path: &Path) -> Result<String, String> {
                 .map_err(|e| e.to_string())?;
             let bytes = read_file(path)?;
             let layout = device.app_layout();
-            // Une application qui réclame des données externes se lie avec des données vides.
+            // An application that asks for external data is linked with empty data.
             let app = link(&bytes, None, &layout, &LinkOptions::default())
                 .or_else(|first| {
                     link(&bytes, Some(&[]), &layout, &LinkOptions::default()).map_err(|_| first)
                 })
                 .map_err(|e| e.to_string())?;
             Ok(format!(
-                "application « {} », {} octets en flash, {} symboles, {} sections de débogage",
+                "application `{}`, {} bytes in flash, {} symbols, {} debug sections",
                 app.name,
                 app.flash.len(),
                 app.symbols.len(),
@@ -945,22 +942,22 @@ fn check_file(path: &Path) -> Result<String, String> {
         "nmk" => {
             let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
             let map = KeyMap::parse(&text).map_err(|e| e.to_string())?;
-            Ok(format!("mapping « {} »", map.name().unwrap_or("sans nom")))
+            Ok(format!("mapping `{}`", map.name().unwrap_or("unnamed")))
         }
         "nfs" => {
             let files = formats::nfs::parse(&read_json(path)?)?;
-            Ok(format!("{} fichier(s) de la calculatrice", files.len()))
+            Ok(format!("{} calculator file(s)", files.len()))
         }
         "nfd" => {
             let document = read_json(path)?;
             let segments = nfd::parse(&document)?;
             let bytes: usize = segments.iter().map(|s| s.data.len()).sum();
-            Ok(format!("{} segment(s), {bytes} octets", segments.len()))
+            Ok(format!("{} segment(s), {bytes} bytes", segments.len()))
         }
         "nds" => {
             let restored = formats::nds::restore(&read_json(path)?, None)?;
             Ok(format!(
-                "état de {}, firmware {}, parties : {}",
+                "state of {}, firmware {}, parts: {}",
                 restored.emulator.device.profile.model.name(),
                 restored.firmware,
                 restored.parts.join(", ")
@@ -969,10 +966,10 @@ fn check_file(path: &Path) -> Result<String, String> {
         "nrp" => {
             let document = read_json(path)?;
             let entries = nrp::parse(&document)?;
-            Ok(format!("{} entrée(s)", entries.len()))
+            Ok(format!("{} entries", entries.len()))
         }
         other => Err(format!(
-            "extension inconnue : « .{other} » (nwa, nmk, nfs, nfd, nds, nrp)"
+            "unknown extension: `.{other}` (nwa, nmk, nfs, nfd, nds, nrp)"
         )),
     }
 }
@@ -990,8 +987,8 @@ pub fn check_cmd(args: CheckArgs) -> Outcome {
         });
         if !args.json {
             match result {
-                Ok(summary) => println!("ok      {} : {summary}", path.display()),
-                Err(error) => println!("ERREUR  {} : {error}", path.display()),
+                Ok(summary) => println!("ok      {}: {summary}", path.display()),
+                Err(error) => println!("ERROR   {}: {error}", path.display()),
             }
         }
     }

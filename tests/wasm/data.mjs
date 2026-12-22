@@ -1,7 +1,7 @@
-// Une application qui réclame des données externes n'est pas lancée : le lecteur les attend (`needsData`), puis
-// les reçoit ou s'en passe. Utilise lua.nwa du corpus ; sans corpus, le test est ignoré.
+// An application that asks for external data is not started: the player waits for it (`needsData`), then
+// receives it or goes without. Uses lua.nwa from the corpus; without a corpus, the test is skipped.
 //
-//   node tests/wasm/data.mjs [dossier de .nwa]
+//   node tests/wasm/data.mjs [folder of .nwa files]
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -29,7 +29,7 @@ const check = async (name, fn) => {
   }
 };
 
-await check("sans données, l'application n'est pas lancée et le lecteur les attend", async () => {
+await check("without data, the application is not started and the player waits for it", async () => {
   const player = await Player.create(wasm, { scheduler });
   assert.equal(player.load(nwa, "lua.nwa"), false);
   assert.equal(player.state.needsData, true);
@@ -37,7 +37,7 @@ await check("sans données, l'application n'est pas lancée et le lecteur les at
   assert.equal(player.state.error, "");
 });
 
-await check("avec des données, elle se lance", async () => {
+await check("with data, it starts", async () => {
   const player = await Player.create(wasm, { scheduler });
   player.load(nwa, "lua.nwa");
   assert.equal(player.load(nwa, "lua.nwa", new TextEncoder().encode("print(1)")), true);
@@ -45,7 +45,7 @@ await check("avec des données, elle se lance", async () => {
   assert.equal(player.state.loaded, true);
 });
 
-await check("« lancer sans données » la lance avec un jeu vide", async () => {
+await check("`run without data` starts it with an empty set", async () => {
   const player = await Player.create(wasm, { scheduler });
   player.load(nwa, "lua.nwa");
   assert.equal(player.runWithoutData(), true);

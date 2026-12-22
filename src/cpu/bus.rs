@@ -1,4 +1,4 @@
-/// Taille d'un accès mémoire.
+/// Size of a memory access.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Width {
     U8,
@@ -6,19 +6,19 @@ pub enum Width {
     U32,
 }
 
-/// Pourquoi un accès mémoire a échoué.
+/// Why a memory access failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FaultKind {
-    /// Aucune mémoire à cette adresse.
+    /// No memory at this address.
     Unmapped,
-    /// La mémoire existe mais l'accès (lecture, écriture ou exécution) n'y est pas permis.
+    /// The memory exists but the access (read, write or execute) is not allowed.
     AccessDenied,
-    /// Accès exclusif (`ldrex`, `strex`…) refusé : la mémoire est partageable et le bus n'a pas de
-    /// moniteur d'exclusivité global, comme sur la calculatrice (voir [`Bus::check_exclusive`]).
+    /// Exclusive access (`ldrex`, `strex`...) refused: the memory is shareable and the bus has no
+    /// global exclusive monitor, as on the calculator (see [`Bus::check_exclusive`]).
     ExclusiveUnsupported,
 }
 
-/// Un accès mémoire qui a échoué, signalé par un [`Bus`].
+/// A failed memory access, reported by a [`Bus`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BusFault {
     pub address: u32,
@@ -27,10 +27,10 @@ pub struct BusFault {
     pub kind: FaultKind,
 }
 
-/// La mémoire que le processeur lit et écrit.
+/// The memory that the processor reads and writes.
 ///
-/// Toutes les méthodes prennent `&mut self` car un accès peut avoir des effets de bord
-/// (registre matériel, suivi des accès…). Les valeurs sont en little-endian.
+/// All methods take `&mut self` because an access can have side effects
+/// (hardware register, access tracking...). Values are little-endian.
 pub trait Bus {
     fn read8(&mut self, address: u32) -> Result<u8, BusFault>;
     fn read16(&mut self, address: u32) -> Result<u16, BusFault>;
@@ -39,10 +39,10 @@ pub trait Bus {
     fn write16(&mut self, address: u32, value: u16) -> Result<(), BusFault>;
     fn write32(&mut self, address: u32, value: u32) -> Result<(), BusFault>;
 
-    /// Contrôle un accès exclusif (`ldrex`, `ldrexb`, `ldrexh`, `strex`, `strexb`, `strexh`) avant qu'il
-    /// ait lieu. Un bus peut le refuser avec [`FaultKind::ExclusiveUnsupported`] : c'est ce que fait le
-    /// matériel quand la mémoire visée est « partageable » et que le système n'a pas de moniteur
-    /// d'exclusivité global. Par défaut tout est permis.
+    /// Checks an exclusive access (`ldrex`, `ldrexb`, `ldrexh`, `strex`, `strexb`, `strexh`) before it
+    /// happens. A bus can refuse it with [`FaultKind::ExclusiveUnsupported`]: this is what the
+    /// hardware does when the target memory is "shareable" and the system has no global exclusive
+    /// monitor. By default everything is allowed.
     fn check_exclusive(
         &mut self,
         _address: u32,
@@ -52,15 +52,15 @@ pub trait Bus {
         Ok(())
     }
 
-    /// Numéro qui change chaque fois que du code déjà exécuté a pu être modifié. Le processeur
-    /// s'en sert pour garder les instructions décodées : tant qu'il ne change pas, elles sont
-    /// toujours valables. `None` (par défaut) : le bus ne le suit pas, rien n'est gardé.
+    /// Number that changes each time code that has already run may have been modified. The processor
+    /// uses it to keep decoded instructions: as long as it does not change, they are
+    /// still valid. `None` (default): the bus does not track it, nothing is kept.
     fn code_epoch(&self) -> Option<u64> {
         None
     }
 
-    /// Lit `out.len()` octets consécutifs (accès du programme). Par défaut octet par octet ; un bus
-    /// peut le faire en un seul bloc, ce qui accélère les transferts de pixels et de textes.
+    /// Reads `out.len()` consecutive bytes (program access). Byte by byte by default; a bus
+    /// can do it in a single block, which speeds up pixel and text transfers.
     fn read_block(&mut self, address: u32, out: &mut [u8]) -> Result<(), BusFault> {
         for (i, byte) in out.iter_mut().enumerate() {
             *byte = self.read8(address.wrapping_add(i as u32))?;
@@ -68,7 +68,7 @@ pub trait Bus {
         Ok(())
     }
 
-    /// Écrit des octets consécutifs (accès du programme).
+    /// Writes consecutive bytes (program access).
     fn write_block(&mut self, address: u32, data: &[u8]) -> Result<(), BusFault> {
         for (i, &byte) in data.iter().enumerate() {
             self.write8(address.wrapping_add(i as u32), byte)?;
@@ -76,14 +76,14 @@ pub trait Bus {
         Ok(())
     }
 
-    /// Écriture du noyau simulé (programmation de la flash), permise même dans une zone en lecture
-    /// seule. Rend faux si les adresses ne sont pas toutes mappées. Par défaut, non prise en charge.
+    /// Write by the simulated kernel (flash programming), allowed even in a read-only
+    /// area. Returns false if the addresses are not all mapped. Not supported by default.
     fn privileged_write(&mut self, _address: u32, _data: &[u8]) -> bool {
         false
     }
 
-    /// Lit un demi-mot d'instruction. Par défaut c'est une simple lecture 16 bits ; un bus peut
-    /// la redéfinir pour distinguer le chargement d'instructions de la lecture de données.
+    /// Reads an instruction halfword. By default this is a plain 16-bit read; a bus can
+    /// override it to tell instruction fetch apart from data reads.
     fn fetch16(&mut self, address: u32) -> Result<u16, BusFault> {
         self.read16(address)
     }

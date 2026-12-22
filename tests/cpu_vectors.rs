@@ -1,5 +1,5 @@
-//! Rejoue sur le processeur de nwasabi les programmes de test produits par
-//! `tests/cpu/generate_vectors.py` (exécutés par QEMU) et compare les résultats octet pour octet.
+//! Replays on the nwasabi processor the test programs produced by
+//! `tests/cpu/generate_vectors.py` (run by QEMU) and compares the results byte for byte.
 
 use std::fs;
 use std::path::PathBuf;
@@ -7,10 +7,10 @@ use std::path::PathBuf;
 use nwasabi::cpu::{Cpu, Hooks, Stop};
 use nwasabi::memory::{Memory, Perms, RegionKind, RegionSpec};
 
-/// Adresse de la zone de résultats et taille de chaque cas (voir le générateur).
+/// Address of the results area and size of each case (see the generator).
 const OUT: u32 = 0x2001_0000;
 const CASE_WORDS: usize = 29;
-/// Cas des lots flottants : 12 registres, APSR, FPSCR, s0-s31, 16 mots de tampon.
+/// Cases of the floating-point batches: 12 registers, APSR, FPSCR, s0-s31, 16 buffer words.
 const FP_CASE_WORDS: usize = 62;
 const MARKER: u32 = 0x00c0_ffee;
 
@@ -28,8 +28,8 @@ fn region(name: &str, base: u32, size: u32) -> RegionSpec {
     }
 }
 
-/// Dossier des vecteurs : `tests/golden/cpu`, ou celui que désigne `NWASABI_CPU_VECTORS` (pour essayer
-/// d'autres vecteurs produits avec une autre graine du générateur).
+/// Folder of the vectors: `tests/golden/cpu`, or the one named by `NWASABI_CPU_VECTORS` (to try
+/// other vectors produced with another generator seed).
 fn vectors_dir() -> PathBuf {
     match std::env::var_os("NWASABI_CPU_VECTORS") {
         Some(dir) => PathBuf::from(dir),
@@ -41,7 +41,7 @@ fn word(bytes: &[u8], index: usize) -> u32 {
     u32::from_le_bytes(bytes[4 * index..4 * index + 4].try_into().unwrap())
 }
 
-/// Nom de la i-ème valeur enregistrée dans un cas.
+/// Name of the i-th value recorded in a case.
 fn slot_name(i: usize, fp: bool) -> String {
     match (i, fp) {
         (0..=11, _) => format!("r{i}"),
@@ -53,7 +53,7 @@ fn slot_name(i: usize, fp: bool) -> String {
     }
 }
 
-/// Texte de chaque cas, d'après le fichier `.cases`.
+/// Text of each case, from the `.cases` file.
 fn case_texts(path: &std::path::Path) -> Vec<String> {
     let text = fs::read_to_string(path).unwrap_or_default();
     let mut cases: Vec<String> = Vec::new();
@@ -68,7 +68,7 @@ fn case_texts(path: &std::path::Path) -> Vec<String> {
     cases
 }
 
-/// Exécute un lot et renvoie les différences (texte lisible), vide si tout concorde.
+/// Runs a batch and returns the differences (readable text), empty if everything matches.
 fn run_batch(name: &str) -> Vec<String> {
     let dir = vectors_dir();
     let program = fs::read(dir.join(format!("{name}.bin"))).unwrap();
@@ -81,13 +81,13 @@ fn run_batch(name: &str) -> Vec<String> {
     let count = (expected.len() - 4) / (4 * words);
 
     let mut memory = Memory::new();
-    // QEMU n'a pas la limite de la calculatrice : les accès exclusifs y sont permis dans la RAM.
+    // QEMU does not have the calculator's limit: exclusive accesses are allowed in RAM there.
     memory.allow_exclusive_accesses(true);
     memory.add_region(region("code", 0, 0x4_0000)).unwrap();
     memory
         .add_region(region("ram", 0x2000_0000, 0x4_0000))
         .unwrap();
-    // Les programmes écrivent CPACR pour activer la FPU : on accepte ces écritures.
+    // The programs write CPACR to enable the FPU: these writes are accepted.
     memory
         .add_region(region("scs", 0xe000_e000, 0x1000))
         .unwrap();
@@ -100,7 +100,7 @@ fn run_batch(name: &str) -> Vec<String> {
     let mut problems = Vec::new();
     if !matches!(stop, Stop::Breakpoint { .. }) {
         problems.push(format!(
-            "{name}: arrêt inattendu {stop:?} à pc={:#x}",
+            "{name}: unexpected stop {stop:?} at pc={:#x}",
             cpu.regs.pc
         ));
     }
@@ -111,7 +111,7 @@ fn run_batch(name: &str) -> Vec<String> {
         let e = &expected[4 * words * i..4 * words * (i + 1)];
         if a != e {
             let mut text = format!(
-                "{name} cas #{i} :\n{}",
+                "{name} case #{i} :\n{}",
                 cases.get(i).map_or("", String::as_str)
             );
             for slot in 0..words {
@@ -127,7 +127,7 @@ fn run_batch(name: &str) -> Vec<String> {
         }
     }
     if word(&actual, count * words) != MARKER && problems.is_empty() {
-        problems.push(format!("{name}: marqueur de fin absent"));
+        problems.push(format!("{name}: end marker missing"));
     }
     problems
 }
@@ -136,7 +136,7 @@ fn check(name: &str) {
     let problems = run_batch(name);
     assert!(
         problems.is_empty(),
-        "{} différence(s) avec QEMU (premières) :\n{}",
+        "{} difference(s) with QEMU (first ones):\n{}",
         problems.len(),
         problems
             .iter()
@@ -147,7 +147,7 @@ fn check(name: &str) {
     );
 }
 
-/// Un test par lot de vecteurs.
+/// One test per batch of vectors.
 macro_rules! batches {
     ($($test:ident => $file:literal,)*) => {
         $(#[test] fn $test() { check($file); })*

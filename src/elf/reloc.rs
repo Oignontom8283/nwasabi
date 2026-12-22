@@ -1,6 +1,6 @@
-//! Relocations (`SHT_REL`, addend implicite stocké dans le contenu de la section).
+//! Relocations (`SHT_REL`, implicit addend stored in the section content).
 
-/// Types de relocation ARM (ELF for the Arm Architecture, `R_ARM_*`) utilisés par le code Thumb-2.
+/// ARM relocation types (ELF for the Arm Architecture, `R_ARM_*`) used by Thumb-2 code.
 pub const R_ARM_NONE: u8 = 0;
 pub const R_ARM_ABS32: u8 = 2;
 pub const R_ARM_REL32: u8 = 3;
@@ -11,13 +11,13 @@ pub const R_ARM_PREL31: u8 = 42;
 pub const R_ARM_THM_MOVW_ABS_NC: u8 = 47;
 pub const R_ARM_THM_MOVT_ABS: u8 = 48;
 
-/// Une entrée de relocation : « à `offset` dans la section cible, patcher en fonction du symbole ».
+/// A relocation entry: "at `offset` in the target section, patch according to the symbol".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Relocation {
-    /// Position à patcher, relative au début de la section cible.
+    /// Position to patch, relative to the start of the target section.
     pub offset: u32,
-    /// Indice du symbole dans la table des symboles.
+    /// Index of the symbol in the symbol table.
     pub symbol: u32,
-    /// Type `R_ARM_*`.
+    /// `R_ARM_*` type.
     pub kind: u8,
 }

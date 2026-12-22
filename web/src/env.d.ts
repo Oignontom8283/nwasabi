@@ -1,14 +1,14 @@
-// Ce que Vite apporte au code et que TypeScript ne peut pas deviner.
+// What Vite brings to the code and that TypeScript cannot guess.
 
 /// <reference types="vite/client" />
 
-/** Texte de la fenêtre « i », fixé à la compilation (`NWASABI_INFO`, voir `vite.config.ts`) ; vide sans texte. */
+/** Text of the "i" window, set at build time (`NWASABI_INFO`, see `vite.config.ts`); empty without text. */
 declare const __NWASABI_INFO__: string;
 declare const __NWASABI_INFO_TITLE__: string;
-/** La version de Nwasabi (celle de `web/package.json`, fixée à la compilation). */
+/** The version of Nwasabi (that of `web/package.json`, set at build time). */
 declare const __NWASABI_VERSION__: string;
 
-/** Le module WebAssembly construit (alias de `vite.config.ts`). */
+/** The built WebAssembly module (alias of `vite.config.ts`). */
 declare module "nwasabi.wasm?url" {
   const url: string;
   export default url;

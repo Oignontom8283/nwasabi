@@ -1,50 +1,50 @@
-//! Erreurs de l'édition de liens.
+//! Linking errors.
 
 use thiserror::Error;
 
 use super::relocate::RelocError;
 use crate::elf::ElfError;
 
-/// Ce qui peut empêcher de lier une application.
+/// What can prevent an application from being linked.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum LinkError {
-    /// Le fichier `.nwa` n'est pas un objet ELF ARM lisible.
-    #[error("fichier .nwa illisible : {0}")]
+    /// The `.nwa` file is not a readable ARM ELF object.
+    #[error("unreadable .nwa file: {0}")]
     Elf(#[from] ElfError),
-    /// Une section exigée par le format d'application externe est absente.
-    #[error("section obligatoire absente : {0}")]
+    /// A section required by the external app format is missing.
+    #[error("required section missing: {0}")]
     MissingSection(&'static str),
-    /// `.rodata.eadk_api_level` doit contenir exactement un entier de 32 bits.
-    #[error("eadk_api_level doit faire 4 octets, il en fait {size}")]
+    /// `.rodata.eadk_api_level` must contain exactly one 32-bit integer.
+    #[error("eadk_api_level must be 4 bytes, it is {size}")]
     InvalidApiLevel { size: u32 },
-    /// Un symbole est utilisé mais défini nulle part.
-    #[error("symbole non défini : {name} (utilisé par {referenced_from})")]
+    /// A symbol is used but defined nowhere.
+    #[error("undefined symbol: {name} (used by {referenced_from})")]
     UndefinedSymbol {
         name: String,
         referenced_from: String,
     },
-    /// L'application utilise `eadk_external_data` mais aucune donnée externe n'a été fournie.
-    #[error("l'application utilise eadk_external_data : il faut fournir des données externes")]
+    /// The application uses `eadk_external_data` but no external data was provided.
+    #[error("the application uses eadk_external_data: external data must be provided")]
     MissingExternalData,
-    /// Une relocation n'a pas pu être appliquée.
-    #[error("relocation impossible dans {section}+{offset:#x} vers {symbol} : {error:?}")]
+    /// A relocation could not be applied.
+    #[error("cannot relocate in {section}+{offset:#x} to {symbol}: {error:?}")]
     Relocation {
         section: String,
         offset: u32,
         symbol: String,
         error: RelocError,
     },
-    /// Un symbole actif désigne une section écartée (cas anormal).
-    #[error("le symbole {symbol} désigne la section supprimée {section}")]
+    /// A live symbol points to a discarded section (abnormal case).
+    #[error("symbol {symbol} points to the removed section {section}")]
     DiscardedSection { symbol: String, section: String },
-    /// Le programme ne tient pas dans la zone de flash disponible.
-    #[error("l'application occupe {needed} octets de flash, {available} disponibles")]
+    /// The program does not fit in the available flash area.
+    #[error("the application takes {needed} bytes of flash, {available} available")]
     FlashOverflow { needed: u64, available: u32 },
-    /// Les données de l'application ne tiennent pas dans la RAM disponible.
-    #[error("l'application occupe {needed} octets de RAM, {available} disponibles")]
+    /// The application data does not fit in the available RAM.
+    #[error("the application takes {needed} bytes of RAM, {available} available")]
     RamOverflow { needed: u64, available: u32 },
-    /// Fonctionnalité d'ELF non gérée (ex. variables locales aux threads).
-    #[error("non géré : {0}")]
+    /// ELF feature not supported (e.g. thread-local variables).
+    #[error("not supported: {0}")]
     Unsupported(&'static str),
 }
 
@@ -62,7 +62,7 @@ mod tests {
         };
         assert_eq!(
             error.to_string(),
-            "relocation impossible dans .text.main+0x10 vers f : OutOfSection"
+            "cannot relocate in .text.main+0x10 to f: OutOfSection"
         );
     }
 }

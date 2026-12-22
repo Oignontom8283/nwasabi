@@ -1,17 +1,17 @@
-# Compile tous les fichiers d'une release, sans rien publier : le serveur `nwasabi` et l'outil `nwasabi-cli` pour chaque
-# système, le module WebAssembly, l'émulateur web et le site de documentation (.zip), les paquets npm (.tgz). Ils restent
-# téléchargeables dans les artefacts du lancement, un artefact par fichier.
+# Builds all the files of a release, without publishing anything: the `nwasabi` server and the `nwasabi-cli` tool for each
+# system, the WebAssembly module, the web emulator and the documentation site (.zip), the npm packages (.tgz). They stay
+# downloadable in the artifacts of the run, one artifact per file.
 #
-# Se lance à la main (onglet Actions, « Run workflow », sur la branche voulue) ; release.yml l'appelle aussi pour
-# construire les fichiers qu'elle joint à la release.
+# Run by hand (Actions tab, "Run workflow", on the wanted branch); release.yml also calls it to
+# build the files it attaches to the release.
 
-name: Artefacts
+name: Artifacts
 
 on:
   workflow_dispatch:
     inputs:
       docs-ref:
-        description: "Version visée par les liens de la documentation vers le code (par défaut : la branche lancée)"
+        description: "Version targeted by the documentation links to the code (default: the branch that was run)"
         required: false
         default: ""
   workflow_call:
@@ -29,7 +29,7 @@ env:
 
 jobs:
   files:
-    name: fichiers indépendants du système
+    name: system-independent files
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,13 +44,13 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: just
-      # Les liens de la documentation vers le code visent le tag de la release, ou la branche lancée à la main.
+      # The documentation links to the code target the release tag, or the branch run by hand.
       - run: just release-files
         env:
           NWASABI_REF: ${{ inputs.docs-ref || github.ref_name }}
       - id: version
         run: echo "v=$(node tools/version.mjs current)" >> "$GITHUB_OUTPUT"
-      # Un artefact par fichier, nommé comme lui : la liste des artefacts est celle des fichiers d'une release.
+      # One artifact per file, named like it: the list of artifacts is the list of the files of a release.
       - uses: actions/upload-artifact@v4
         with:
           name: nwasabi-${{ steps.version.outputs.v }}.wasm
@@ -71,7 +71,7 @@ jobs:
         with:
           name: nwasabi-wasm-${{ steps.version.outputs.v }}.tgz
           path: target/release-files/nwasabi-wasm-${{ steps.version.outputs.v }}.tgz
-      # L'émulateur construit, que les binaires embarquent tous ; le site construit, que la mise en ligne reprend.
+      # The built emulator, which all the binaries embed; the built site, which the publication reuses.
       - uses: actions/upload-artifact@v4
         with:
           name: emulator
@@ -82,7 +82,7 @@ jobs:
           path: docs/.vitepress/dist/
 
   binaries:
-    name: binaires ${{ matrix.name }}
+    name: binaries ${{ matrix.name }}
     needs: files
     strategy:
       fail-fast: false
@@ -91,8 +91,8 @@ jobs:
           - { name: linux-x86_64, os: ubuntu-latest, target: x86_64-unknown-linux-musl, zig: true }
           - { name: linux-arm64, os: ubuntu-latest, target: aarch64-unknown-linux-musl, zig: true }
           - { name: windows-x86_64, os: windows-latest, target: x86_64-pc-windows-msvc }
-          # Compilé sur une machine ARM64 plutôt qu'en croisé : les dépendances de chiffrement (aws-lc-sys, ring) contiennent
-          # du C et de l'assembleur, plus simples à compiler pour le processeur de la machine.
+          # Built on an ARM64 machine rather than cross-compiled: the encryption dependencies (aws-lc-sys, ring) contain
+          # C and assembly, which are simpler to build for the machine's own processor.
           - { name: windows-arm64, os: windows-11-arm, target: aarch64-pc-windows-msvc }
           - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
           - { name: macos-x86_64, os: macos-latest, target: x86_64-apple-darwin }
@@ -105,8 +105,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
-      # Linux : binaires liés statiquement (musl), qui marchent sur toutes les distributions ; zig sert de compilateur C
-      # croisé pour les dépendances qui en contiennent.
+      # Linux: statically linked binaries (musl), which work on all distributions; zig serves as the cross
+      # C compiler for the dependencies that contain C.
       - if: matrix.zig
         uses: mlugg/setup-zig@v2
       - if: matrix.zig
@@ -117,7 +117,7 @@ jobs:
         with:
           name: emulator
           path: emulator
-      - name: Compilation
+      - name: Build
         shell: bash
         env:
           NWASABI_WEB_DIR: ${{ github.workspace }}/emulator
@@ -142,7 +142,7 @@ jobs:
             mkdir "$dir"
             cp "target/${{ matrix.target }}/release/$bin$ext" LICENSE LINKING-EXCEPTION README.md "$dir/"
             if [ "${{ runner.os }}" = "Windows" ]; then
-              # Compress-Archive (PowerShell) existe sur toutes les machines Windows, 7-Zip pas forcément sur ARM64.
+              # Compress-Archive (PowerShell) exists on all Windows machines, 7-Zip not necessarily on ARM64.
               pwsh -NoProfile -Command "Compress-Archive -Path '$dir' -DestinationPath 'out/$dir.zip'"
             else
               tar czf "out/$dir.tar.gz" "$dir"

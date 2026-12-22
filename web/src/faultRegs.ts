@@ -1,16 +1,16 @@
-// Lecture des registres de faute du processeur simulé (bloc SCB, voir `src/scb.rs`) : quels bits sont levés et ce qu'ils disent.
+// Reading the simulated processor's fault registers (SCB block, see `src/scb.rs`): which bits are set and what they say.
 
 export const SCB = { CPUID: 0xe000ed00, ICSR: 0xe000ed04, SHCSR: 0xe000ed24, CFSR: 0xe000ed28, HFSR: 0xe000ed2c, DFSR: 0xe000ed30, MMFAR: 0xe000ed34, BFAR: 0xe000ed38 };
 
 export interface FaultBit {
-  /** Nom du bit dans la documentation ARM. */
+  /** Name of the bit in the ARM documentation. */
   name: string;
   bit: number;
-  /** Clé de traduction de l'explication (`faultregs.bits.<clé>`). */
+  /** Translation key of the explanation (`faultregs.bits.<key>`). */
   key: string;
 }
 
-/** Les bits de CFSR (MMFSR bits 0-7, BFSR 8-15, UFSR 16-31) que nwasabi remplit. */
+/** The CFSR bits (MMFSR bits 0-7, BFSR 8-15, UFSR 16-31) that nwasabi fills in. */
 export const CFSR_BITS: FaultBit[] = [
   { name: "IACCVIOL", bit: 0, key: "iaccviol" },
   { name: "DACCVIOL", bit: 1, key: "daccviol" },
@@ -25,7 +25,7 @@ export const CFSR_BITS: FaultBit[] = [
 export const HFSR_BITS: FaultBit[] = [{ name: "FORCED", bit: 30, key: "forced" }];
 export const DFSR_BITS: FaultBit[] = [{ name: "BKPT", bit: 1, key: "bkpt" }];
 
-/** Les bits levés de `value` parmi `bits`. */
+/** The set bits of `value` among `bits`. */
 export function setBits(value: number, bits: FaultBit[]): FaultBit[] {
   return bits.filter((b) => ((value >>> b.bit) & 1) === 1);
 }
@@ -38,5 +38,5 @@ export interface FaultRegisters {
   bfar: number;
 }
 
-/** Y a-t-il quelque chose à montrer ? */
+/** Is there anything to show? */
 export const hasFault = (r: FaultRegisters): boolean => (r.cfsr | r.hfsr | r.dfsr) !== 0;

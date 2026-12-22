@@ -3,26 +3,26 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 
-// Les chemins viennent de `build.rs` (compilation du serveur) :
-//   NWASABI_WASM     le module WebAssembly compilé ;
-//   NWASABI_WEB_OUT  le dossier où écrire le site (embarqué ensuite dans le binaire).
-// Hors de cargo (`npm run dev`, `npm run build` à la main), on prend les emplacements usuels :
-// le module construit par `just build-wasm` et un dossier `dist/` local.
+// The paths come from `build.rs` (server build):
+//   NWASABI_WASM     the compiled WebAssembly module;
+//   NWASABI_WEB_OUT  the folder where to write the site (embedded afterwards in the binary).
+// Outside cargo (`npm run dev`, `npm run build` by hand), the usual locations are used:
+// the module built by `just build-wasm` and a local `dist/` folder.
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const wasm = process.env.NWASABI_WASM ?? here("../target/wasm32-unknown-unknown/wasm/nwasabi.wasm");
 const outDir = process.env.NWASABI_WEB_OUT ?? here("./dist");
-// La version de Nwasabi, affichée dans « À propos » : celle de `package.json`, que `just version` accorde avec la crate.
+// The version of Nwasabi, shown in "About": that of `package.json`, which `just version` keeps in line with the crate.
 const version: string = JSON.parse(readFileSync(here("./package.json"), "utf8")).version;
 
-// Texte propre à celui qui compile le site, affiché dans la fenêtre « i » de la barre du haut (Markdown simple) :
-//   NWASABI_INFO       le texte lui-même ;
-//   NWASABI_INFO_FILE  ou le chemin d'un fichier Markdown ;
-//   NWASABI_INFO_TITLE le titre de la fenêtre (par défaut « Informations »).
-// Sans texte, le bouton « i » n'apparaît pas.
+// Text specific to whoever builds the site, shown in the "i" window of the top bar (simple Markdown):
+//   NWASABI_INFO       the text itself;
+//   NWASABI_INFO_FILE  or the path of a Markdown file;
+//   NWASABI_INFO_TITLE the window's title (by default "Information").
+// Without text, the "i" button does not appear.
 const infoFile = process.env.NWASABI_INFO_FILE;
 const info = infoFile ? readFileSync(infoFile, "utf8") : (process.env.NWASABI_INFO ?? "");
 
-// Chemins relatifs pour pouvoir servir le site de n'importe où.
+// Relative paths so the site can be served from anywhere.
 export default defineConfig({
   base: "./",
   plugins: [vue()],
@@ -31,10 +31,10 @@ export default defineConfig({
     __NWASABI_INFO__: JSON.stringify(info.trim()),
     __NWASABI_INFO_TITLE__: JSON.stringify(process.env.NWASABI_INFO_TITLE ?? ""),
   },
-  // `import "nwasabi.wasm?url"` désigne le module construit (la requête `?url` est conservée).
+    // `import "nwasabi.wasm?url"` designates the built module (the `?url` query is kept).
   resolve: { alias: [{ find: /^nwasabi\.wasm(\?.*)?$/, replacement: `${wasm}$1` }] },
-  // `allowedHosts: true` : le serveur de dev répond quel que soit le nom de domaine utilisé (tunnel, nom local…).
+    // `allowedHosts: true`: the dev server answers whatever domain name is used (tunnel, local name...).
   server: { allowedHosts: true, fs: { allow: [here(".."), here("../target")] } },
-  // L'émulateur est une seule page : son code (Vue, les traductions, l'interface) tient dans un fichier d'environ 600 Kio.
+    // The emulator is a single page: its code (Vue, the translations, the interface) fits in one file of about 600 KiB.
   build: { outDir, emptyOutDir: true, assetsInlineLimit: 0, chunkSizeWarningLimit: 700 },
 });

@@ -1,4 +1,4 @@
-//! Le binaire `nwasabi` (serveur web), lancé sur un port libre.
+//! The `nwasabi` binary (web server), started on a free port.
 
 #![cfg(feature = "serve")]
 
@@ -45,7 +45,7 @@ fn start(args: &[&str]) -> Server {
         .trim()
         .strip_prefix("http://")
         .and_then(|a| a.strip_suffix('/'))
-        .unwrap_or_else(|| panic!("première ligne inattendue : {line:?}"))
+        .unwrap_or_else(|| panic!("unexpected first line: {line:?}"))
         .to_owned();
     Server {
         child,
@@ -54,7 +54,7 @@ fn start(args: &[&str]) -> Server {
     }
 }
 
-/// Envoie une requête brute et rend (code, corps).
+/// Sends a raw request and returns (code, body).
 fn request(server: &Server, raw: &str) -> (u16, Vec<u8>) {
     let mut stream = TcpStream::connect(&server.address).unwrap();
     stream.write_all(raw.as_bytes()).unwrap();
@@ -63,7 +63,7 @@ fn request(server: &Server, raw: &str) -> (u16, Vec<u8>) {
     let split = reply
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
-        .expect("fin des en-têtes");
+        .expect("end of headers");
     let head = String::from_utf8_lossy(&reply[..split]).into_owned();
     let code = head.split_whitespace().nth(1).unwrap().parse().unwrap();
     (code, reply[split + 4..].to_vec())
@@ -79,7 +79,7 @@ fn get(server: &Server, path: &str) -> (u16, Vec<u8>) {
 #[test]
 fn serves_the_site_and_health() {
     let server = start(&[]);
-    // Le site pré-construit (`web-dist/`) est embarqué dans le binaire.
+    // The prebuilt site (`web-dist/`) is embedded in the binary.
     let (code, body) = get(&server, "/");
     assert_eq!(code, 200);
     let page = String::from_utf8_lossy(&body);
@@ -133,7 +133,7 @@ fn unknown_paths_and_methods_are_refused_and_nothing_is_read_from_disk() {
         .0,
         405
     );
-    // Les paramètres d'URL ne changent pas la route.
+    // URL parameters do not change the route.
     assert_eq!(get(&server, "/__nwasabi/health?x=1").0, 200);
 }
 
@@ -145,7 +145,7 @@ fn bad_arguments_are_reported() {
             .output()
             .unwrap()
     };
-    // Mauvais usage : code 2 (clap).
+    // Bad usage: code 2 (clap).
     assert_eq!(run(&["--model", "n9999"]).status.code(), Some(2));
     assert_eq!(
         run(&["--data", "x"]).status.code(),
@@ -153,7 +153,7 @@ fn bad_arguments_are_reported() {
         "--data demande --nwa"
     );
     assert_eq!(run(&["--firmware", "1.0"]).status.code(), Some(2));
-    // Fichier introuvable : erreur d'exécution, code 1.
+    // File not found: runtime error, code 1.
     let out = run(&["--nwa", "/inexistant.nwa"]);
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("/inexistant.nwa"));
@@ -231,7 +231,7 @@ fn links_in_served_files_are_followed_on_the_server_disk() {
     )
     .unwrap();
     let server = start(&["--nfs", nfs.to_str().unwrap()]);
-    // La page reçoit les octets : elle ne pourrait pas lire un chemin du disque du serveur.
+    // The page receives the bytes: it could not read a path on the server's disk.
     let served: Value =
         json::parse(std::str::from_utf8(&get(&server, "/__nwasabi/nfs").1).unwrap()).unwrap();
     assert_eq!(
@@ -265,9 +265,9 @@ fn given_files_are_read_again_and_their_stamp_changes_with_them() {
     let before = stamps(&server);
     assert!(before.get("nwa").and_then(Value::as_str).is_some());
     assert_eq!(before.get("nmk"), Some(&Value::Null));
-    assert_eq!(stamps(&server), before, "rien n'a changé : même empreinte");
+    assert_eq!(stamps(&server), before, "nothing changed: same stamp");
 
-    // La taille change avec le contenu : l'empreinte aussi, même si l'horloge du disque est grossière.
+    // The size changes with the content: so does the stamp, even if the disk clock is coarse.
     std::fs::write(&nwa, [9u8, 8, 7, 6, 5]).unwrap();
     let after = stamps(&server);
     assert_ne!(after.get("nwa"), before.get("nwa"));
@@ -279,14 +279,14 @@ fn given_files_are_read_again_and_their_stamp_changes_with_them() {
     assert_eq!(
         bytes,
         [9, 8, 7, 6, 5],
-        "le fichier est relu à chaque requête"
+        "the file is read again at each request"
     );
 
-    // Un fichier devenu invalide donne une erreur lisible, pas un arrêt du serveur.
-    std::fs::write(&nfs, "pas du json").unwrap();
+    // A file that became invalid gives a readable error, not a server stop.
+    std::fs::write(&nfs, "not json").unwrap();
     let (code, body) = get(&server, "/__nwasabi/nfs");
     assert_eq!(code, 422);
-    assert!(String::from_utf8_lossy(&body).contains("JSON invalide"));
+    assert!(String::from_utf8_lossy(&body).contains("invalid JSON"));
     assert_eq!(get(&server, "/__nwasabi/health").0, 200);
 }
 
@@ -310,7 +310,7 @@ fn flash_is_served_after_checking_and_has_a_stamp() {
     assert!(version["flash"].is_string(), "{version}");
     assert_eq!(get(&start(&[]), "/__nwasabi/flash").0, 404);
 
-    // Un segment hors de la flash arrête le serveur avant qu'il écoute.
+    // A segment outside the flash stops the server before it listens.
     let bad = dir.join("bad.nfd");
     std::fs::write(
         &bad,
@@ -334,10 +334,10 @@ fn sources_are_served_from_the_given_folder_only() {
         "int main(void) { return 0; }\n",
     )
     .unwrap();
-    std::fs::write(dir.join("secret.txt"), "pas pour la page").unwrap();
+    std::fs::write(dir.join("secret.txt"), "not for the page").unwrap();
     let server = start(&["--src", dir.join("proj").to_str().unwrap()]);
 
-    // Le chemin des informations de débogage est relatif à la machine qui a compilé : la fin du chemin suffit.
+    // The debug information path is relative to the machine that compiled: the end of the path is enough.
     for name in [
         "src/main.c",
         "/home/moi/travail/proj/src/main.c",
@@ -348,13 +348,13 @@ fn sources_are_served_from_the_given_folder_only() {
         assert_eq!(code, 200, "{name}");
         assert_eq!(body, b"int main(void) { return 0; }\n");
     }
-    // Rien d'autre n'est lisible : ni un fichier voisin, ni une remontée de dossier, ni un fichier inconnu.
+    // Nothing else is readable: no neighbouring file, no folder climb, no unknown file.
     for name in [
         "secret.txt",
         "../secret.txt",
         "..%2Fsecret.txt",
         "%2e%2e/secret.txt",
-        "src/absent.c",
+        "src/missing.c",
         "",
     ] {
         assert_eq!(
@@ -364,12 +364,12 @@ fn sources_are_served_from_the_given_folder_only() {
         );
     }
     assert_eq!(get(&server, "/__nwasabi/source").0, 404);
-    // Sans --src, aucun fichier n'est servi.
+    // Without --src, no file is served.
     let without = start(&[]);
     assert_eq!(get(&without, "/__nwasabi/source?name=src/main.c").0, 404);
 }
 
-/// Envoie une requête brute et rend (en-têtes en minuscules, corps brut).
+/// Sends a raw request and returns (headers in lowercase, raw body).
 fn request_with_headers(server: &Server, raw: &str) -> (String, Vec<u8>) {
     let mut stream = TcpStream::connect(&server.address).unwrap();
     stream.write_all(raw.as_bytes()).unwrap();
@@ -378,19 +378,19 @@ fn request_with_headers(server: &Server, raw: &str) -> (String, Vec<u8>) {
     let split = reply
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
-        .expect("fin des en-têtes");
+        .expect("end of headers");
     let head = String::from_utf8_lossy(&reply[..split]).to_lowercase();
     (head, reply[split + 4..].to_vec())
 }
 
-/// Recompose un corps envoyé par morceaux (`Transfer-Encoding: chunked`).
+/// Rebuilds a body sent in chunks (`Transfer-Encoding: chunked`).
 fn dechunk(mut body: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     loop {
         let line_end = body
             .windows(2)
             .position(|w| w == b"\r\n")
-            .expect("taille de morceau");
+            .expect("chunk size");
         let size =
             usize::from_str_radix(std::str::from_utf8(&body[..line_end]).unwrap().trim(), 16)
                 .unwrap();
@@ -407,7 +407,7 @@ fn dechunk(mut body: &[u8]) -> Vec<u8> {
 fn compresses_the_site_for_browsers_that_accept_gzip() {
     use std::io::Read as _;
     let server = start(&[]);
-    // Le premier script de la page : un gros fichier de JavaScript.
+    // The first script of the page: a big JavaScript file.
     let (_, page) = get(&server, "/");
     let page = String::from_utf8_lossy(&page).into_owned();
     let script = page
@@ -433,7 +433,7 @@ fn compresses_the_site_for_browsers_that_accept_gzip() {
     };
     assert!(
         packed.len() < plain.len() / 2,
-        "{} octets compressés pour {}",
+        "{} compressed bytes for {}",
         packed.len(),
         plain.len()
     );
@@ -443,10 +443,10 @@ fn compresses_the_site_for_browsers_that_accept_gzip() {
         .unwrap();
     assert_eq!(
         unpacked, plain,
-        "le contenu décompressé est celui qu'on obtient sans compression"
+        "the decompressed content is the one obtained without compression"
     );
 
-    // Sans `Accept-Encoding`, rien n'est compressé.
+    // Without `Accept-Encoding`, nothing is compressed.
     let raw = format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
     let (head, _) = request_with_headers(&server, &raw);
     assert!(!head.contains("content-encoding"), "{head}");

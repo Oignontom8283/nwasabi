@@ -1,4 +1,4 @@
-//! Relecture des structures de l'OS dans la mémoire de l'appareil fabriqué.
+//! Re-reading the OS structures in the memory of the built device.
 
 mod support;
 
@@ -34,10 +34,7 @@ fn a_fresh_device_exposes_every_structure_for_each_model() {
         assert!(kernel.valid);
         assert_eq!(kernel.value.software_version, "26.4.0");
         assert_eq!(kernel.value.commit_hash, "cc9262e");
-        assert_eq!(
-            s.slot_header.expect("en-tête de slot").value.security_level,
-            2
-        );
+        assert_eq!(s.slot_header.expect("slot header").value.security_level, 2);
 
         let userland = s.userland_header.expect("UserlandHeader");
         assert!(userland.valid);
@@ -48,7 +45,7 @@ fn a_fresh_device_exposes_every_structure_for_each_model() {
             d.profile.process_stack_start
         );
 
-        let storage = s.storage.expect("système de fichiers");
+        let storage = s.storage.expect("file system");
         assert!(storage.header_magic_ok && storage.footer_magic_ok);
         assert_eq!((storage.size, storage.first_record_size), (0xa800, 0));
         assert_eq!(s.device_name.as_deref(), Some(""));
@@ -73,31 +70,31 @@ fn installed_apps_and_the_device_name_show_up() {
     assert_eq!(s.device_name.as_deref(), Some("Salle 12"));
     assert_eq!(s.apps.len(), 1);
     assert_eq!(s.apps[0].name.as_deref(), Some("Test"));
-    // En mode examen, les applications externes sont masquées.
+    // In exam mode, external applications are hidden.
     assert!(read_structures(&mut d.memory, true).apps.is_empty());
 }
 
 #[test]
 fn the_inspection_reads_memory_so_corruption_is_visible() {
     let mut d = device(Model::N0110);
-    // L'application (ou l'hôte) abîme le pied de page du UserlandHeader.
+    // The application (or the host) damages the footer of the UserlandHeader.
     d.memory.write_u32(0x9002_0000 + 44, 0).unwrap();
     let s = read_structures(&mut d.memory, false);
-    let userland = s.userland_header.expect("l'en-tête est toujours lisible");
-    assert!(!userland.valid, "le magic de fin est cassé");
-    // Une structure invalide n'est pas suivie : ni système de fichiers ni applications.
+    let userland = s.userland_header.expect("the header is always readable");
+    assert!(!userland.valid, "the end magic is broken");
+    // An invalid structure is not followed: neither file system nor applications.
     assert!(s.storage.is_none() && s.apps.is_empty());
-    // Le reste reste visible.
+    // The rest stays visible.
     assert!(s.kernel_header.unwrap().valid);
 
-    // Un KernelHeader cassé est signalé sans empêcher le reste.
+    // A broken KernelHeader is reported without blocking the rest.
     let mut d = device(Model::N0110);
     d.memory.write_u32(0x9000_0008, 0).unwrap();
     let s = read_structures(&mut d.memory, false);
     assert!(!s.kernel_header.unwrap().valid);
     assert!(s.userland_header.unwrap().valid);
 
-    // Un système de fichiers dont le magic de fin est écrasé est montré comme tel.
+    // A file system whose end magic is overwritten is shown as such.
     let mut d = device(Model::N0110);
     let end = d.profile.storage_address + 4 + d.profile.storage_size;
     d.memory.write_u32(end, 0x1234_5678).unwrap();
@@ -112,7 +109,7 @@ fn without_a_slot_info_nothing_is_found() {
     assert_eq!(detect_sram_base(&mut d.memory), None);
     let s = read_structures(&mut d.memory, false);
     assert!(s.slot_info.is_none() && s.userland_header.is_none() && s.apps.is_empty());
-    // Une mémoire vide ne fait pas échouer l'inspection.
+    // An empty memory does not make the inspection fail.
     assert!(
         read_structures(&mut Memory::new(), false)
             .sram_base
@@ -123,13 +120,13 @@ fn without_a_slot_info_nothing_is_found() {
 #[test]
 fn a_slot_info_pointing_outside_the_flash_is_ignored() {
     let mut d = device(Model::N0110);
-    d.memory.write_u32(0x2000_0008, 0x2000_1000).unwrap(); // pointeur du UserlandHeader hors flash
+    d.memory.write_u32(0x2000_0008, 0x2000_1000).unwrap(); // UserlandHeader pointer outside flash
     assert_eq!(detect_sram_base(&mut d.memory), None);
 }
 
-/// La détection de modèle d'eadkp : sonder la flash aux adresses où le `UserlandHeader` se trouvait
-/// sur les anciens firmwares (`0x9001_0000` pour N0110/N0115, `0x9002_0000` pour N0120) et compter
-/// les magics trouvés.
+/// eadkp's model detection: probing the flash at the addresses where the `UserlandHeader` used to be
+/// on old firmwares (`0x9001_0000` for N0110/N0115, `0x9002_0000` for N0120) and counting
+/// the magics found.
 fn eadkp_probe(memory: &mut Memory) -> ModelClass {
     const MAGIC: u32 = 0xdec0_edfe;
     let mut count = |slots: [u32; 2]| {
@@ -149,13 +146,13 @@ fn eadkp_probe(memory: &mut Memory) -> ModelClass {
 
 #[test]
 fn probing_flash_addresses_cannot_tell_n0110_26_4_0_from_an_n0120() {
-    // D'après le firmware N0110 d'Epsilon 26.4.0 que nwasabi décrit (profil mesuré), le
-    // UserlandHeader y est à 0x9002_0000 : sur un appareil qui exécute cette version, la sonde par
-    // adresses de flash conclurait « N0120 » alors que la SRAM est en 0x2000_0000. Sur les
-    // firmwares plus anciens (en-tête à 0x9001_0000), elle est juste : voir le test suivant.
+    // According to the Epsilon 26.4.0 N0110 firmware that nwasabi describes (measured profile), the
+    // UserlandHeader is at 0x9002_0000 there: on a device running this version, the probe by
+    // flash addresses would conclude "N0120" while the SRAM is at 0x2000_0000. On
+    // older firmwares (header at 0x9001_0000), it is right: see the next test.
     let mut d = device(Model::N0110);
     assert_eq!(eadkp_probe(&mut d.memory), ModelClass::N0120);
-    // La lecture du SlotInfo, elle, ne se trompe pas.
+    // Reading the SlotInfo, on the other hand, is not wrong.
     assert_eq!(
         read_structures(&mut d.memory, false).model_class,
         Some(ModelClass::N0110OrN0115)
@@ -164,7 +161,7 @@ fn probing_flash_addresses_cannot_tell_n0110_26_4_0_from_an_n0120() {
 
 #[test]
 fn probing_flash_addresses_works_on_a_firmware_with_the_older_layout() {
-    // Disposition plus ancienne : pas de copie du bootloader, UserlandHeader à 0x9001_0000.
+    // Older layout: no bootloader copy, UserlandHeader at 0x9001_0000.
     let mut profile = FirmwareProfile::epsilon_26_4_0(Model::N0110);
     profile.slot_a.userland_header = 0x9001_0000;
     profile.slot_b.userland_header = 0x9041_0000;
@@ -185,7 +182,7 @@ fn the_inspection_follows_the_slot_that_the_slot_info_designates() {
     assert_eq!(s.kernel_header.unwrap().address, 0x9040_0008);
     let userland = s.userland_header.unwrap();
     assert_eq!(userland.address, 0x9042_0000);
-    // La zone des applications publiée est celle du slot B (début de zone du N0120 + 4 Mio).
+    // The published application area is that of slot B (start of the N0120 area + 4 MiB).
     assert_eq!(
         userland.value.external_apps_flash,
         (0x9058_0000, 0x907f_0000)

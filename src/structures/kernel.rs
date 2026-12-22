@@ -1,20 +1,20 @@
-//! En-tête de sécurité du slot et `KernelHeader`.
+//! Slot security header and `KernelHeader`.
 
 use super::bytes::{put_text8, put_word, text8, word};
 
-/// Magic du `KernelHeader` (en tête et en queue).
+/// Magic of the `KernelHeader` (at the start and at the end).
 pub const KERNEL_HEADER_MAGIC: u32 = 0xdec0_0df0;
-/// Taille du `KernelHeader`.
+/// Size of the `KernelHeader`.
 pub const KERNEL_HEADER_SIZE: usize = 24;
-/// Taille de l'en-tête de sécurité qui précède le `KernelHeader`.
+/// Size of the security header that precedes the `KernelHeader`.
 pub const SLOT_HEADER_SIZE: usize = 8;
 
-/// Les 8 premiers octets d'un slot : protection contre le retour en arrière et taille signée.
+/// The first 8 bytes of a slot: protection against rollback and signed size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SlotHeader {
-    /// Niveau de sécurité : un firmware de niveau plus bas que celui installé est refusé.
+    /// Security level: a firmware with a lower level than the installed one is refused.
     pub security_level: u32,
-    /// Taille de la charge signée (noyau et userland) qui suit ces 8 octets.
+    /// Size of the signed payload (kernel and userland) that follows these 8 bytes.
     pub payload_length: u32,
 }
 
@@ -34,13 +34,13 @@ impl SlotHeader {
     }
 }
 
-/// Version et commit du noyau.
+/// Kernel version and commit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KernelHeader {
     pub header: u32,
-    /// Version d'Epsilon, par exemple `26.4.0`.
+    /// Epsilon version, for example `26.4.0`.
     pub software_version: String,
-    /// Identifiant du commit de compilation.
+    /// Build commit identifier.
     pub commit_hash: String,
     pub footer: u32,
 }
@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn kernel_header_matches_the_bytes_of_the_official_firmware() {
-        // Octets lus à 0x9000_0008 dans le firmware 26.4.0 : f0 0d c0 de "26.4.0\0\0" "cc9262e\0" f0 0d c0 de.
+        // Bytes read at 0x9000_0008 in firmware 26.4.0: f0 0d c0 de "26.4.0\0\0" "cc9262e\0" f0 0d c0 de.
         let expected: [u8; 24] = *b"\xf0\x0d\xc0\xde26.4.0\0\0cc9262e\0\xf0\x0d\xc0\xde";
         let header = KernelHeader::new("26.4.0", "cc9262e");
         assert_eq!(header.encode(), expected);
@@ -94,7 +94,7 @@ mod tests {
 
     #[test]
     fn slot_header_matches_the_official_firmware() {
-        // Niveau de sécurité 2, charge de 1 610 080 octets.
+        // Security level 2, payload of 1,610,080 bytes.
         let header = SlotHeader {
             security_level: 2,
             payload_length: 1_610_080,

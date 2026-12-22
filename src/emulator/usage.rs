@@ -1,20 +1,20 @@
-//! Ce que l'application utilise de la mémoire : tas et pile.
+//! What the application uses of memory: heap and stack.
 
-/// Une plage d'adresses.
+/// An address range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Span {
     pub start: u32,
     pub end: u32,
 }
 
-/// Utilisation de la mémoire par l'application depuis son lancement.
+/// Memory usage by the application since it was started.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Usage {
-    /// Plage réservée au tas, limite actuelle du programme (`brk`) et plus haute adresse écrite.
+    /// Range reserved for the heap, current program limit (`brk`) and highest address written.
     pub heap: Span,
     pub heap_break: u32,
     pub heap_high_water: Option<u32>,
-    /// Plage réservée à la pile (la pile descend depuis `end`) et adresse la plus basse écrite.
+    /// Range reserved for the stack (the stack grows down from `end`) and lowest address written.
     pub stack: Span,
     pub stack_low_water: Option<u32>,
     /// Pile actuelle.

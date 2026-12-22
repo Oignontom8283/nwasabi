@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// La liste des adresses suivies : valeur relue en continu, modifiable, ou maintenue.
+// The list of watched addresses: value read continuously, editable, or held.
 import { onBeforeUnmount, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";
@@ -26,7 +26,7 @@ async function write(entry: Watched, value: number): Promise<boolean> {
 
 const invalid = (entry: Watched, text: string) => (listMessage.value = t("scan.badValue", { text, type: t(`scan.types.${entry.type}`) }));
 
-/** La valeur saisie (voir `ValueField`) est écrite en mémoire, dans le format du type de l'adresse. */
+/** The typed value (see `ValueField`) is written to memory, in the format of the address's type. */
 async function commit(entry: Watched, value: number) {
   listMessage.value = "";
   if (await write(entry, value)) {
@@ -39,7 +39,7 @@ let stopPolling = () => {};
 onMounted(() => {
   stopPolling = poll(async () => {
     if (!emulator.state.loaded) return;
-    // Les valeurs sont relues ; une valeur maintenue est réécrite dès qu'elle change.
+        // The values are read again; a held value is rewritten as soon as it changes.
     for (const entry of store.watched) {
       const value = await readValue(entry.address, entry.type);
       if (value !== entry.current) entry.current = value;

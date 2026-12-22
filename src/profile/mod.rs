@@ -1,9 +1,9 @@
-//! Profil d'un firmware : tout ce qui change d'un modèle de calculatrice ou d'une version
-//! d'Epsilon et que les applications peuvent observer (adresses des structures, versions,
-//! identifiants…).
+//! Profile of a firmware: everything that changes from one calculator model or one version
+//! of Epsilon and that apps can observe (addresses of structures, versions,
+//! identifiers...).
 //!
-//! Rien de tout cela ne doit être écrit en dur ailleurs dans nwasabi : l'adresse du
-//! `UserlandHeader`, par exemple, dépend de la version du firmware et pas seulement du modèle.
+//! None of this must be hard-coded elsewhere in nwasabi: the address of the
+//! `UserlandHeader`, for example, depends on the firmware version and not only on the model.
 
 mod firmware;
 mod layout;
@@ -15,7 +15,7 @@ pub use layout::{
     SLOT_B_OFFSET, Slot, SlotLayout,
 };
 
-/// Modèle de calculatrice.
+/// Calculator model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Model {
     N0110,
@@ -24,7 +24,7 @@ pub enum Model {
 }
 
 impl Model {
-    /// Nom commercial interne (`N0110`…).
+    /// Internal commercial name (`N0110`...).
     pub fn name(self) -> &'static str {
         match self {
             Self::N0110 => "N0110",
@@ -33,7 +33,7 @@ impl Model {
         }
     }
 
-    /// Début de la SRAM, où se trouve le `SlotInfo`.
+    /// Start of SRAM, where the `SlotInfo` is.
     pub fn sram_base(self) -> u32 {
         match self {
             Self::N0110 | Self::N0115 => 0x2000_0000,
@@ -41,6 +41,6 @@ impl Model {
         }
     }
 
-    /// Les trois modèles.
+    /// The three models.
     pub const ALL: [Model; 3] = [Self::N0110, Self::N0115, Self::N0120];
 }

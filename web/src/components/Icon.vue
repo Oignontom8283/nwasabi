@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Les icônes sont les fichiers SVG de `assets/icons/` (leurs origines et licences : `assets/README.md`). Celles en
-// traits utilisent `currentColor` et prennent la couleur du texte ; les autres (disquette, GitHub) gardent la leur.
+// The icons are the SVG files of `assets/icons/` (their origins and licenses: `assets/README.md`). Stroke
+// ones use `currentColor` and take the text color; the others (floppy disk, GitHub) keep their own.
 import { computed } from "vue";
 
 const props = defineProps({ name: { type: String, required: true }, size: { type: Number, default: 16 } });

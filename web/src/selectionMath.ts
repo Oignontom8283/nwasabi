@@ -1,4 +1,4 @@
-// Les calculs d'une sélection de lignes (clic, Maj + clic, rectangle), sans rien d'autre : testables seuls.
+// The computations of a row selection (click, Shift + click, rectangle), with nothing else: testable alone.
 
 export interface Box {
   x: number;
@@ -7,13 +7,13 @@ export interface Box {
   h: number;
 }
 
-/** Les deux boîtes se recouvrent-elles (en largeur et en hauteur) ? */
+/** Do the two boxes overlap (in width and height)? */
 export const intersects = (a: Box, b: Box): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Le rectangle recouvre-t-il au moins une des boîtes ? */
+/** Does the rectangle overlap at least one of the boxes? */
 export const intersectsAny = (rect: Box, boxes: Box[]): boolean => boxes.some((b) => intersects(rect, b));
 
-/** La plus petite boîte qui contient toutes les boîtes données (`null` s'il n'y en a pas). */
+/** The smallest box that contains all the given boxes (`null` if there are none). */
 export function union(boxes: Box[]): Box | null {
   if (!boxes.length) return null;
   const left = Math.min(...boxes.map((b) => b.x));
@@ -23,7 +23,7 @@ export function union(boxes: Box[]): Box | null {
   return { x: left, y: top, w: right - left, h: bottom - top };
 }
 
-/** Le rectangle tiré de `from` à `to` (dans n'importe quel sens). */
+/** The rectangle drawn from `from` to `to` (in any direction). */
 export const rectBetween = (from: { x: number; y: number }, to: { x: number; y: number }): Box => ({
   x: Math.min(from.x, to.x),
   y: Math.min(from.y, to.y),
@@ -31,7 +31,7 @@ export const rectBetween = (from: { x: number; y: number }, to: { x: number; y: 
   h: Math.abs(to.y - from.y),
 });
 
-/** Les clés de `from` à `to` incluses, dans l'ordre de la liste (vide si l'une des deux n'y est pas). */
+/** The keys from `from` to `to` inclusive, in list order (empty if either is missing). */
 export function rangeKeys<K>(keys: K[], from: K, to: K): K[] {
   const a = keys.indexOf(from);
   const b = keys.indexOf(to);
@@ -39,7 +39,7 @@ export function rangeKeys<K>(keys: K[], from: K, to: K): K[] {
   return keys.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
 
-/** La clé voisine de `current` (`delta` lignes plus loin), bornée à la liste ; la première si `current` est absente. */
+/** The neighboring key of `current` (`delta` rows further), bounded to the list; the first if `current` is absent. */
 export function neighbour<K>(keys: K[], current: K | null, delta: number): K | null {
   if (!keys.length) return null;
   const at = current === null ? -1 : keys.indexOf(current);

@@ -1,9 +1,9 @@
-//! Inspection : relire, depuis la mémoire émulée, les structures de l'OS telles qu'une application
-//! les verrait.
+//! Inspection: reading back, from the emulated memory, the OS structures as an app
+//! would see them.
 //!
-//! Tout est lu **dans la mémoire**, pas dans la configuration : si une application (ou l'hôte)
-//! écrase un en-tête, l'inspection le montre. Chaque structure est donc accompagnée de son
-//! adresse et d'un indicateur de validité plutôt que d'être cachée quand elle est abîmée.
+//! Everything is read **from memory**, not from the configuration: if an app (or the host)
+//! overwrites a header, the inspection shows it. Each structure therefore comes with its
+//! address and a validity flag rather than being hidden when it is damaged.
 
 mod read;
 
@@ -12,38 +12,38 @@ pub use read::{detect_sram_base, read_structures};
 use crate::device::AppEntry;
 use crate::structures::{KernelHeader, SlotHeader, SlotInfo, UserlandHeader, VectorTable};
 
-/// Une structure lue en mémoire.
+/// A structure read from memory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found<T> {
-    /// Adresse où elle a été lue.
+    /// Address where it was read.
     pub address: u32,
     pub value: T,
-    /// Les magics (et pointeurs) de la structure sont-ils en place ?
+    /// Are the structure's magics (and pointers) in place?
     pub valid: bool,
 }
 
-/// Famille de modèles que l'on peut distinguer d'après l'emplacement de la SRAM.
+/// Family of models that can be told apart from the location of SRAM.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModelClass {
-    /// SRAM en `0x2000_0000` : N0110 ou N0115 (on ne les distingue pas par la mémoire).
+    /// SRAM at `0x2000_0000`: N0110 or N0115 (they are not told apart by memory).
     N0110OrN0115,
-    /// SRAM en `0x2400_0000`.
+    /// SRAM at `0x2400_0000`.
     N0120,
 }
 
-/// Le système de fichiers en RAM, vu de l'extérieur : ses magics et la taille du premier
-/// enregistrement. (La lecture des fichiers eux-mêmes viendra avec l'API de fichiers.)
+/// The filesystem in RAM, seen from the outside: its magics and the size of the first
+/// record. (Reading the files themselves will come with the file API.)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StorageView {
     pub address: u32,
     pub size: u32,
     pub header_magic_ok: bool,
     pub footer_magic_ok: bool,
-    /// Taille du premier enregistrement (0 : le système de fichiers est vide).
+    /// Size of the first record (0: the filesystem is empty).
     pub first_record_size: u16,
 }
 
-/// Tout ce que l'inspection retrouve en mémoire.
+/// Everything the inspection finds in memory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Structures {
     pub sram_base: Option<u32>,
@@ -54,7 +54,7 @@ pub struct Structures {
     pub userland_header: Option<Found<UserlandHeader>>,
     pub vector_table: Option<Found<VectorTable>>,
     pub storage: Option<StorageView>,
-    /// Nom de l'appareil, tel qu'écrit en flash (vide si aucun nom n'est défini).
+    /// Device name, as written in flash (empty if no name is set).
     pub device_name: Option<String>,
     pub apps: Vec<AppEntry>,
 }

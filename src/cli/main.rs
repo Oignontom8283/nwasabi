@@ -1,8 +1,8 @@
-//! `nwasabi-cli` — outil en ligne de commande pour tester l'émulateur (feature cargo `cli`).
+//! `nwasabi-cli` — command-line tool to test the emulator (cargo feature `cli`).
 //!
-//! Contrairement à `nwasabi`, le cœur de l'émulateur est compilé dans ce binaire et
-//! s'exécute nativement sur la machine hôte, sans navigateur. Les sorties `--json` sont
-//! déterministes : une même exécution donne toujours les mêmes octets.
+//! Unlike `nwasabi`, the emulator core is compiled into this binary and
+//! runs natively on the host machine, without a browser. The `--json` outputs are
+//! deterministic: the same run always gives the same bytes.
 
 mod commands;
 mod options;
@@ -28,7 +28,7 @@ fn main() {
     match outcome {
         Ok(code) => std::process::exit(code),
         Err(message) => {
-            eprintln!("erreur : {message}");
+            eprintln!("error: {message}");
             std::process::exit(1);
         }
     }

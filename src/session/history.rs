@@ -1,9 +1,9 @@
-//! Débogage en remontant le temps : l'émulation étant déterministe, on garde des points de reprise réguliers (processeur, noyau,
-//! mémoire vive) et le journal des touches et des passages de temps donnés par l'hôte ; revenir en arrière, c'est rétablir le
-//! point de reprise précédent puis rejouer, instruction après instruction, jusqu'à l'endroit voulu.
+//! Debugging by going back in time: since emulation is deterministic, we keep regular restore points (processor, kernel,
+//! RAM) and the log of the keys and time passes given by the host; going back means restoring the
+//! previous restore point and then replaying, instruction by instruction, up to the wanted place.
 //!
-//! Tant qu'un historique tourne, toute commande qui modifie l'appareil autrement que par l'exécution, les touches ou le temps
-//! (écrire en mémoire, changer un registre, charger…) le remet à zéro : on ne peut pas rejouer ce qui n'a pas été enregistré.
+//! While a history is running, any command that modifies the device other than through execution, keys or time
+//! (writing memory, changing a register, loading...) resets it to zero: what was not recorded cannot be replayed.
 
 use std::collections::VecDeque;
 
@@ -15,10 +15,10 @@ use crate::memory::VolatileImage;
 
 use super::{Reply, Session, views};
 
-/// Instructions entre deux points de reprise, et nombre de points gardés : l'historique couvre `interval × capacity` instructions.
+/// Instructions between two restore points, and number of points kept: the history covers `interval × capacity` instructions.
 const DEFAULT_INTERVAL: u64 = 250_000;
 const DEFAULT_CAPACITY: usize = 100;
-/// Au plus ce nombre de tours de rejeu sans progrès avant d'abandonner (évite de tourner en rond).
+/// At most this number of replay rounds without progress before giving up (avoids going in circles).
 const STALL_LIMIT: u32 = 100_000;
 
 struct Checkpoint {
@@ -29,7 +29,7 @@ struct Checkpoint {
     frames: u64,
 }
 
-/// Une commande de l'hôte qui change le déroulement : touche ou passage de temps, à rejouer.
+/// A host command that changes the course of execution: key or time pass, to replay.
 struct Input {
     cycles: u64,
     request: Value,
@@ -40,23 +40,23 @@ pub struct History {
     capacity: usize,
     checkpoints: VecDeque<Checkpoint>,
     inputs: Vec<Input>,
-    /// Compteur de modifications de la mémoire à la dernière vérification de la flash.
+    /// Counter of memory modifications at the last flash check.
     flash_cursor: u64,
 }
 
-/// Ce qu'une commande fait à l'historique.
+/// What a command does to the history.
 pub enum Effect {
-    /// Rien : lecture, point d'arrêt…
+    /// Nothing: read, breakpoint...
     None,
-    /// À enregistrer pour le rejeu (touche, temps).
+    /// To record for replay (key, time).
     Input,
-    /// Fait avancer l'exécution (traité par `run` et `step` eux-mêmes).
+    /// Makes execution advance (handled by `run` and `step` themselves).
     Forward,
-    /// Modifie l'appareil sans être rejouable : l'historique repart de zéro.
+    /// Modifies the device without being replayable: the history restarts from zero.
     Reset,
 }
 
-/// Classe une commande selon son effet sur l'historique.
+/// Classifies a command by its effect on the history.
 pub fn effect_of(cmd: &str) -> Effect {
     match cmd {
         "key" | "advance" => Effect::Input,
@@ -68,8 +68,8 @@ pub fn effect_of(cmd: &str) -> Effect {
         | "disasm" | "symbol" | "symbols" | "backtrace" | "profile" | "break" | "unbreak"
         | "breaks" | "fs_list" | "fs_stats" | "fs_read" | "fs_export" | "settings_get" | "dump"
         | "help" | "history" | "stdout" | "flash_export" => Effect::None,
-        // Le débogage du code source : de la lecture, ou des expressions qui signalent elles-mêmes qu'elles ont modifié l'appareil
-        // (affectation, appel de fonction) et remettent alors l'historique à zéro.
+        // Source code debugging: reads, or expressions that signal themselves that they modified the device
+        // (assignment, function call) and then reset the history to zero.
         "debug_info" | "line_at" | "source_lines" | "break_line" | "unbreak_line"
         | "break_function" | "frames" | "locals" | "globals" | "eval" | "assign" | "ptype"
         | "export_elf" => Effect::None,
@@ -89,7 +89,7 @@ impl History {
     }
 
     fn take(&mut self, emu: &Emulator, frames: u64) {
-        // La flash qui change (fichiers écrits par l'application) ne se rétablit pas : ce qui précède n'est plus rejouable.
+        // Flash that changes (files written by the application) cannot be restored: what precedes is no longer replayable.
         if emu.device.memory.flash_changed_since(self.flash_cursor) {
             self.checkpoints.clear();
             self.inputs.clear();
@@ -104,13 +104,13 @@ impl History {
         });
         while self.checkpoints.len() > self.capacity {
             self.checkpoints.pop_front();
-            // Les touches d'avant le plus ancien point de reprise ne servent plus.
+            // The keys from before the oldest restore point are no longer needed.
             let oldest = self.checkpoints.front().map_or(0, |c| c.cycles);
             self.inputs.retain(|i| i.cycles >= oldest);
         }
     }
 
-    /// Faut-il un nouveau point de reprise ?
+    /// Is a new restore point needed?
     pub fn due(&self, cycles: u64) -> bool {
         self.checkpoints
             .back()
@@ -123,7 +123,7 @@ impl History {
 }
 
 impl Session {
-    /// Prend un point de reprise si l'historique tourne et que c'est l'heure.
+    /// Takes a restore point if the history is running and it is time.
     pub(super) fn history_tick(&mut self) {
         let frames = self.frames;
         if let (Some(history), Some(emu)) = (self.history.as_mut(), self.emu.as_ref())
@@ -133,12 +133,12 @@ impl Session {
         }
     }
 
-    /// Instructions à ne pas dépasser pour la prochaine tranche d'exécution (afin de ne pas manquer l'heure d'un point de reprise).
+    /// Instructions not to exceed for the next execution slice (so as not to miss the time of a restore point).
     pub(super) fn history_slice(&self) -> Option<u64> {
         self.history.as_ref().map(History::interval)
     }
 
-    /// Note une touche ou un passage de temps de l'hôte, pour pouvoir le rejouer.
+    /// Records a key or a time pass of the host, to be able to replay it.
     pub(super) fn history_record(&mut self, request: &Value) {
         self.history_fork();
         if let (Some(history), Some(emu)) = (self.history.as_mut(), self.emu.as_ref()) {
@@ -149,7 +149,7 @@ impl Session {
         }
     }
 
-    /// L'appareil vient d'être modifié autrement : l'historique repart de zéro (s'il tourne).
+    /// The device was just modified otherwise: the history restarts from zero (if it is running).
     pub(super) fn history_reset(&mut self) {
         let frames = self.frames;
         if let (Some(history), Some(emu)) = (self.history.as_mut(), self.emu.as_ref()) {
@@ -159,20 +159,18 @@ impl Session {
         }
     }
 
-    /// Rétablit le point de reprise le plus récent à `target` instructions ou avant, sans toucher aux touches enregistrées.
+    /// Restores the most recent restore point at `target` instructions or before, without touching the recorded keys.
     fn restore_before(&mut self, target: u64) -> Result<u64, String> {
         let history = self
             .history
             .as_ref()
-            .ok_or("l'historique n'est pas lancé (history start)")?;
+            .ok_or("the history is not started (history start)")?;
         let checkpoint = history
             .checkpoints
             .iter()
             .rev()
             .find(|c| c.cycles <= target)
-            .ok_or(
-                "pas d'historique jusque-là : le plus ancien point de reprise est plus récent",
-            )?;
+            .ok_or("no history that far back: the oldest restore point is more recent")?;
         let (cpu, kernel, memory, frames, cycles) = (
             checkpoint.cpu.clone(),
             checkpoint.kernel.clone(),
@@ -180,7 +178,7 @@ impl Session {
             checkpoint.frames,
             checkpoint.cycles,
         );
-        let emu = self.emu.as_mut().ok_or("aucun appareil")?;
+        let emu = self.emu.as_mut().ok_or("no device")?;
         emu.cpu = cpu;
         emu.kernel = kernel;
         emu.device.memory.restore_volatile(&memory);
@@ -188,8 +186,8 @@ impl Session {
         Ok(cycles)
     }
 
-    /// Rejoue depuis l'état actuel jusqu'à `target` instructions (touches et temps de l'hôte compris). Les points d'arrêt et
-    /// d'observation sont ignorés ; si `scan` est donné, il reçoit chaque arrêt qu'ils auraient provoqué (instructions, nature).
+    /// Replays from the current state up to `target` instructions (host keys and time included). Breakpoints and
+    /// watchpoints are ignored; if `scan` is given, it receives every stop they would have caused (instructions, kind).
     fn replay_to(
         &mut self,
         target: u64,
@@ -197,24 +195,18 @@ impl Session {
     ) -> Result<(), String> {
         let mut applied = 0usize;
         {
-            let history = self
-                .history
-                .as_ref()
-                .ok_or("l'historique n'est pas lancé")?;
-            let now = self.emu.as_ref().ok_or("aucun appareil")?.cpu.cycles;
-            // Les entrées d'avant le point de reprise sont déjà dans son état.
+            let history = self.history.as_ref().ok_or("the history is not started")?;
+            let now = self.emu.as_ref().ok_or("no device")?.cpu.cycles;
+            // The entries from before the restore point are already in its state.
             applied = applied.max(history.inputs.iter().take_while(|i| i.cycles < now).count());
         }
         let mut stalls = 0u32;
         loop {
-            let now = self.emu.as_ref().ok_or("aucun appareil")?.cpu.cycles;
-            // Les entrées dues maintenant.
+            let now = self.emu.as_ref().ok_or("no device")?.cpu.cycles;
+            // The entries due now.
             loop {
                 let due = {
-                    let history = self
-                        .history
-                        .as_ref()
-                        .ok_or("l'historique n'est pas lancé")?;
+                    let history = self.history.as_ref().ok_or("the history is not started")?;
                     history
                         .inputs
                         .get(applied)
@@ -230,16 +222,13 @@ impl Session {
                 return Ok(());
             }
             let limit = {
-                let history = self
-                    .history
-                    .as_ref()
-                    .ok_or("l'historique n'est pas lancé")?;
+                let history = self.history.as_ref().ok_or("the history is not started")?;
                 history
                     .inputs
                     .get(applied)
                     .map_or(target, |i| i.cycles.min(target))
             };
-            let emu = self.emu.as_mut().ok_or("aucun appareil")?;
+            let emu = self.emu.as_mut().ok_or("no device")?;
             let stop = emu.run((limit - now).max(1));
             let moved = emu.cpu.cycles != now;
             match &stop {
@@ -249,7 +238,7 @@ impl Session {
                         list.push((emu.cpu.cycles, views::stop(&stop)));
                     }
                 }
-                // Une attente d'événement n'avance que si l'hôte a fait quelque chose à cet instant : sinon, le rejeu est fini.
+                // An event wait only advances if the host did something at that moment: otherwise, the replay is over.
                 RunStop::WaitEvent { .. } => {
                     let pending = self.history.as_ref().is_some_and(|h| {
                         h.inputs.get(applied).is_some_and(|i| {
@@ -264,7 +253,7 @@ impl Session {
             }
             stalls = if moved { 0 } else { stalls + 1 };
             if stalls > STALL_LIMIT {
-                return Err("le rejeu ne progresse plus".to_owned());
+                return Err("the replay is no longer progressing".to_owned());
             }
         }
     }
@@ -280,7 +269,7 @@ impl Session {
                 };
                 self.emu
                     .as_mut()
-                    .ok_or("aucun appareil")?
+                    .ok_or("no device")?
                     .kernel
                     .advance_time(us);
                 Ok(())
@@ -289,7 +278,7 @@ impl Session {
         }
     }
 
-    /// Avant d'exécuter vers l'avant depuis un instant remonté : ce qui était enregistré après n'aura plus lieu (autre chemin).
+    /// Before executing forward from a moment that was gone back to: what was recorded afterwards will no longer happen (other path).
     pub(super) fn history_fork(&mut self) {
         let now = self.emu.as_ref().map_or(0, |e| e.cpu.cycles);
         if let Some(history) = self.history.as_mut() {
@@ -302,10 +291,10 @@ impl Session {
         self.restore_before(target)?;
         self.emu
             .as_mut()
-            .ok_or("aucun appareil")?
+            .ok_or("no device")?
             .suspend_debugging(true);
         let outcome = self.replay_to(target, None);
-        let emu = self.emu.as_mut().ok_or("aucun appareil")?;
+        let emu = self.emu.as_mut().ok_or("no device")?;
         emu.suspend_debugging(false);
         outcome
     }
@@ -317,7 +306,7 @@ impl Session {
             .with("time_ms", emu.time_us() / 1000))
     }
 
-    /// La commande `history` : lancer, arrêter, ou lire l'état de l'historique.
+    /// The `history` command: start, stop, or read the history state.
     pub(super) fn history_command(&mut self, req: &Value) -> Reply {
         let action = req
             .get("action")
@@ -334,17 +323,14 @@ impl Session {
                     .and_then(Value::as_u32)
                     .map_or(DEFAULT_CAPACITY, |n| n as usize);
                 let frames = self.frames;
-                let emu = self
-                    .emu
-                    .as_ref()
-                    .ok_or("aucun appareil : utiliser « new » ou « load »")?;
+                let emu = self.emu.as_ref().ok_or("no device: use `new` or `load`")?;
                 let mut history = History::new(interval, capacity, emu);
                 history.take(emu, frames);
                 self.history = Some(history);
             }
             "stop" => self.history = None,
             "status" => {}
-            other => return Err(format!("action inconnue : {other} (start, stop, status)")),
+            other => return Err(format!("unknown action: {other} (start, stop, status)")),
         }
         let now = self.emu.as_ref().map_or(0, |e| e.cpu.cycles);
         Ok(match &self.history {
@@ -366,37 +352,37 @@ impl Session {
         })
     }
 
-    /// `step_back` : une instruction en arrière.
+    /// `step_back`: one instruction back.
     pub(super) fn step_back(&mut self) -> Reply {
         if self.history.is_none() {
-            return Err("l'historique n'est pas lancé (history start)".to_owned());
+            return Err("the history is not started (history start)".to_owned());
         }
         let now = self.emu()?.cpu.cycles;
         if now == 0 {
-            return Err("déjà au début".to_owned());
+            return Err("already at the start".to_owned());
         }
         self.history_to(now - 1)?;
         self.position()
     }
 
-    /// `history_goto` : revient à un instant enregistré.
+    /// `history_goto`: goes back to a recorded moment.
     pub(super) fn history_goto(&mut self, req: &Value) -> Reply {
         let cycles = u64::from(super::number(req, "cycles")?);
         self.history_to(cycles)?;
         self.position()
     }
 
-    /// `reverse_continue` : remonte jusqu'au point d'arrêt ou d'observation précédent, ou au début de l'historique.
+    /// `reverse_continue`: goes back to the previous breakpoint or watchpoint, or to the start of the history.
     pub(super) fn reverse_continue(&mut self) -> Reply {
         let now = self.emu()?.cpu.cycles;
         let mut upper = now;
         loop {
-            // Dernier point de reprise strictement avant `upper`.
+            // Last restore point strictly before `upper`.
             let before = {
                 let history = self
                     .history
                     .as_ref()
-                    .ok_or("l'historique n'est pas lancé (history start)")?;
+                    .ok_or("the history is not started (history start)")?;
                 history
                     .checkpoints
                     .iter()
@@ -405,7 +391,7 @@ impl Session {
                     .map(|c| c.cycles)
             };
             let Some(start) = before else {
-                // Plus rien avant : on revient au début de l'historique.
+                // Nothing more before: we go back to the start of the history.
                 let oldest = self
                     .history
                     .as_ref()
@@ -418,10 +404,10 @@ impl Session {
             };
             self.restore_before(start)?;
             let mut hits = Vec::new();
-            // Les points sont actifs pendant ce balayage : on veut savoir où ils auraient arrêté l'exécution.
+            // The points are active during this scan: we want to know where they would have stopped execution.
             self.emu
                 .as_mut()
-                .ok_or("aucun appareil")?
+                .ok_or("no device")?
                 .suspend_debugging(false);
             self.replay_to(upper - 1, Some(&mut hits))?;
             if let Some((cycles, stop)) = hits.into_iter().rfind(|(c, _)| *c < upper && *c < now) {
@@ -429,7 +415,7 @@ impl Session {
                 if stop.get("kind").and_then(Value::as_str) == Some("breakpoint") {
                     self.emu
                         .as_mut()
-                        .ok_or("aucun appareil")?
+                        .ok_or("no device")?
                         .stopped_at_breakpoint();
                 }
                 return Ok(self.position()?.with("stop", stop));

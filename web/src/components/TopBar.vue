@@ -21,21 +21,21 @@ const emulator = useEmu();
 const { state } = emulator;
 
 const REPO = "https://github.com/Oignontom8283/nwasabi";
-// La version de Nwasabi (`web/package.json`, fixée à la compilation), en petit à côté du nom.
+// The version of Nwasabi (`web/package.json`, set at build time), small next to the name.
 const VERSION = __NWASABI_VERSION__;
 const THEMES: Theme[] = ["auto", "light", "dark"];
 const THEME_ICON: Record<Theme, string> = { auto: "monitor", light: "sun", dark: "moon" };
 const themeLabel = computed(() => t("top.theme", { theme: t(`top.themes.${ui.theme}`) }));
 const nextTheme = () => (ui.theme = THEMES[(THEMES.indexOf(ui.theme) + 1) % THEMES.length] ?? "auto");
 
-// Le menu des imports : trois traits à gauche ; il se ferme en cliquant ailleurs ou avec Échap.
+// The imports menu: three bars on the left; it closes by clicking elsewhere or with Esc.
 const open = ref(false);
-// Sur un écran compact, les réglages de la barre sont rangés dans un second menu (les trois points à droite).
+// On a compact screen, the bar's settings are put in a second menu (the three dots on the right).
 const compact = computed(() => isCompact());
 const more = ref(false);
 const moreRoot = ref<HTMLElement | null>(null);
-// Le logo ramène à l'accueil du site : la documentation quand l'émulateur est servi dans le site (`…/emulator/`), sinon (serveur
-// local) l'émulateur lui-même. Sans paramètres ni ancre.
+// The logo takes you back to the site's home: the documentation when the emulator is served inside the site (`…/emulator/`), otherwise (local
+// server) the emulator itself. Without parameters or anchor.
 const home = new URL(location.pathname.includes("/emulator/") ? "../" : "./", location.href).pathname;
 const root = ref<HTMLElement | null>(null);
 const ITEMS: Array<[PickKind, string, boolean]> = [
@@ -63,7 +63,7 @@ const escape = (e: KeyboardEvent) => {
   open.value = more.value = false;
   e.stopPropagation();
 };
-/** Un seul des deux menus est ouvert à la fois. */
+/** Only one of the two menus is open at a time. */
 const toggleMenu = () => ((open.value = !open.value), (more.value = false));
 const toggleMore = () => ((more.value = !more.value), (open.value = false));
 const capture = () => screenApi.capture();
@@ -71,7 +71,7 @@ const toggleGif = () => screenApi.toggleRecording();
 const toggleVideo = () => screenApi.toggleVideo();
 const fullscreen = () => screenApi.toggleFullscreen();
 const toggleLarge = () => (ui.large = !ui.large);
-/** Une action du menu des réglages : on le referme ensuite. */
+/** An action of the settings menu: it is closed afterwards. */
 const act = (run: () => void) => () => {
   more.value = false;
   run();
@@ -189,7 +189,7 @@ useEventListener(window, "keydown", escape, true);
 .menu button { width: 100%; justify-content: flex-start; padding: 6px 10px; }
 .version { margin-left: 4px; font-size: 10px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 20px; letter-spacing: 0.01em; color: var(--text); text-decoration: none; margin-right: 18px; }
-/* Le nom reste exactement au centre de la barre ; le bouton de chargement se pose à sa droite sans le décaler. */
+/* The name stays exactly at the center of the bar; the load button sits to its right without shifting it. */
 .center { position: absolute; left: 50%; transform: translateX(-50%); max-width: 28%; }
 .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); pointer-events: none; }
 .load { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 12px; }
@@ -197,11 +197,11 @@ useEventListener(window, "keydown", escape, true);
 .right select { margin-right: 4px; }
 a.link { display: inline-flex; align-items: center; border-radius: 6px; padding: 3px 6px; color: var(--text); border: 1px solid transparent; }
 a.link:hover { background-image: linear-gradient(var(--hover), var(--hover)); }
-/* Sans application, le texte « Aucune application » cède la place au seul bouton quand la barre est étroite. */
+/* Without an application, the "No application" text gives way to the lone button when the bar is narrow. */
 @media (max-width: 1560px) { .center:not(.idle) { position: static; transform: none; margin-left: 12px; max-width: 220px; } .center.idle { transform: none; } .center.idle .name { display: none; } .center.idle .load { position: static; transform: none; margin: 0 0 0 12px; } }
 @media (max-width: 1330px) { .center { display: none; } }
 @media (max-width: 700px) { .brand span { display: none; } }
-/* Écran compact : le nom de l'application occupe la place qui reste, les réglages sont dans le menu des trois points. */
+/* Compact screen: the application name takes the remaining space, the settings are in the three-dot menu. */
 .compact-name { flex: 1; min-width: 0; text-align: left; }
 .compact-load { flex: none; }
 .run { flex: none; }

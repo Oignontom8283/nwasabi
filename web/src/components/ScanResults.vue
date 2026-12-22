@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Les adresses que la recherche a retenues. Quand il y en a peu, leurs valeurs sont relues en continu.
+// The addresses the search kept. When there are few, their values are read continuously.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";
@@ -15,7 +15,7 @@ const { t } = useI18n();
 const emulator = useEmu();
 const { readValue } = memoryAccess(emulator);
 
-const ROWS = 100; // lignes affichées
+const ROWS = 100; // rows displayed
 const live = ref<number[]>([]);
 const count = computed(() => (void store.revision, scan.value.count));
 const rows = computed(() => {

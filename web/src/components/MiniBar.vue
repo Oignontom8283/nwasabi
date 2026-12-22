@@ -19,7 +19,7 @@ const status = computed(() => {
   return "paused";
 });
 
-// Le temps de l'application vient du Worker, qui le renvoie même sans nouvelle image.
+// The application's time comes from the Worker, which sends it even without a new frame.
 const timeMs = computed(() => (state.loaded ? state.timeMs : 0));
 
 const mhz = computed(() => (state.limitMhz ? `${state.limitMhz} MHz` : t("mini.noLimit")));

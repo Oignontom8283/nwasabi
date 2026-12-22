@@ -1,5 +1,5 @@
-//! Les fichiers de chaque format de Nwasabi, tels que `tests/apps/build.sh` les range dans `tests/apps/bin/` à côté des `.nwa` :
-//! ils sont lisibles, se chargent, et redonnent ce pour quoi ils ont été faits. On ne les recompile pas à chaque test.
+//! The files of each Nwasabi format, as `tests/apps/build.sh` stores them in `tests/apps/bin/` next to the `.nwa` files:
+//! they are readable, they load, and they give back what they were made for. They are not recompiled at each test.
 
 use std::path::PathBuf;
 
@@ -55,7 +55,7 @@ fn the_nfd_fixture_gives_the_app_its_auxiliary_data() {
     assert_eq!(segments.len(), 2);
     assert_eq!(segments[0].address, 0x9040_0000);
     assert_eq!(&segments[0].data[..5], b"NWAUX");
-    assert_eq!(segments[1].data.len(), 64, "seize mots de quatre octets");
+    assert_eq!(segments[1].data.len(), 64, "sixteen words of four bytes");
 
     let mut session = Session::new();
     call(
@@ -85,7 +85,7 @@ fn the_nds_fixture_of_an_app_with_auxiliary_data_resumes_and_finishes() {
     assert_eq!(
         restored.emulator.flash_segments().len(),
         2,
-        "les données auxiliaires reviennent avec l'état"
+        "the auxiliary data comes back with the state"
     );
 
     let mut session = Session::new();
@@ -103,7 +103,7 @@ fn the_nds_fixture_of_an_app_with_auxiliary_data_resumes_and_finishes() {
 
 #[test]
 fn resuming_the_nds_fixture_gives_exactly_the_uninterrupted_run() {
-    // keys.nds a été pris après trois images, avec la touche OK enfoncée : trois images de plus donnent l'écran de six.
+    // keys.nds was taken after three frames, with the OK key held down: three more frames give the screen of six.
     let mut resumed = Session::new();
     call(
         &mut resumed,
@@ -157,7 +157,7 @@ fn the_nrp_fixtures_replay_identically() {
         );
         assert!(
             report.checks >= 2,
-            "{recording} vérifie au moins l'arrêt et l'écran"
+            "{recording} checks at least the stop and the screen"
         );
     }
 }
@@ -166,12 +166,7 @@ fn the_nrp_fixtures_replay_identically() {
 fn a_nrp_does_not_replay_on_another_application() {
     let report = replay("keys.nrp", "integer.nwa");
     assert!(!report.mismatches.is_empty());
-    assert!(
-        report
-            .warnings
-            .iter()
-            .any(|w| w.contains("n'est pas celle"))
-    );
+    assert!(report.warnings.iter().any(|w| w.contains("is not the one")));
 }
 
 #[test]
@@ -199,13 +194,13 @@ fn the_nfs_fixture_loads_into_the_calculator_files() {
     let imported = call(&mut session, cmd("fs_import").with("nfs", doc));
     assert_eq!(imported["files"], 2);
     let script = call(&mut session, cmd("fs_read").with("name", "main.py"));
-    // Le corps d'un script commence par l'octet « importé automatiquement », puis le texte (voir docs/fr/reference/formats/nfs.md).
+    // The body of a script starts with the "imported automatically" byte, then the text (see docs/en/reference/formats/nfs.md).
     let body = json::base64_decode(script["content"].as_str().unwrap()).unwrap();
     assert!(
         String::from_utf8_lossy(&body).contains("bonjour"),
         "{script}"
     );
-    // Ils survivent à un état enregistré.
+    // They survive a saved state.
     let dump = call(&mut session, cmd("dump"))["nds"].clone();
     let mut other = Session::new();
     call(&mut other, cmd("restore").with("nds", dump));
@@ -218,7 +213,7 @@ fn the_nfs_fixture_loads_into_the_calculator_files() {
     );
 }
 
-// ---- le contrôle de tout le dossier --------------------------------------------------------------------------------
+// ---- checking the whole folder --------------------------------------------------------------------------------
 
 #[test]
 fn every_fixture_has_a_known_format() {
@@ -237,7 +232,7 @@ fn every_fixture_has_a_known_format() {
         );
         seen.insert(extension);
     }
-    assert_eq!(seen.len(), 5, "un fichier de chaque format : {seen:?}");
+    assert_eq!(seen.len(), 5, "one file of each format: {seen:?}");
 }
 
 #[cfg(feature = "cli")]
@@ -286,11 +281,11 @@ mod cli {
             let damaged = dir.join(name);
             std::fs::write(&damaged, bytes).unwrap();
             let (code, output) = check(&[damaged.display().to_string()]);
-            assert_eq!(code, 1, "{name} abîmé doit être refusé : {output}");
-            assert!(output.contains("ERREUR"), "{output}");
+            assert_eq!(code, 1, "{name} damaged must be refused: {output}");
+            assert!(output.contains("ERROR"), "{output}");
         }
-        // Un fichier d'un autre format que celui de son extension.
-        let wrong = dir.join("faux.nfd");
+        // A file of a format other than its extension's.
+        let wrong = dir.join("wrong.nfd");
         std::fs::write(&wrong, read("files.nfs")).unwrap();
         assert!(check(&[wrong.display().to_string()]).1.contains(".nfd"));
         let unknown = dir.join("x.xyz");
@@ -298,7 +293,7 @@ mod cli {
         assert!(
             check(&[unknown.display().to_string()])
                 .1
-                .contains("extension inconnue")
+                .contains("unknown extension")
         );
     }
 
@@ -346,7 +341,7 @@ mod cli {
         assert_eq!(
             run(&["run", "--nds", &s(&nds), "--json"]).0,
             0,
-            "l'état suffit : il contient l'application"
+            "the state is enough: it contains the application"
         );
         assert_eq!(run(&["replay", &s(&nrp), &s(&bin("keys.nwa"))]).0, 0);
         let (code, out) = run(&[

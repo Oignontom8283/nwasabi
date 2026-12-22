@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Journal des appels système : chaque appel de l'application au système (écran, clavier, temps…), avec ses arguments et sa
-// valeur de retour, dans l'ordre. C'est la façon de voir ce que l'application demande vraiment à la calculatrice.
+// System call log: each call from the application to the system (screen, keyboard, time...), with its arguments and its
+// return value, in order. This is the way to see what the application really asks of the calculator.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";
@@ -45,7 +45,7 @@ async function refresh() {
 }
 onMounted(async () => {
   stopPolling = poll(refresh, 300);
-  // Un journal déjà lancé (en revenant sur l'onglet) reste lancé.
+    // A log already started (when returning to the tab) stays started.
   if (state.loaded) running.value = (await quiet({ cmd: "svc_log" })).running === true;
 });
 onBeforeUnmount(() => stopPolling());

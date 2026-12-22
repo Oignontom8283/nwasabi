@@ -1,10 +1,10 @@
-// La vitesse du processeur du lecteur : modèle, fréquence personnalisée, sans limite.
+// The player's processor speed: model, custom frequency, no limit.
 //
-//   node tests/wasm/speed.mjs <dossier de .nwa>
+//   node tests/wasm/speed.mjs <folder of .nwa files>
 //
-// Comme pour l'horloge, le temps et le planificateur sont simulés : le test est déterministe. L'application
-// de test (sierpinski) calcule sans jamais attendre une image : ce qu'elle exécute par image dépend
-// donc seulement de la vitesse. Sans dossier (ou sans NWASABI_CORPUS), le test est ignoré.
+// As for the clock, time and the scheduler are simulated: the test is deterministic. The test
+// application (sierpinski) computes without ever waiting for a frame: what it runs per frame therefore
+// depends only on the speed. Without a folder (or without NWASABI_CORPUS), the test is skipped.
 
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -22,7 +22,7 @@ if (!corpus) {
   process.exit(0);
 }
 
-// Le temps ne passe pas pendant l'exécution d'une image : seule la limite de fréquence la borne.
+// Time does not pass while a frame runs: only the frequency limit bounds it.
 let now = 0;
 let callbacks = [];
 const scheduler = {
@@ -33,7 +33,7 @@ const scheduler = {
   },
 };
 const FRAME_MS = 1000 / 60;
-/** Fait passer `frames` images de 60 Hz. */
+/** Makes `frames` 60 Hz frames pass. */
 function frames(count) {
   for (let i = 0; i < count; i++) {
     now += FRAME_MS;
@@ -44,11 +44,11 @@ function frames(count) {
 }
 
 const file = readdirSync(corpus).find((f) => f.startsWith("sierpinski"));
-assert.ok(file, "sierpinski.nwa dans le corpus");
+assert.ok(file, "sierpinski.nwa in the corpus");
 const nwa = new Uint8Array(readFileSync(join(corpus, file)));
 const wasm = readFileSync(wasmPath);
 
-/** Instructions exécutées par l'application pendant `count` images, pour un lecteur réglé comme demandé. */
+/** Instructions run by the application during `count` frames, for a player set as requested. */
 async function executed(count, options = {}, tweak = () => {}) {
   now = 0;
   callbacks = [];
@@ -74,18 +74,18 @@ const check = async (name, fn) => {
 const near = (actual, expected, tolerance = 0.03) =>
   assert.ok(
     Math.abs(actual - expected) <= expected * tolerance,
-    `${actual} instructions, ${expected} attendues (± ${tolerance * 100} %)`,
+    `${actual} instructions, ${expected} expected (± ${tolerance * 100} %)`,
   );
 
-await check("l'état de départ : modèle, 192 MHz personnalisés par défaut", async () => {
+await check("the initial state: model, custom defaults to 192 MHz", async () => {
   const player = await Player.create(wasm, { scheduler });
   assert.equal(player.state.speed, "model");
   assert.equal(player.state.customMhz, DEFAULT_CUSTOM_MHZ);
   assert.equal(DEFAULT_CUSTOM_MHZ, 192);
-  assert.equal(player.state.limitMhz, 192, "fréquence du N0110");
+  assert.equal(player.state.limitMhz, 192, "N0110 frequency");
 });
 
-await check("la fréquence suit le modèle", async () => {
+await check("the frequency follows the model", async () => {
   const player = await Player.create(wasm, { scheduler });
   player.changeModel("n0120");
   assert.equal(player.state.limitMhz, 540);
@@ -93,8 +93,8 @@ await check("la fréquence suit le modèle", async () => {
   assert.equal(player.state.limitMhz, 192);
 });
 
-await check("en mode personnalisé, l'application exécute ce que la fréquence permet", async () => {
-  // 10 images (166,7 ms) à 10 MHz : 1,667 million d'instructions ; à 40 MHz : quatre fois plus.
+await check("in custom mode, the application runs what the frequency allows", async () => {
+  // 10 frames (166.7 ms) at 10 MHz: 1.667 million instructions; at 40 MHz: four times more.
   const slow = await executed(10, { speed: "custom", customMhz: 10 });
   near(slow.instructions, 10 * FRAME_MS * 1000 * 10);
   const fast = await executed(10, { speed: "custom", customMhz: 40 });
@@ -102,52 +102,52 @@ await check("en mode personnalisé, l'application exécute ce que la fréquence 
   assert.equal(slow.player.state.limitMhz, 10);
 });
 
-await check("le mode modèle applique la fréquence du modèle", async () => {
+await check("model mode applies the model's frequency", async () => {
   const { instructions, player } = await executed(5);
   near(instructions, 5 * FRAME_MS * 1000 * 192);
   assert.equal(player.state.limitMhz, 192);
 });
 
-await check("la fréquence personnalisée est ignorée hors du mode personnalisé", async () => {
+await check("the custom frequency is ignored outside custom mode", async () => {
   const model = await executed(5, { customMhz: 10 });
   near(model.instructions, 5 * FRAME_MS * 1000 * 192);
   assert.equal(model.player.state.customMhz, 10);
 });
 
-await check("on peut changer la vitesse et la fréquence en cours d'exécution", async () => {
+await check("speed and frequency can be changed while running", async () => {
   const { player, instructions } = await executed(5, { speed: "custom", customMhz: 10 });
   near(instructions, 5 * FRAME_MS * 1000 * 10);
   player.setCustomMhz(30);
   assert.equal(player.state.limitMhz, 30);
   player.setSpeed("model");
   assert.equal(player.state.limitMhz, 192);
-  player.setCustomMhz(20); // sans effet tant que le mode est « modèle »
+  player.setCustomMhz(20); // no effect while the mode is "model"
   assert.equal(player.state.limitMhz, 192);
   player.setSpeed("custom");
   assert.equal(player.state.limitMhz, 20);
-  // Une fréquence refusée par le module est ignorée.
+  // A frequency rejected by the module is ignored.
   player.setCustomMhz(0);
   assert.equal(player.state.customMhz, 20);
   assert.equal(player.state.limitMhz, 20);
 });
 
-await check("sans limite, l'application exécute beaucoup plus que la fréquence du modèle", async () => {
+await check("with no limit, the application runs much more than the model's frequency", async () => {
   const max = await executed(2, { speed: "max" });
   assert.equal(max.player.state.limitMhz, null);
   const model = await executed(2);
   assert.ok(
     max.instructions > 4 * model.instructions,
-    `${max.instructions} instructions sans limite, ${model.instructions} au rythme du modèle`,
+    `${max.instructions} instructions with no limit, ${model.instructions} at the model's pace`,
   );
 });
 
-await check("à fréquence limitée, le temps de l'application reste le temps réel", async () => {
+await check("with a limited frequency, the application's time stays real time", async () => {
   const { player } = await executed(30, { speed: "custom", customMhz: 10 });
   const appMs = player.call({ cmd: "time" }).time_ms;
-  assert.ok(Math.abs(appMs - 30 * FRAME_MS) < 2, `${appMs} ms pour ${30 * FRAME_MS} ms réelles`);
+  assert.ok(Math.abs(appMs - 30 * FRAME_MS) < 2, `${appMs} ms for ${30 * FRAME_MS} real ms`);
 });
 
 if (failures) {
-  console.log(`${failures} échec(s)`);
+  console.log(`${failures} failure(s)`);
   process.exit(1);
 }

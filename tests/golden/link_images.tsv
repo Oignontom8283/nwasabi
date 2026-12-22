@@ -1,4 +1,4 @@
-# nom	taille	crc32	app_end	data_flash	data_taille	bss_début	bss_taille	tas_début
+# name	size	crc32	app_end	data_flash	data_size	bss_start	bss_size	heap_start
 Celeste-Numworks-1.0-Celeste	74603	9b3d569f	90212303	90212303	104	20011910	95964	20028fec
 Celeste-Numworks-1.1-Celeste	74603	9b3d569f	90212303	90212303	104	20011910	95964	20028fec
 Celeste-Numworks-1.2-Celeste	74795	12927815	902123c3	902123c3	104	20011910	112636	2002d10c

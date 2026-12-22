@@ -1,6 +1,6 @@
-//! Table des symboles.
+//! Symbol table.
 
-/// Attachement du symbole (`st_info >> 4`).
+/// Symbol binding (`st_info >> 4`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SymbolBind {
     Local,
@@ -20,7 +20,7 @@ impl SymbolBind {
     }
 }
 
-/// Nature du symbole (`st_info & 0xf`).
+/// Symbol kind (`st_info & 0xf`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SymbolKind {
     NoType,
@@ -48,24 +48,24 @@ impl SymbolKind {
     }
 }
 
-/// Où est défini un symbole.
+/// Where a symbol is defined.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SymbolSection {
-    /// Non défini ici (à résoudre ailleurs).
+    /// Not defined here (to be resolved elsewhere).
     Undefined,
-    /// Valeur absolue (`SHN_ABS`) : `value` est l'adresse elle-même.
+    /// Absolute value (`SHN_ABS`): `value` is the address itself.
     Absolute,
-    /// Symbole commun (`SHN_COMMON`) : `value` est l'alignement, `size` la taille.
+    /// Common symbol (`SHN_COMMON`): `value` is the alignment, `size` the size.
     Common,
-    /// Défini dans la section d'indice donné.
+    /// Defined in the section with the given index.
     Section(usize),
 }
 
-/// Un symbole ELF.
+/// An ELF symbol.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Symbol {
     pub name: String,
-    /// Valeur. Pour une fonction Thumb, le bit 0 est à 1 (convention ARM).
+    /// Value. For a Thumb function, bit 0 is set (ARM convention).
     pub value: u32,
     pub size: u32,
     pub bind: SymbolBind,
@@ -82,7 +82,7 @@ impl Symbol {
         self.bind == SymbolBind::Weak
     }
 
-    /// Fonction Thumb : symbole de fonction dont l'adresse a le bit 0 à 1.
+    /// Thumb function: function symbol whose address has bit 0 set.
     pub fn is_thumb_function(&self) -> bool {
         self.kind == SymbolKind::Func && self.value & 1 == 1
     }

@@ -1,27 +1,27 @@
-//! Entrée et retour d'exception (pile de contexte, `EXC_RETURN`).
+//! Exception entry and return (context stack, `EXC_RETURN`).
 //!
-//! Utilisé quand un appel système `svc` n'est pas traité par l'hôte (`SvcAction::Raise`) : le
-//! processeur empile son contexte, passe en mode « handler » et saute au vecteur d'exception.
-//! C'est le mécanisme que le futur mode « firmware complet » utilisera.
+//! Used when a `svc` system call is not handled by the host (`SvcAction::Raise`): the
+//! processor pushes its context, switches to "handler" mode and jumps to the exception vector.
+//! This is the mechanism that the future "full firmware" mode will use.
 
 use super::{Bus, Cpu, Stop, UsageFault};
 
-/// Numéro d'exception de `SVCall`.
+/// Exception number of `SVCall`.
 pub const EXC_SVCALL: u32 = 11;
 
-/// Taille du contexte empilé : 8 mots entiers, plus 18 mots si le contexte flottant est actif.
+/// Size of the stacked context: 8 integer words, plus 18 words if the floating-point context is active.
 const FRAME_INTEGER: u32 = 0x20;
 const FRAME_FLOAT: u32 = 0x48;
 const CONTROL_SPSEL: u32 = 1 << 1;
 const CONTROL_FPCA: u32 = 1 << 2;
-/// Bit de xPSR qui mémorise qu'un mot de remplissage a aligné la pile sur 8 octets.
+/// xPSR bit that records that a padding word aligned the stack to 8 bytes.
 const XPSR_ALIGN: u32 = 1 << 9;
 
 impl Cpu {
-    /// Empile le contexte et saute au gestionnaire de l'exception `exception`. L'instruction à
-    /// laquelle revenir est `regs.pc` (la suivante).
+    /// Pushes the context and jumps to the handler of exception `exception`. The instruction to
+    /// return to is `regs.pc` (the next one).
     pub fn take_exception<B: Bus>(&mut self, bus: &mut B, exception: u32) -> Result<(), Stop> {
-        // Une exception efface le moniteur d'exclusivité local.
+        // An exception clears the local exclusive monitor.
         self.exclusive = None;
         let float = self.control & CONTROL_FPCA != 0;
         let size = FRAME_INTEGER + if float { FRAME_FLOAT } else { 0 };
@@ -47,7 +47,7 @@ impl Cpu {
                 .map_err(Stop::BusFault)?;
         }
 
-        // Valeur de retour d'exception : mode et pile d'où l'on vient.
+        // Exception return value: mode and stack we come from.
         let mut exc_return = if self.handler_mode {
             0xffff_fff1
         } else if self.control & CONTROL_SPSEL != 0 {
@@ -59,7 +59,7 @@ impl Cpu {
             exc_return &= !0x10;
         }
 
-        // Le gestionnaire s'exécute sur la pile principale.
+        // The handler runs on the main stack.
         if !self.handler_mode && self.control & CONTROL_SPSEL != 0 {
             self.psp = frame;
             self.regs.sp = self.msp;
@@ -78,7 +78,7 @@ impl Cpu {
         Ok(())
     }
 
-    /// Retour d'exception : dépile le contexte désigné par la valeur `EXC_RETURN`.
+    /// Exception return: pops the context designated by the `EXC_RETURN` value.
     pub(super) fn exception_return<B: Bus>(
         &mut self,
         bus: &mut B,

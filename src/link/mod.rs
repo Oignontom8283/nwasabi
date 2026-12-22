@@ -1,13 +1,12 @@
-//! Éditeur de liens : transforme un `.nwa` (objet ELF relogeable) en image prête à être placée
-//! en mémoire, comme le fait l'outil de flashage officiel avant d'écrire l'application dans la
-//! flash de la calculatrice.
+//! Linker: turns a `.nwa` (relocatable ELF object) into an image ready to be placed in memory,
+//! as the official flashing tool does before writing the application to the calculator's flash.
 //!
-//! Le travail se fait en cinq temps, un fichier chacun :
-//! 1. résoudre les symboles entre le `.nwa`, le runtime EADK et les données externes ;
-//! 2. écarter les sections que rien n'utilise (comme `--gc-sections`) ;
-//! 3. placer les sections en flash et en RAM selon la disposition d'une application externe ;
-//! 4. appliquer les relocations ;
-//! 5. écrire l'en-tête d'application et assembler l'image.
+//! The work is done in five steps, one file each:
+//! 1. resolve the symbols between the `.nwa`, the EADK runtime and the external data;
+//! 2. discard the sections that nothing uses (like `--gc-sections`);
+//! 3. place the sections in flash and in RAM following the layout of an external application;
+//! 4. apply the relocations;
+//! 5. write the application header and assemble the image.
 
 mod error;
 mod export;
@@ -20,20 +19,20 @@ pub use error::LinkError;
 
 use crate::elf::{ElfObject, Limits, SymbolKind};
 
-/// Taille d'un secteur de la flash externe : les applications y sont alignées.
+/// Size of an external flash sector: applications are aligned to it.
 pub const APP_SECTOR_SIZE: u32 = 0x1_0000;
 
-/// Où placer l'application : zones de flash et de RAM réservées aux applications externes.
+/// Where to place the application: flash and RAM areas reserved for external applications.
 ///
-/// Ces valeurs viennent du `UserlandHeader` du firmware cible ; elles changent avec le modèle et
-/// la version d'Epsilon (voir le profil du firmware).
+/// These values come from the target firmware's `UserlandHeader`; they change with the model and
+/// the Epsilon version (see the firmware profile).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LayoutParams {
     pub flash_start: u32,
     pub flash_length: u32,
     pub ram_start: u32,
     pub ram_length: u32,
-    /// Adresse de la table de fonctions du userland (`eadk_display_draw_string` y est lue).
+    /// Address of the userland function table (`eadk_display_draw_string` is read from it).
     pub trampoline_address: u32,
 }
 
@@ -47,55 +46,55 @@ impl LayoutParams {
     }
 }
 
-/// Réglages de l'édition de liens.
+/// Linking settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LinkOptions {
-    /// Bornes de lecture du fichier ELF.
+    /// Limits for reading the ELF file.
     pub limits: Limits,
-    /// Fournir aussi les fonctions que `eadk.h` déclare mais que le firmware officiel n'offre pas
-    /// (batterie, USB). Désactivé par défaut : un vrai appareil refuserait ces applications.
+    /// Also provide the functions that `eadk.h` declares but the official firmware does not offer
+    /// (battery, USB). Off by default: a real device would refuse these applications.
     pub extended_runtime: bool,
 }
 
-/// D'où vient une section.
+/// Where a section comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origin {
-    /// Le fichier `.nwa` de l'application.
+    /// The application's `.nwa` file.
     App,
-    /// Le runtime EADK fabriqué par nwasabi.
+    /// The EADK runtime built by nwasabi.
     Runtime,
-    /// Les données externes fournies avec l'application.
+    /// The external data provided with the application.
     ExternalData,
 }
 
-/// Rôle d'une section dans l'image.
+/// Role of a section in the image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SectionClass {
-    /// En-tête d'application, nom, icône, niveau d'API.
+    /// Application header, name, icon, API level.
     Header,
     Text,
     Rodata,
     Data,
     Bss,
-    /// Variables communes (`COMMON`), placées avec `.bss`.
+    /// Common variables (`COMMON`), placed with `.bss`.
     Common,
 }
 
-/// Une section de l'application, telle qu'elle est placée.
+/// A section of the application, as placed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlacedSection {
     pub name: String,
     pub origin: Origin,
     pub class: SectionClass,
-    /// Adresse d'exécution.
+    /// Run-time address.
     pub address: u32,
-    /// Adresse dans la flash de la copie initiale (absente pour `.bss`).
+    /// Flash address of the initial copy (none for `.bss`).
     pub flash_address: Option<u32>,
     pub size: u32,
     pub alignment: u32,
 }
 
-/// Un symbole de l'image finale.
+/// A symbol of the final image.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkedSymbol {
     pub name: String,
@@ -105,64 +104,64 @@ pub struct LinkedSymbol {
     pub origin: Origin,
 }
 
-/// Une zone de mémoire.
+/// A memory area.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Region {
     pub address: u32,
     pub size: u32,
 }
 
-/// La section `.data` : copiée de la flash vers la RAM par `_start`.
+/// The `.data` section: copied from flash to RAM by `_start`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DataSegment {
-    /// Adresse en RAM.
+    /// RAM address.
     pub address: u32,
-    /// Adresse de la copie initiale en flash.
+    /// Flash address of the initial copy.
     pub flash_address: u32,
     pub size: u32,
 }
 
-/// Remarque qui n'empêche pas de lier mais mérite attention.
+/// Note that does not prevent linking but deserves attention.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LinkWarning {
-    /// La taille écrite dans l'en-tête d'application ne couvre pas l'image `.data` : si celle-ci
-    /// franchit une limite de secteur, le système cherche l'application suivante au mauvais
-    /// endroit (défaut du format officiel, reproduit tel quel).
+    /// The size written in the application header does not cover the `.data` image: if it
+    /// crosses a sector boundary, the system looks for the next application in the wrong
+    /// place (a flaw of the official format, reproduced as is).
     AppSizeMismatch {
         system_next_offset: u32,
         installed_next_offset: u32,
     },
 }
 
-/// Résultat de l'édition de liens.
+/// Result of linking.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkedApp {
-    /// Nom de l'application (`.rodata.eadk_app_name`).
+    /// Application name (`.rodata.eadk_app_name`).
     pub name: String,
     pub api_level: u32,
-    /// Icône brute, au format NWI.
+    /// Raw icon, in NWI format.
     pub icon: Vec<u8>,
-    /// Adresse du début de l'image en flash.
+    /// Address of the start of the image in flash.
     pub flash_start: u32,
-    /// Contenu de la flash à partir de `flash_start` (en-tête, code, constantes, copie de `.data`).
+    /// Flash content from `flash_start` (header, code, constants, copy of `.data`).
     pub flash: Vec<u8>,
-    /// Adresse de `_start`, bit 0 à 1 (Thumb).
+    /// Address of `_start`, bit 0 set (Thumb).
     pub entry: u32,
-    /// Fin du code et des constantes (`_eadk_app_end`), valeur écrite dans l'en-tête d'application.
+    /// End of the code and constants (`_eadk_app_end`), value written in the application header.
     pub app_end: u32,
     pub data: DataSegment,
     pub bss: Region,
-    /// Tas : de la fin de `.bss` jusqu'à la fin de la RAM réservée.
+    /// Heap: from the end of `.bss` to the end of the reserved RAM.
     pub heap: Region,
     pub sections: Vec<PlacedSection>,
     pub symbols: Vec<LinkedSymbol>,
-    /// Informations de débogage de l'application (sections `.debug_*`), relocations appliquées : les adresses
-    /// qu'elles contiennent sont celles de l'image finale. Vide si l'application n'en a pas.
+    /// Debug information of the application (`.debug_*` sections), relocations applied: the addresses
+    /// they contain are those of the final image. Empty if the application has none.
     pub debug: Vec<DebugSection>,
     pub warnings: Vec<LinkWarning>,
 }
 
-/// Une section `.debug_*` de l'application, prête à être lue (adresses définitives).
+/// A `.debug_*` section of the application, ready to be read (final addresses).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DebugSection {
     pub name: String,
@@ -170,19 +169,19 @@ pub struct DebugSection {
 }
 
 impl LinkedApp {
-    /// Taille occupée en flash une fois l'application installée : l'outil de flashage complète
-    /// jusqu'au secteur suivant, et ajoute un secteur entier quand la taille est déjà alignée.
+    /// Size taken in flash once the application is installed: the flashing tool pads
+    /// up to the next sector, and adds a whole sector when the size is already aligned.
     pub fn installed_size(&self) -> u32 {
         let len = self.flash.len() as u32;
         len + (APP_SECTOR_SIZE - len % APP_SECTOR_SIZE)
     }
 }
 
-/// Lie une application.
+/// Links an application.
 ///
-/// - `nwa` : le contenu du fichier `.nwa` ;
-/// - `external_data` : les données externes, si l'application en réclame (`eadk_external_data`) ;
-/// - `layout` : zones de flash et de RAM réservées aux applications.
+/// - `nwa`: the content of the `.nwa` file;
+/// - `external_data`: the external data, if the application asks for it (`eadk_external_data`);
+/// - `layout`: flash and RAM areas reserved for applications.
 pub fn link(
     nwa: &[u8],
     external_data: Option<&[u8]>,
@@ -192,8 +191,8 @@ pub fn link(
     let runtime_bytes = runtime::build_runtime(options.extended_runtime);
     let data_bytes = external_data.map(runtime::build_external_data);
 
-    // L'ordre compte : en cas de définitions multiples, la première gagne (le runtime d'abord,
-    // comme `eadk.o` avant l'application dans l'outil de flashage officiel).
+    // Order matters: with multiple definitions, the first one wins (the runtime first,
+    // like `eadk.o` before the application in the official flashing tool).
     let mut objects = vec![
         linker::Obj {
             origin: Origin::Runtime,

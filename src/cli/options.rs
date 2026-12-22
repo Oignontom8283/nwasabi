@@ -1,19 +1,19 @@
-//! Les arguments de la ligne de commande, décrits pour `clap`.
+//! The command-line arguments, described for `clap`.
 
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
-/// Entier décimal (avec `_` possibles) ou hexadécimal (`0x…`).
+/// Decimal integer (with optional `_`) or hexadecimal (`0x...`).
 fn count(text: &str) -> Result<u64, String> {
     let parsed = match text.strip_prefix("0x") {
         Some(hex) => u64::from_str_radix(hex, 16),
         None => text.replace('_', "").parse(),
     };
-    parsed.map_err(|_| format!("« {text} » n'est pas un entier"))
+    parsed.map_err(|_| format!("`{text}` is not an integer"))
 }
 
-/// Modèle de calculatrice.
+/// Calculator model.
 #[derive(Clone, Copy, ValueEnum)]
 pub enum ModelOpt {
     N0110,
@@ -31,13 +31,13 @@ impl ModelOpt {
     }
 }
 
-/// Disposition du firmware émulé.
+/// Layout of the emulated firmware.
 #[derive(Clone, Copy, ValueEnum)]
 pub enum FirmwareOpt {
-    /// Appareils relevés (Epsilon 23–24) : celle que supposent les applications eadkp.
+    /// Surveyed devices (Epsilon 23–24): the one that eadkp applications assume.
     #[value(name = "24")]
     V24,
-    /// Epsilon 26.4.0 officiel.
+    /// Official Epsilon 26.4.0.
     #[value(name = "26.4.0")]
     V26,
 }
@@ -51,30 +51,30 @@ impl FirmwareOpt {
     }
 }
 
-/// Appareil à émuler.
+/// Device to emulate.
 #[derive(Args)]
 pub struct DeviceOpts {
-    /// Modèle de calculatrice
+    /// Calculator model
     #[arg(long, value_enum, ignore_case = true, default_value = "n0110")]
     pub model: ModelOpt,
-    /// Disposition du firmware
+    /// Firmware layout
     #[arg(long, value_enum, default_value = "24")]
     pub firmware: FirmwareOpt,
-    /// Données externes de l'application (ROM, script…)
-    #[arg(long, value_name = "FICHIER")]
+    /// External data of the application (ROM, script...)
+    #[arg(long, value_name = "FILE")]
     pub data: Option<PathBuf>,
-    /// Octets à placer en flash à côté de l'application (fichier .nfd, voir « flash pack »)
-    #[arg(long, value_name = "FICHIER.nfd")]
+    /// Bytes to place in flash next to the application (.nfd file, see `flash pack`)
+    #[arg(long, value_name = "FILE.nfd")]
     pub flash: Option<PathBuf>,
-    /// Fréquence du processeur en MHz, qui règle le temps virtuel (par défaut : celle du modèle)
+    /// Processor frequency in MHz, which sets the virtual time (default: the model's)
     #[arg(long, value_name = "MHZ")]
     pub mhz: Option<u32>,
 }
 
-/// nwasabi-cli : émulateur d'applications externes NumWorks (.nwa).
+/// nwasabi-cli: emulator of NumWorks external applications (.nwa).
 ///
-/// Codes de sortie : 0 succès, 1 erreur, 2 mauvais usage, 3 l'application s'est arrêtée sur une faute, 4 la rediffusion d'un
-/// enregistrement ne redonne pas ce qui avait été enregistré.
+/// Exit codes: 0 success, 1 error, 2 wrong usage, 3 the application stopped on a fault, 4 the replay of a
+/// recording does not give back what was recorded.
 #[derive(Parser)]
 #[command(name = "nwasabi-cli", version)]
 pub struct Cli {
@@ -84,31 +84,31 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Exécute une application et résume l'arrêt, l'écran et la sortie standard
+    /// Runs an application and summarizes the stop, the screen and the standard output
     Run(RunArgs),
-    /// Affiche les structures de l'OS lues en mémoire (JSON)
+    /// Shows the OS structures read in memory (JSON)
     Inspect(InspectArgs),
-    /// Affiche le résultat de l'édition de liens
+    /// Shows the result of linking
     Link(LinkArgs),
-    /// Manipule une image du système de fichiers (tampon de 42 Kio)
+    /// Handles a file system image (42 KiB buffer)
     Fs(FsArgs),
-    /// Lance chaque application d'un dossier sans touche et résume ce qui s'est passé
+    /// Runs each application of a folder without any key and summarizes what happened
     Survey(SurveyArgs),
-    /// Une requête JSON par ligne sur l'entrée standard, une réponse par ligne en sortie
+    /// One JSON request per line on standard input, one response per line on output
     Session(SessionArgs),
-    /// Liste les noms des touches
+    /// Lists the key names
     Keys(KeysArgs),
-    /// Fabrique ou lit un fichier .nfd (octets à placer en flash)
+    /// Builds or reads a .nfd file (bytes to place in flash)
     Flash(FlashArgs),
-    /// Vérifie des fichiers de Nwasabi (.nwa, .nmk, .nfs, .nfd, .nds, .nrp) : lisibles, cohérents, avec un résumé de leur contenu
+    /// Checks Nwasabi files (.nwa, .nmk, .nfs, .nfd, .nds, .nrp): readable, consistent, with a summary of their content
     Check(CheckArgs),
-    /// Rejoue un enregistrement .nrp et vérifie qu'il donne les mêmes arrêts, le même nombre d'instructions et le même écran
+    /// Replays a .nrp recording and checks that it gives the same stops, the same number of instructions and the same screen
     Replay(ReplayArgs),
 }
 
 #[derive(Args)]
 pub struct FlashArgs {
-    /// Sortie en JSON
+    /// JSON output
     #[arg(long, global = true)]
     pub json: bool,
     #[command(subcommand)]
@@ -117,72 +117,72 @@ pub struct FlashArgs {
 
 #[derive(Subcommand)]
 pub enum FlashOp {
-    /// Rassemble des fichiers à leur adresse dans un .nfd
+    /// Gathers files at their address into a .nfd
     Pack {
-        /// Fichier .nfd à écrire
-        #[arg(long, short, value_name = "FICHIER.nfd")]
+        /// .nfd file to write
+        #[arg(long, short, value_name = "FILE.nfd")]
         out: PathBuf,
-        /// Slot du firmware que l'appareil doit exécuter (quand les segments occupent l'autre)
+        /// Firmware slot the device must run (when the segments occupy the other one)
         #[arg(long, value_name = "a|b", value_parser = ["a", "b"])]
         active_slot: Option<String>,
-        /// Les segments, de la forme ADRESSE=FICHIER (par exemple 0x90400000=khi120ab.tar)
-        #[arg(required = true, value_name = "ADRESSE=FICHIER")]
+        /// The segments, in the form ADDRESS=FILE (for example 0x90400000=khi120ab.tar)
+        #[arg(required = true, value_name = "ADDRESS=FILE")]
         segments: Vec<String>,
     },
-    /// Liste les segments d'un .nfd
+    /// Lists the segments of a .nfd
     List {
-        /// Fichier .nfd
+        /// .nfd file
         file: PathBuf,
     },
 }
 
 #[derive(Args)]
 pub struct RunArgs {
-    /// Fichier .nwa (facultatif avec --nds, qui peut contenir l'application)
+    /// .nwa file (optional with --nds, which can contain the application)
     #[arg(required_unless_present = "nds")]
     pub app: Option<PathBuf>,
-    /// Reprend l'état enregistré dans ce fichier .nds (modèle et firmware viennent du fichier)
-    #[arg(long, value_name = "FICHIER.nds")]
+    /// Resumes the state saved in this .nds file (model and firmware come from the file)
+    #[arg(long, value_name = "FILE.nds")]
     pub nds: Option<PathBuf>,
-    /// Charge les fichiers de ce fichier .nfs dans la calculatrice avant de lancer
-    #[arg(long, value_name = "FICHIER.nfs")]
+    /// Loads the files of this .nfs file into the calculator before launching
+    #[arg(long, value_name = "FILE.nfs")]
     pub nfs: Option<PathBuf>,
-    /// Enregistre l'état de la calculatrice dans ce fichier .nds après l'exécution
-    #[arg(long, value_name = "FICHIER.nds")]
+    /// Saves the calculator state into this .nds file after the run
+    #[arg(long, value_name = "FILE.nds")]
     pub save_nds: Option<PathBuf>,
-    /// Enregistre les fichiers de la calculatrice dans ce fichier .nfs après l'exécution
-    #[arg(long, value_name = "FICHIER.nfs")]
+    /// Saves the calculator files into this .nfs file after the run
+    #[arg(long, value_name = "FILE.nfs")]
     pub save_nfs: Option<PathBuf>,
     #[command(flatten)]
     pub device: DeviceOpts,
-    /// Nombre maximal d'instructions (défaut : 10 millions)
+    /// Maximum number of instructions (default: 10 million)
     #[arg(long, value_parser = count)]
     pub instructions: Option<u64>,
-    /// S'arrêter après ce nombre d'images
+    /// Stop after this number of frames
     #[arg(long, value_parser = count)]
     pub frames: Option<u64>,
-    /// Touche enfoncée avant de lancer (répétable ; voir « keys »). Avec --nmk, une touche de l'ordinateur
-    /// (KeyW, key:e…) est aussi acceptée
-    #[arg(long, value_name = "TOUCHE")]
+    /// Key pressed before launching (repeatable; see `keys`). With --nmk, a computer key
+    /// (KeyW, key:e...) is also accepted
+    #[arg(long, value_name = "KEY")]
     pub press: Vec<String>,
-    /// Mapping des touches (fichier .nmk) pour traduire les touches de --press
-    #[arg(long, value_name = "FICHIER.nmk")]
+    /// Key mapping (.nmk file) to translate the keys of --press
+    #[arg(long, value_name = "FILE.nmk")]
     pub nmk: Option<PathBuf>,
-    /// Enregistre l'écran final en PNG
-    #[arg(long, value_name = "FICHIER.png")]
+    /// Saves the final screen as PNG
+    #[arg(long, value_name = "FILE.png")]
     pub screenshot: Option<PathBuf>,
-    /// Enregistre ce que fait cette exécution (touches, exécution, écran final) dans ce fichier .nrp : `replay` la rejoue
-    /// et vérifie qu'elle donne la même chose
-    #[arg(long, value_name = "FICHIER.nrp")]
+    /// Records what this run does (keys, execution, final screen) into this .nrp file: `replay` replays it
+    /// and checks that it gives the same thing
+    #[arg(long, value_name = "FILE.nrp")]
     pub record: Option<PathBuf>,
-    /// Sortie en JSON
+    /// JSON output
     #[arg(long)]
     pub json: bool,
 }
 
 #[derive(Args)]
 pub struct InspectArgs {
-    /// Fichier .nwa à installer d'abord (sinon : appareil vide)
+    /// .nwa file to install first (otherwise: empty device)
     pub app: Option<PathBuf>,
     #[command(flatten)]
     pub device: DeviceOpts,
@@ -190,27 +190,27 @@ pub struct InspectArgs {
 
 #[derive(Args)]
 pub struct LinkArgs {
-    /// Fichier .nwa
+    /// .nwa file
     pub app: PathBuf,
     #[command(flatten)]
     pub device: DeviceOpts,
-    /// Ajoute les sections et les symboles
+    /// Adds the sections and symbols
     #[arg(long)]
     pub map: bool,
-    /// Écrit l'application liée au format ELF (symboles, sections, DWARF) : à donner à GDB avec `file`
-    #[arg(long, value_name = "FICHIER.elf")]
+    /// Writes the linked application in ELF format (symbols, sections, DWARF): to give to GDB with `file`
+    #[arg(long, value_name = "FILE.elf")]
     pub elf: Option<PathBuf>,
-    /// Sortie en JSON
+    /// JSON output
     #[arg(long)]
     pub json: bool,
 }
 
 #[derive(Args)]
 pub struct FsArgs {
-    /// Fichier image (0xA800 octets ; créé à la première écriture)
-    #[arg(long, value_name = "FICHIER")]
+    /// Image file (0xA800 bytes; created on first write)
+    #[arg(long, value_name = "FILE")]
     pub image: PathBuf,
-    /// Sortie en JSON
+    /// JSON output
     #[arg(long, global = true)]
     pub json: bool,
     #[command(subcommand)]
@@ -219,41 +219,41 @@ pub struct FsArgs {
 
 #[derive(Subcommand)]
 pub enum FsOp {
-    /// Liste les fichiers
+    /// Lists the files
     List,
-    /// Occupation du tampon
+    /// Buffer usage
     Stats,
-    /// Écrit le contenu d'un fichier (sur la sortie standard, ou dans --out)
+    /// Writes the content of a file (to standard output, or into --out)
     Read {
         name: String,
-        #[arg(long, value_name = "FICHIER")]
+        #[arg(long, value_name = "FILE")]
         out: Option<PathBuf>,
     },
-    /// Crée ou remplace un fichier
+    /// Creates or replaces a file
     Write {
         name: String,
-        /// Contenu pris dans ce fichier
+        /// Content taken from this file
         #[arg(
             long,
-            value_name = "FICHIER",
+            value_name = "FILE",
             conflicts_with = "text",
             required_unless_present = "text"
         )]
         from: Option<PathBuf>,
-        /// Contenu donné directement
+        /// Content given directly
         #[arg(long)]
         text: Option<String>,
     },
-    /// Supprime un fichier
+    /// Removes a file
     Remove { name: String },
-    /// Renomme un fichier
+    /// Renames a file
     Rename { from: String, to: String },
-    /// Enregistre tous les fichiers dans un fichier .nfs
+    /// Saves all the files into a .nfs file
     Export { to: PathBuf },
-    /// Charge les fichiers d'un fichier .nfs (remplace les fichiers existants, sauf avec --keep)
+    /// Loads the files of a .nfs file (replaces the existing files, except with --keep)
     Import {
         from: PathBuf,
-        /// Garde les fichiers existants (ceux du même nom sont remplacés)
+        /// Keeps the existing files (those with the same name are replaced)
         #[arg(long)]
         keep: bool,
     },
@@ -261,63 +261,63 @@ pub enum FsOp {
 
 #[derive(Args)]
 pub struct SurveyArgs {
-    /// Dossiers (de fichiers .nwa) ou fichiers .nwa
+    /// Folders (of .nwa files) or .nwa files
     #[arg(required = true)]
     pub paths: Vec<PathBuf>,
-    /// Instructions par application (défaut : 40 millions)
+    /// Instructions per application (default: 40 million)
     #[arg(long, value_parser = count)]
     pub instructions: Option<u64>,
-    /// Sortie en JSON
+    /// JSON output
     #[arg(long)]
     pub json: bool,
 }
 
 #[derive(Args)]
 pub struct SessionArgs {
-    /// Requêtes sur l'entrée standard (option conservée pour la clarté)
+    /// Requests on standard input (option kept for clarity)
     #[arg(long)]
     pub stdio: bool,
-    /// Enregistre les requêtes qui changent l'état (touches, temps, exécution…) avec ce qu'on en a observé, dans ce fichier .nrp
-    #[arg(long, value_name = "FICHIER.nrp")]
+    /// Records the requests that change the state (keys, time, execution...) with what was observed of them, into this .nrp file
+    #[arg(long, value_name = "FILE.nrp")]
     pub record: Option<PathBuf>,
 }
 
 #[derive(Args)]
 pub struct CheckArgs {
-    /// Les fichiers à vérifier : le format se reconnaît à l'extension
-    #[arg(required = true, value_name = "FICHIER")]
+    /// The files to check: the format is recognized by the extension
+    #[arg(required = true, value_name = "FILE")]
     pub files: Vec<PathBuf>,
-    /// Sortie en JSON
+    /// JSON output
     #[arg(long)]
     pub json: bool,
 }
 
 #[derive(Args)]
 pub struct ReplayArgs {
-    /// Enregistrement à rejouer (fichier .nrp)
+    /// Recording to replay (.nrp file)
     pub recording: PathBuf,
-    /// L'application de l'enregistrement (fichier .nwa)
+    /// The recording's application (.nwa file)
     pub app: PathBuf,
-    /// Données externes de l'application, si l'enregistrement en avait
-    #[arg(long, value_name = "FICHIER")]
+    /// External data of the application, if the recording had any
+    #[arg(long, value_name = "FILE")]
     pub data: Option<PathBuf>,
-    /// Données auxiliaires en flash (fichier .nfd), si l'enregistrement en avait
-    #[arg(long, value_name = "FICHIER.nfd")]
+    /// Auxiliary flash data (.nfd file), if the recording had any
+    #[arg(long, value_name = "FILE.nfd")]
     pub flash: Option<PathBuf>,
-    /// Enregistre l'écran final en PNG
-    #[arg(long, value_name = "FICHIER.png")]
+    /// Saves the final screen as PNG
+    #[arg(long, value_name = "FILE.png")]
     pub screenshot: Option<PathBuf>,
-    /// Sortie en JSON
+    /// JSON output
     #[arg(long)]
     pub json: bool,
 }
 
 #[derive(Args)]
 pub struct KeysArgs {
-    /// Affiche plutôt le mapping d'un fichier .nmk (complété par le défaut) : touches de l'ordinateur, gestes
-    #[arg(long, value_name = "FICHIER.nmk")]
+    /// Shows instead the mapping of a .nmk file (completed with the default): computer keys, gestures
+    #[arg(long, value_name = "FILE.nmk")]
     pub nmk: Option<PathBuf>,
-    /// Sortie en JSON
+    /// JSON output
     #[arg(long)]
     pub json: bool,
 }
@@ -359,7 +359,7 @@ mod tests {
         ])
         .unwrap();
         let Command::Run(run) = cli.command else {
-            panic!("run attendu");
+            panic!("run expected");
         };
         assert_eq!(run.device.model.as_str(), "n0120");
         assert_eq!(run.device.firmware.as_str(), "26.4.0");

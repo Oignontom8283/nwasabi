@@ -1,7 +1,7 @@
-//! Le texte de chaque erreur de la bibliothèque : une instance de chaque variante, avec son message. Garde-fou des changements
-//! d'écriture des erreurs (attributs, bibliothèque) : tant que le fichier de référence ne change pas, les messages sont les mêmes.
+//! The text of each library error: one instance of each variant, with its message. Safeguard for changes in
+//! how errors are written (attributes, library): as long as the reference file does not change, the messages are the same.
 //!
-//! Pour mettre à jour le fichier de référence après un changement voulu : `INSTA_UPDATE=always cargo test --test error_texts_golden`.
+//! To update the reference file after an intended change: `INSTA_UPDATE=always cargo test --test error_texts_golden`.
 
 mod support;
 
@@ -48,7 +48,7 @@ fn profile() -> Vec<ProfileError> {
 
 fn elf() -> Vec<ElfError> {
     vec![
-        ElfError::Truncated("en-tête"),
+        ElfError::Truncated("header"),
         ElfError::NotElf,
         ElfError::UnsupportedClass(2),
         ElfError::UnsupportedEndianness(2),
@@ -56,7 +56,7 @@ fn elf() -> Vec<ElfError> {
         ElfError::UnsupportedMachine(3),
         ElfError::NoSections,
         ElfError::SectionOutOfBounds { index: 7 },
-        ElfError::InvalidString("nom de section"),
+        ElfError::InvalidString("section name"),
         ElfError::UnsupportedSymbolSection {
             symbol: 4,
             index: 0xfff1,
@@ -69,7 +69,7 @@ fn elf() -> Vec<ElfError> {
         ElfError::RelaNotSupported { section: 3 },
         ElfError::Malformed {
             section: 5,
-            what: "symboles",
+            what: "symbols",
         },
     ]
 }
@@ -104,7 +104,7 @@ fn fs() -> Vec<FsError> {
     vec![
         FsError::NotFound("a.py".into()),
         FsError::Exists("a.py".into()),
-        FsError::InvalidName("sans extension".into()),
+        FsError::InvalidName("no extension".into()),
         FsError::Corrupt { offset: 12 },
         FsError::NoSpace {
             needed: 100,
@@ -140,7 +140,7 @@ fn emulator() -> Vec<EmulatorError> {
         }),
         EmulatorError::NoApp,
         EmulatorError::ExamMode,
-        EmulatorError::Flash("trop grand".into()),
+        EmulatorError::Flash("too big".into()),
     ]
 }
 
@@ -178,19 +178,19 @@ fn transcript() -> String {
         vec![
             NmkError {
                 path: String::new(),
-                message: "fichier vide".into(),
+                message: "empty file".into(),
             }
             .to_string(),
             NmkError {
                 path: "touch.rules[1].gesture".into(),
-                message: "geste inconnu".into(),
+                message: "unknown gesture".into(),
             }
             .to_string(),
         ],
     );
     add(
         "EvalError",
-        vec![EvalError("variable inconnue : x".into()).to_string()],
+        vec![EvalError("unknown variable: x".into()).to_string()],
     );
     out
 }

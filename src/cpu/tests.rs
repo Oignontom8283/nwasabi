@@ -1,8 +1,8 @@
-//! Tests du processeur sur de petits programmes écrits en codes d'instructions.
+//! Processor tests on small programs written as instruction codes.
 
 use super::*;
 
-/// Mémoire plate de 64 Kio commençant à l'adresse 0, pour exécuter de petits programmes.
+/// Flat 64 KiB memory starting at address 0, to run small programs.
 pub(super) struct Flat(Vec<u8>);
 
 impl Flat {
@@ -66,7 +66,7 @@ impl Bus for Flat {
     }
 }
 
-/// Hooks qui enregistrent les `svc` et rendent la main après chacun.
+/// Hooks that record the `svc` calls and give control back after each one.
 #[derive(Default)]
 struct RecordingHooks {
     svcs: Vec<u8>,
@@ -81,7 +81,7 @@ impl Hooks for RecordingHooks {
 
 const START: u32 = 0x100;
 
-/// Exécute `count` instructions du programme et renvoie le processeur.
+/// Runs `count` instructions of the program and returns the processor.
 pub(super) fn run(code: &[u16], setup: impl FnOnce(&mut Cpu), count: u64) -> (Cpu, Flat, Stop) {
     let mut bus = Flat::with_halfwords(code);
     let mut cpu = Cpu::new();
@@ -105,11 +105,11 @@ fn small_arithmetic_program() {
 
 #[test]
 fn adds_sets_flags_outside_an_it_block() {
-    // movs r0, #0xff ; adds r0, #1 ; (0xff + 1 = 0x100, pas de retenue sur 32 bits)
+    // movs r0, #0xff ; adds r0, #1 ; (0xff + 1 = 0x100, no carry on 32 bits)
     let (cpu, ..) = run(&[0x20ff, 0x3001], |_| {}, 2);
     assert_eq!(cpu.regs.r[0], 0x100);
     assert!(!cpu.regs.z() && !cpu.regs.c());
-    // subs r0, r0, r0 -> 0, Z et C levés.
+    // subs r0, r0, r0 -> 0, Z and C set.
     let (cpu, ..) = run(&[0x1a00], |c| c.regs.r[0] = 5, 1);
     assert!(cpu.regs.z() && cpu.regs.c() && !cpu.regs.n());
 }
@@ -122,20 +122,20 @@ fn it_block_runs_the_instructions_whose_condition_holds() {
     assert_eq!(cpu.regs.r[1], 5);
     let (cpu, ..) = run(&program, |c| c.regs.r[0] = 1, 4);
     assert_eq!(cpu.regs.r[1], 9);
-    // Hors du bloc, `movs` met les indicateurs à jour ; dedans, non (ici Z reste celui du cmp).
+    // Outside the block, `movs` updates the flags; inside it, it does not (here Z stays the one from cmp).
     let (cpu, ..) = run(&program, |c| c.regs.r[0] = 0, 3);
     assert!(
         cpu.regs.z(),
-        "Z du cmp r0,#0 conservé : movs dans l'IT ne touche pas aux indicateurs"
+        "Z from cmp r0,#0 kept: movs inside the IT does not touch the flags"
     );
-    // `ite eq` valait 0b0000_1100 ; après la première instruction (« then »), il reste le « else ».
+    // `ite eq` was 0b0000_1100; after the first instruction ("then"), the "else" remains.
     assert_eq!(cpu.regs.it_state(), 0b0001_1000);
 }
 
 #[test]
 fn bl_and_bx_lr_form_a_call() {
-    // 0x100: bl +4 (vers 0x108) ; 0x104: movs r2, #1 ; 0x106: b . ; 0x108: movs r3, #7 ; 0x10a: bx lr
-    // bl offset: cible = 0x108 = pc4 (0x104) + 4 → offset 4 : hw1 = f000, hw2 = f802.
+    // 0x100: bl +4 (to 0x108) ; 0x104: movs r2, #1 ; 0x106: b . ; 0x108: movs r3, #7 ; 0x10a: bx lr
+    // bl offset: target = 0x108 = pc4 (0x104) + 4 → offset 4 : hw1 = f000, hw2 = f802.
     let program = [0xf000, 0xf802, 0x2201, 0xe7fe, 0x2307, 0x4770];
     let (cpu, ..) = run(&program, |_| {}, 4);
     assert_eq!(cpu.regs.r[3], 7);
@@ -161,7 +161,7 @@ fn push_and_pop_save_and_restore_registers() {
         u32::from_le_bytes(bus.0[0x7ff8..0x7ffc].try_into().unwrap()),
         0x1234
     );
-    // Après le pop : r4 restauré et pc = lr (bit 0 ignoré).
+    // After the pop: r4 restored and pc = lr (bit 0 ignored).
     let (cpu, ..) = run(
         &program,
         |c| {
@@ -178,7 +178,7 @@ fn push_and_pop_save_and_restore_registers() {
 
 #[test]
 fn pc_relative_load_reads_the_literal_pool() {
-    // ldr r0, [pc, #0] : lit à Align(pc + 4, 4) + 0.
+    // ldr r0, [pc, #0] : reads at Align(pc + 4, 4) + 0.
     let mut bus = Flat::with_halfwords(&[0x4800]);
     bus.0[0x104..0x108].copy_from_slice(&0xcafe_f00du32.to_le_bytes());
     let mut cpu = Cpu::new();
@@ -189,7 +189,7 @@ fn pc_relative_load_reads_the_literal_pool() {
 
 #[test]
 fn thumb2_movw_movt_build_a_constant() {
-    // movw r3, #0xabcd ; movt r3, #0x1234 (valeurs de l'assembleur GNU)
+    // movw r3, #0xabcd ; movt r3, #0x1234 (values from the GNU assembler)
     let (cpu, ..) = run(&[0xf64a, 0x33cd, 0xf2c1, 0x2334], |_| {}, 2);
     assert_eq!(cpu.regs.r[3], 0x1234_abcd);
     assert_eq!(cpu.regs.pc, START + 8);
@@ -197,8 +197,8 @@ fn thumb2_movw_movt_build_a_constant() {
 
 #[test]
 fn thirty_two_bit_bl_reaches_its_target() {
-    // bl vers 0x3026 depuis 0x100 : offset = 0x3026 - 0x104 = 0x2f22 ; encodage calculé à la main
-    // par l'assembleur GNU pour le même décalage relatif (voir tests de relocation).
+    // bl to 0x3026 from 0x100 : offset = 0x3026 - 0x104 = 0x2f22 ; encoding computed by hand
+    // by the GNU assembler for the same relative offset (see relocation tests).
     let offset = 0x3026i32 - 0x104;
     let (hw1, hw2) = bl_encoding(offset);
     let (cpu, ..) = run(&[hw1, hw2], |_| {}, 1);
@@ -206,7 +206,7 @@ fn thirty_two_bit_bl_reaches_its_target() {
     assert_eq!(cpu.regs.lr, (START + 4) | 1);
 }
 
-/// Encodage de `bl` pour un décalage donné (champs S, J1, J2, imm10, imm11).
+/// Encoding of `bl` for a given offset (fields S, J1, J2, imm10, imm11).
 fn bl_encoding(offset: i32) -> (u16, u16) {
     let v = offset as u32;
     let s = (v >> 24) & 1;
@@ -226,13 +226,13 @@ fn svc_is_given_to_the_hooks() {
     let mut hooks = RecordingHooks::default();
     assert_eq!(cpu.step(&mut bus, &mut hooks), Err(Stop::Requested));
     assert_eq!(hooks.svcs, [0x2a]);
-    // L'instruction suivante est celle d'après le svc.
+    // The next instruction is the one after the svc.
     assert_eq!(cpu.regs.pc, START + 2);
 }
 
 #[test]
 fn unknown_encodings_stop_with_their_address() {
-    // 0xe800 0x0000 : srs/rfe, non géré.
+    // 0xe800 0x0000 : srs/rfe, not handled.
     let (_, _, stop) = run(&[0xe800, 0x0000], |_| {}, 1);
     assert_eq!(
         stop,
@@ -241,7 +241,7 @@ fn unknown_encodings_stop_with_their_address() {
             halfword: 0xe800
         }
     );
-    // Un udf lève une UsageFault.
+    // A udf raises a UsageFault.
     let (_, _, stop) = run(&[0xde00], |_| {}, 1);
     assert_eq!(
         stop,
@@ -254,7 +254,7 @@ fn unknown_encodings_stop_with_their_address() {
 
 #[test]
 fn bus_faults_stop_the_processor() {
-    // ldr r0, [r1] avec r1 hors de la mémoire.
+    // ldr r0, [r1] with r1 outside memory.
     let (_, _, stop) = run(&[0x6808], |c| c.regs.r[1] = 0x4000_0000, 1);
     assert!(matches!(stop, Stop::BusFault(f) if f.address == 0x4000_0000 && !f.write));
 }
@@ -271,13 +271,13 @@ fn bx_to_an_even_address_is_an_invalid_state() {
     );
 }
 
-/// Hooks qui laissent le processeur lever l'exception (comportement par défaut).
+/// Hooks that let the processor raise the exception (default behaviour).
 struct Raise;
 impl Hooks for Raise {}
 
 #[test]
 fn svc_raised_as_an_exception_stacks_the_context_and_returns() {
-    // Table des vecteurs à 0x0 : SVCall (n° 11) -> gestionnaire à 0x300 (Thumb).
+    // Vector table at 0x0: SVCall (no. 11) -> handler at 0x300 (Thumb).
     // 0x100: svc #1 ; 0x102: movs r5, #5
     // 0x300: movs r6, #6 ; 0x302: bx lr
     let mut bus = Flat::with_halfwords(&[0xdf01, 0x2505]);
@@ -290,13 +290,13 @@ fn svc_raised_as_an_exception_stacks_the_context_and_returns() {
     cpu.regs.r[0] = 0x11;
     cpu.regs.r[12] = 0x22;
     cpu.regs.lr = 0x1235;
-    cpu.step(&mut bus, &mut Raise).unwrap(); // svc : entrée d'exception
+    cpu.step(&mut bus, &mut Raise).unwrap(); // svc: exception entry
     assert!(cpu.handler_mode);
     assert_eq!(cpu.regs.pc, 0x300);
     assert_eq!(cpu.regs.sp, 0x8000 - 0x20);
     assert_eq!(cpu.regs.lr, 0xffff_fff9);
     assert_eq!(cpu.regs.ipsr(), 11);
-    // Contexte empilé : r0, r1, r2, r3, r12, lr, adresse de retour, xPSR.
+    // Stacked context: r0, r1, r2, r3, r12, lr, return address, xPSR.
     let word = |bus: &Flat, i: usize| {
         u32::from_le_bytes(bus.0[0x7fe0 + 4 * i..0x7fe4 + 4 * i].try_into().unwrap())
     };
@@ -305,7 +305,7 @@ fn svc_raised_as_an_exception_stacks_the_context_and_returns() {
         (0x11, 0x22, 0x1235, 0x102)
     );
     cpu.step(&mut bus, &mut Raise).unwrap(); // movs r6, #6
-    cpu.step(&mut bus, &mut Raise).unwrap(); // bx lr : retour d'exception
+    cpu.step(&mut bus, &mut Raise).unwrap(); // bx lr: exception return
     assert!(!cpu.handler_mode);
     assert_eq!(
         (cpu.regs.pc, cpu.regs.sp, cpu.regs.lr, cpu.regs.r[0]),
@@ -323,21 +323,18 @@ fn exception_entry_aligns_the_stack_on_eight_bytes() {
     bus.0[0x300..0x302].copy_from_slice(&[0x70, 0x47]);
     let mut cpu = Cpu::new();
     cpu.regs.pc = START;
-    cpu.regs.sp = 0x8004; // pas alignée sur 8
+    cpu.regs.sp = 0x8004; // not aligned to 8
     cpu.msp = 0x8004;
     cpu.regs.lr = 0x1235;
     cpu.step(&mut bus, &mut Raise).unwrap();
     assert_eq!(cpu.regs.sp & 7, 0);
     cpu.step(&mut bus, &mut Raise).unwrap(); // bx lr
-    assert_eq!(
-        cpu.regs.sp, 0x8004,
-        "le mot de remplissage est retiré au retour"
-    );
+    assert_eq!(cpu.regs.sp, 0x8004, "the padding word is removed on return");
 }
 
-// --- Accès exclusifs -------------------------------------------------------------------------------
+// --- Exclusive accesses -------------------------------------------------------------------------------
 
-/// Un bus plat qui refuse les accès exclusifs, comme la SRAM partageable de la calculatrice.
+/// A flat bus that refuses exclusive accesses, like the shareable SRAM of the calculator.
 struct Refusing(Flat);
 
 impl Bus for Refusing {
@@ -382,7 +379,7 @@ fn exclusive_instructions_are_decoded() {
             rn,
             offset,
         }) => (op, rt, rd, rn, offset),
-        other => panic!("{hw1:#06x} {hw2:#06x} : {other:?}"),
+        other => panic!("{hw1:#06x} {hw2:#06x}: {other:?}"),
     };
     // ldrex r0, [r1, #4] ; strex r2, r0, [r1, #4] ; ldrexb r0, [r1] ; ldrexh r0, [r1] ;
     // strexb r2, r0, [r1] ; strexh r2, r0, [r1]
@@ -393,7 +390,7 @@ fn exclusive_instructions_are_decoded() {
     assert_eq!(exclusive(0xe8c1, 0x0f42), (Strexb, 0, 2, 1, 0));
     assert_eq!(exclusive(0xe8c1, 0x0f52), (Strexh, 0, 2, 1, 0));
     assert_eq!(decode32(0xf3bf, 0x8f2f), Some(Instr::Clrex));
-    // Les voisins ne sont pas pris pour des accès exclusifs : `tbb` et `ldrd`.
+    // The neighbours are not mistaken for exclusive accesses: `tbb` and `ldrd`.
     assert!(matches!(
         decode32(0xe8d1, 0xf000),
         Some(Instr::TableBranch { .. })
@@ -418,26 +415,26 @@ fn run_exclusive(code: &[u16], count: u64) -> (Cpu, Flat, Stop) {
 fn strex_succeeds_after_ldrex_of_the_same_address() {
     let (cpu, bus, stop) = run_exclusive(&LDREX_STREX, 2);
     assert_eq!(stop, Stop::Budget);
-    assert_eq!(cpu.regs.r[2], 0, "0 : l'écriture a eu lieu");
+    assert_eq!(cpu.regs.r[2], 0, "0: the write happened");
     assert_eq!(
         &bus.0[DATA as usize..DATA as usize + 4],
         &0xabcd_1234u32.to_le_bytes()
     );
-    assert_eq!(cpu.exclusive, None, "le moniteur est libéré par strex");
+    assert_eq!(cpu.exclusive, None, "the monitor is released by strex");
 }
 
 #[test]
 fn strex_fails_without_a_matching_ldrex() {
-    // strex seul : le moniteur est ouvert.
+    // strex alone: the monitor is open.
     let (cpu, bus, _) = run_exclusive(&[0xe841, 0x3200], 1);
-    assert_eq!(cpu.regs.r[2], 1, "1 : l'écriture est refusée");
+    assert_eq!(cpu.regs.r[2], 1, "1: the write is refused");
     assert_eq!(&bus.0[DATA as usize..DATA as usize + 4], &[0; 4]);
-    // ldrex d'une adresse, strex d'une autre.
+    // ldrex of one address, strex of another.
     let program = [0xe851, 0x0f00, 0xe841, 0x3201];
     let (cpu, bus, _) = run_exclusive(&program, 2);
     assert_eq!(cpu.regs.r[2], 1);
     assert_eq!(&bus.0[DATA as usize + 4..DATA as usize + 8], &[0; 4]);
-    // clrex entre les deux.
+    // clrex between the two.
     let program = [0xe851, 0x0f00, 0xf3bf, 0x8f2f, 0xe841, 0x3200];
     let (cpu, ..) = run_exclusive(&program, 3);
     assert_eq!(cpu.regs.r[2], 1);
@@ -488,9 +485,9 @@ fn a_bus_without_global_monitor_makes_exclusive_accesses_fault() {
                 assert_eq!(fault.kind, FaultKind::ExclusiveUnsupported);
                 assert_eq!(fault.address, DATA);
             }
-            other => panic!("{program:x?} : {other:?}"),
+            other => panic!("{program:x?}: {other:?}"),
         }
-        assert_eq!(cpu.exclusive, None, "rien n'a été acquis");
+        assert_eq!(cpu.exclusive, None, "nothing was acquired");
     }
 }
 
@@ -506,28 +503,28 @@ fn an_exception_clears_the_exclusive_monitor() {
 
 #[test]
 fn a_refused_memory_access_remembers_the_faulting_instruction() {
-    // movs r2, #1 ; ldr r1, [r0] avec r0 hors de la mémoire
+    // movs r2, #1 ; ldr r1, [r0] with r0 outside memory
     let (cpu, _, stop) = run(&[0x2201, 0x6801], |c| c.regs.r[0] = 0xffff_0000, 5);
     assert!(matches!(stop, Stop::BusFault(_)), "{stop:?}");
     assert_eq!(
         cpu.fault_pc,
         START + 2,
-        "l'instruction fautive est le `ldr`"
+        "the faulting instruction is the `ldr`"
     );
     assert_eq!(
         cpu.regs.pc,
         START + 4,
-        "l'exécution reprendrait à l'instruction suivante"
+        "execution would resume at the next instruction"
     );
 }
 
-// --- Extension DSP d'ARMv7E-M et indices réservés -----------------------------------------------------
+// --- ARMv7E-M DSP extension and reserved hints -----------------------------------------------------
 
-/// Le texte de l'instruction qui code `hw1 hw2` (désassemblage).
+/// The text of the instruction that encodes `hw1 hw2` (disassembly).
 fn text32(hw1: u16, hw2: u16) -> String {
     assert!(
         decode32(hw1, hw2).is_some(),
-        "{hw1:04x} {hw2:04x} non décodée"
+        "{hw1:04x} {hw2:04x} not decoded"
     );
     let lines = disassemble(
         &mut |a| {
@@ -574,14 +571,14 @@ fn dsp_instructions_are_decoded() {
         let text = text32(hw1, hw2);
         assert!(
             text.starts_with(name),
-            "{hw1:04x} {hw2:04x} : {text} (attendu {name})"
+            "{hw1:04x} {hw2:04x}: {text} (expected {name})"
         );
     }
 }
 
 #[test]
 fn reserved_hints_behave_as_nop() {
-    // Indices 5 à 15 des hints de 16 bits, `dbg` et `csdb` sur 32 bits.
+    // Hints 5 to 15 of the 16-bit hints, `dbg` and `csdb` in 32 bits.
     for hw in (5..16).map(|n| 0xbf00 | (n << 4)) {
         assert_eq!(decode16(hw), Some(Instr::Nop), "{hw:04x}");
     }
@@ -600,7 +597,7 @@ fn udf_w_is_decoded() {
     assert_eq!(decode32(0xf7ff, 0xa000), Some(Instr::Udf { imm: 0xf000 }));
 }
 
-/// `r0` et `r1` reçoivent des valeurs, on exécute `code` et l'on rend le processeur.
+/// `r0` and `r1` receive values, `code` is run and the processor is returned.
 fn run_dsp(code: &[u16], r0: u32, r1: u32, r2: u32) -> Cpu {
     let (cpu, _, _) = run(
         code,
@@ -628,13 +625,13 @@ fn saturating_arithmetic_sets_q() {
 
 #[test]
 fn parallel_halving_and_exchange_operations() {
-    // shadd16 r3, r0, r1 : (a + b) / 2 sur chaque demi-mot signé.
+    // shadd16 r3, r0, r1 : (a + b) / 2 on each signed halfword.
     let cpu = run_dsp(&[0xfa90, 0xf321], 0xfffe_0004, 0x0002_fffc, 0);
     assert_eq!(cpu.regs.r[3], 0x0000_0000);
-    // uasx r3, r0, r1 : le demi-mot bas soustrait le demi-mot haut de r1, le haut additionne le bas de r1.
+    // uasx r3, r0, r1 : the low halfword subtracts the high halfword of r1, the high one adds the low one of r1.
     let cpu = run_dsp(&[0xfaa0, 0xf341], 0x0003_0005, 0x0002_0001, 0);
     assert_eq!(cpu.regs.r[3], 0x0004_0003);
-    // Les indicateurs GE : voie basse 5 - 2 = 3 ≥ 0 (GE 1:0 levés) ; voie haute 3 + 1 sans retenue (GE 3:2 baissés).
+    // The GE flags: low lane 5 - 2 = 3 ≥ 0 (GE 1:0 set) ; high lane 3 + 1 without carry (GE 3:2 cleared).
     assert_eq!(cpu.regs.ge(), 0b0011);
 }
 
@@ -643,10 +640,10 @@ fn dual_multiplies_and_sad() {
     // smlad r3, r0, r1, r2 : r0.lo * r1.lo + r0.hi * r1.hi + r2
     let cpu = run_dsp(&[0xfb20, 0x2301], 0x0003_0002, 0x0005_0004, 10);
     assert_eq!(cpu.regs.r[3], 2 * 4 + 3 * 5 + 10);
-    // smladx : les demi-mots de r1 sont échangés
+    // smladx : the halfwords of r1 are swapped
     let cpu = run_dsp(&[0xfb20, 0x2311], 0x0003_0002, 0x0005_0004, 10);
     assert_eq!(cpu.regs.r[3], 2 * 5 + 3 * 4 + 10);
-    // smlsd : différence des produits
+    // smlsd : difference of the products
     let cpu = run_dsp(&[0xfb40, 0x2301], 0x0003_0002, 0x0005_0004, 0);
     assert_eq!(cpu.regs.r[3] as i32, 2 * 4 - 3 * 5);
     // usad8 r3, r0, r1

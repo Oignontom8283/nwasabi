@@ -1,4 +1,4 @@
-//! Le protocole de session JSON, de bout en bout (sans passer par un binaire).
+//! The JSON session protocol, end to end (without going through a binary).
 
 mod support;
 
@@ -7,7 +7,7 @@ use nwasabi::session::Session;
 
 fn ask(session: &mut Session, request: &str) -> Value {
     let reply = session.handle_line(request);
-    json::parse(&reply).unwrap_or_else(|e| panic!("réponse invalide ({e}) : {reply}"))
+    json::parse(&reply).unwrap_or_else(|e| panic!("invalid reply ({e}): {reply}"))
 }
 
 fn ok(session: &mut Session, request: &str) -> Value {
@@ -37,9 +37,9 @@ fn error(session: &mut Session, request: &str) -> String {
 #[test]
 fn errors_are_replies_not_failures_and_ids_are_echoed() {
     let mut s = Session::new();
-    assert!(error(&mut s, "pas du json").contains("JSON invalide"));
-    assert!(error(&mut s, r#"{"cmd":"inconnue"}"#).contains("commande inconnue"));
-    assert!(error(&mut s, r#"{"cmd":"fs_list"}"#).contains("aucun appareil"));
+    assert!(error(&mut s, "not json").contains("invalid JSON"));
+    assert!(error(&mut s, r#"{"cmd":"unknown"}"#).contains("unknown command"));
+    assert!(error(&mut s, r#"{"cmd":"fs_list"}"#).contains("no device"));
     assert!(error(&mut s, r#"{"nocmd":1}"#).contains("cmd"));
     let r = ask(&mut s, r#"{"cmd":"help","id":"abc"}"#);
     assert_eq!(r.get("id").and_then(Value::as_str), Some("abc"));
@@ -72,7 +72,7 @@ fn files_round_trip_through_the_protocol() {
 
     ok(&mut s, r#"{"cmd":"fs_rename","from":"b.txt","to":"c.txt"}"#);
     ok(&mut s, r#"{"cmd":"fs_remove","name":"a.py"}"#);
-    assert!(error(&mut s, r#"{"cmd":"fs_remove","name":"a.py"}"#).contains("introuvable"));
+    assert!(error(&mut s, r#"{"cmd":"fs_remove","name":"a.py"}"#).contains("not found"));
     let stats = ok(&mut s, r#"{"cmd":"fs_stats"}"#);
     assert_eq!(stats.get("records").and_then(Value::as_i64), Some(1));
     assert_eq!(stats.get("total").and_then(Value::as_i64), Some(43008));
@@ -88,7 +88,7 @@ fn settings_are_visible_in_the_memory_structures() {
     );
     ok(
         &mut s,
-        r#"{"cmd":"settings_set","name":"device_name","value":"Mon appareil"}"#,
+        r#"{"cmd":"settings_set","name":"device_name","value":"My device"}"#,
     );
     ok(
         &mut s,
@@ -104,7 +104,7 @@ fn settings_are_visible_in_the_memory_structures() {
     assert_eq!(kernel.get("valid"), Some(&Value::Bool(true)));
     assert_eq!(
         st.get("device_name").and_then(Value::as_str),
-        Some("Mon appareil")
+        Some("My device")
     );
 
     let got = ok(&mut s, r#"{"cmd":"settings_get"}"#);
@@ -117,11 +117,11 @@ fn settings_are_visible_in_the_memory_structures() {
     assert!(
         error(
             &mut s,
-            r#"{"cmd":"settings_set","name":"serial_number","value":"court"}"#
+            r#"{"cmd":"settings_set","name":"serial_number","value":"short"}"#
         )
         .contains("serial_number")
     );
-    assert!(error(&mut s, r#"{"cmd":"settings_set","name":"zzz","value":1}"#).contains("inconnu"));
+    assert!(error(&mut s, r#"{"cmd":"settings_set","name":"zzz","value":1}"#).contains("unknown"));
 }
 
 #[test]
@@ -152,14 +152,14 @@ fn memory_can_be_read_written_and_followed() {
     );
     assert!(
         error(&mut s, r#"{"cmd":"memory_read","address":0,"length":4}"#)
-            .contains("hors de toute zone")
+            .contains("outside every region")
     );
     assert!(
         error(
             &mut s,
             r#"{"cmd":"memory_read","address":0,"length":99999999}"#
         )
-        .contains("limitée")
+        .contains("limited")
     );
     let regions = ok(&mut s, r#"{"cmd":"regions"}"#);
     assert!(
@@ -252,23 +252,23 @@ fn breakpoints_stop_before_the_instruction_and_steps_move_one_instruction() {
             .len(),
         1
     );
-    // On s'arrête avant même la première instruction ; relancer la fait exécuter (pas de nouvel arrêt au même endroit).
+    // We stop even before the first instruction; resuming makes it run (no new stop at the same place).
     let ran = ok(&mut s, r#"{"cmd":"run","instructions":1000}"#);
     assert_eq!(stop_pc(&ran), ("breakpoint".to_string(), entry));
     assert_eq!(pc(&mut s), entry);
     let ran = ok(&mut s, r#"{"cmd":"run","instructions":1000}"#);
     assert_ne!(stop_pc(&ran).0, "breakpoint", "{ran}");
     assert_ne!(pc(&mut s), entry);
-    // Un pas exécute exactement une instruction, même sur un point d'arrêt.
+    // A step runs exactly one instruction, even on a breakpoint.
     ok(&mut s, r#"{"cmd":"launch"}"#);
     assert_eq!(pc(&mut s), entry);
     let stepped = ok(&mut s, r#"{"cmd":"step"}"#);
     assert_eq!(stepped.get("instructions").and_then(Value::as_i64), Some(1));
     assert_ne!(pc(&mut s), entry);
-    // Retirer le point d'arrêt.
+    // Remove the breakpoint.
     let removed = ok(&mut s, &format!(r#"{{"cmd":"unbreak","address":{entry}}}"#));
     assert_eq!(removed.get("removed"), Some(&Value::Bool(true)));
-    // Registres modifiables.
+    // Writable registers.
     ok(
         &mut s,
         r#"{"cmd":"cpu_set","register":"r3","value":"0xdeadbeef"}"#,
@@ -280,7 +280,7 @@ fn breakpoints_stop_before_the_instruction_and_steps_move_one_instruction() {
     );
     assert!(
         error(&mut s, r#"{"cmd":"cpu_set","register":"r99","value":1}"#)
-            .contains("registre inconnu")
+            .contains("unknown register")
     );
 }
 
@@ -308,7 +308,7 @@ fn functions_have_names_and_the_call_stack_is_rebuilt_from_the_stack() {
     );
     assert_eq!(named.get("name").and_then(Value::as_str), Some("main"));
     assert_eq!(named.get("offset").and_then(Value::as_i64), Some(6));
-    // On s'arrête dans la fonction appelée par `main` : la pile d'appels remonte à `main`.
+    // We stop in the function called by `main`: the call stack goes back up to `main`.
     ok(&mut s, &format!(r#"{{"cmd":"break","address":{scan}}}"#));
     let ran = ok(&mut s, r#"{"cmd":"run","instructions":1000000}"#);
     assert_eq!(stop_pc(&ran), ("breakpoint".to_string(), scan));
@@ -325,7 +325,7 @@ fn functions_have_names_and_the_call_stack_is_rebuilt_from_the_stack() {
             .is_some_and(|n| n.starts_with("main"))),
         "{trace}"
     );
-    // Le désassemblage nomme les cibles et étiquette le début des fonctions.
+    // The disassembly names the targets and labels the start of functions.
     let code = ok(
         &mut s,
         &format!(r#"{{"cmd":"disasm","address":{main},"count":40}}"#),
@@ -347,8 +347,8 @@ fn the_profile_counts_where_the_time_goes() {
         &mut s,
         &format!(r#"{{"cmd":"load","nwa":"{}"}}"#, json::base64_encode(nwa)),
     );
-    assert!(error(&mut s, r#"{"cmd":"profile","action":"nope"}"#).contains("action inconnue"));
-    // Une boucle infinie en RAM (`b .`) : tous les relevés tombent sur elle.
+    assert!(error(&mut s, r#"{"cmd":"profile","action":"nope"}"#).contains("unknown action"));
+    // An infinite loop in RAM (`b .`): all the samples fall on it.
     ok(
         &mut s,
         r#"{"cmd":"memory_write","address":"0x20020000","hex":"fee7"}"#,
@@ -361,7 +361,7 @@ fn the_profile_counts_where_the_time_goes() {
     ok(&mut s, r#"{"cmd":"run","instructions":100000}"#);
     let report = ok(&mut s, r#"{"cmd":"profile","action":"stop"}"#);
     let total = report.get("total").and_then(Value::as_i64).unwrap();
-    assert!(total >= 100_000 / 600, "{total} relevés");
+    assert!(total >= 100_000 / 600, "{total} samples");
     let addresses = report.get("addresses").and_then(Value::as_array).unwrap();
     assert_eq!(addresses.len(), 1, "{report}");
     assert_eq!(
@@ -370,7 +370,7 @@ fn the_profile_counts_where_the_time_goes() {
     );
     let functions = report.get("functions").and_then(Value::as_array).unwrap();
     assert_eq!(functions.len(), 1, "{report}");
-    // Arrêté : plus rien n'est relevé.
+    // Stopped: nothing is sampled any more.
     let after = ok(&mut s, r#"{"cmd":"profile","action":"get"}"#);
     assert_eq!(after.get("running"), Some(&Value::Bool(false)));
     assert_eq!(after.get("total").and_then(Value::as_i64), Some(0));
@@ -393,7 +393,7 @@ fn system_calls_are_logged_with_their_arguments_on_demand() {
     let log = ok(&mut s, r#"{"cmd":"svc_log"}"#);
     let calls = log.get("calls").and_then(Value::as_array).unwrap();
     assert!(calls.len() >= 3, "{log}");
-    // L'application attend la synchronisation verticale (21) et lit le clavier (34).
+    // The application waits for the vertical sync (21) and reads the keyboard (34).
     let numbers: Vec<i64> = calls
         .iter()
         .map(|c| c.get("svc").and_then(Value::as_i64).unwrap())
@@ -410,7 +410,7 @@ fn system_calls_are_logged_with_their_arguments_on_demand() {
             .len()
             == 4
     );
-    // « since » ne rend que les appels plus récents.
+    // `since` only returns the more recent calls.
     let total = log.get("total").and_then(Value::as_i64).unwrap();
     let later = ok(&mut s, &format!(r#"{{"cmd":"svc_log","since":{total}}}"#));
     assert!(
@@ -421,7 +421,7 @@ fn system_calls_are_logged_with_their_arguments_on_demand() {
             .is_empty()
     );
     ok(&mut s, r#"{"cmd":"svc_log","action":"stop"}"#);
-    assert!(error(&mut s, r#"{"cmd":"svc_log","action":"nope"}"#).contains("action inconnue"));
+    assert!(error(&mut s, r#"{"cmd":"svc_log","action":"nope"}"#).contains("unknown action"));
 }
 
 fn word(s: &mut Session, address: u32) -> u32 {
@@ -442,10 +442,10 @@ fn a_fault_fills_the_fault_registers_like_the_processor_would() {
         &mut s,
         &format!(r#"{{"cmd":"load","nwa":"{}"}}"#, json::base64_encode(nwa)),
     );
-    // Au départ : l'identifiant d'un Cortex-M7 et aucune faute.
+    // At the start: the identifier of a Cortex-M7 and no fault.
     assert_eq!(word(&mut s, 0xe000_ed00), 0x411f_c270);
     assert_eq!(word(&mut s, 0xe000_ed28), 0);
-    // ldr r1, [r0] avec r0 = 0x10 (hors de toute mémoire), exécuté depuis la RAM.
+    // ldr r1, [r0] with r0 = 0x10 (outside any memory), run from RAM.
     ok(
         &mut s,
         r#"{"cmd":"memory_write","address":"0x20020000","hex":"0168"}"#,
@@ -457,15 +457,15 @@ fn a_fault_fills_the_fault_registers_like_the_processor_would() {
     ok(&mut s, r#"{"cmd":"cpu_set","register":"r0","value":16}"#);
     let ran = ok(&mut s, r#"{"cmd":"run","instructions":10}"#);
     assert_eq!(stop_pc(&ran), ("fault".to_string(), 0x2002_0000), "{ran}");
-    // BusFault précise (PRECISERR, BFARVALID), escaladée en HardFault (FORCED), adresse dans BFAR.
+    // Precise BusFault (PRECISERR, BFARVALID), escalated to HardFault (FORCED), address in BFAR.
     assert_eq!(word(&mut s, 0xe000_ed28), (1 << 9) | (1 << 15));
     assert_eq!(word(&mut s, 0xe000_ed38), 0x10);
     assert_eq!(word(&mut s, 0xe000_ed2c), 1 << 30);
     assert_eq!(word(&mut s, 0xe000_ed04) & 0x1ff, 3);
-    // L'application ne peut pas les écrire (lecture seule), et la relance les efface.
+    // The application cannot write them (read-only), and restarting clears them.
     ok(&mut s, r#"{"cmd":"launch"}"#);
     assert_eq!(word(&mut s, 0xe000_ed28), 0);
-    // Aller exécuter du code là où il n'y a rien : erreur de bus à la lecture de l'instruction (IBUSERR).
+    // Going to run code where there is nothing: bus error on the instruction fetch (IBUSERR).
     ok(
         &mut s,
         r#"{"cmd":"cpu_set","register":"pc","value":"0x1000"}"#,
@@ -486,7 +486,7 @@ fn a_conditional_breakpoint_only_stops_when_its_condition_holds() {
         &mut s,
         &format!(r#"{{"cmd":"load","nwa":"{}"}}"#, json::base64_encode(nwa)),
     );
-    // movs r0, #0 ; adds r0, #1 ; b (retour sur le `adds`) : r0 compte les tours.
+    // movs r0, #0 ; adds r0, #1 ; b (back to the `adds`): r0 counts the rounds.
     ok(
         &mut s,
         r#"{"cmd":"memory_write","address":"0x20020000","hex":"002001 30fde7"}"#
@@ -525,18 +525,18 @@ fn a_conditional_breakpoint_only_stops_when_its_condition_holds() {
             &mut s,
             r#"{"cmd":"break","address":1,"condition":{"register":"r0","op":"~","value":1}}"#
         )
-        .contains("comparaison inconnue")
+        .contains("unknown comparison")
     );
     assert!(
         error(
             &mut s,
             r#"{"cmd":"break","address":1,"condition":{"register":"rr","op":"==","value":1}}"#
         )
-        .contains("registre inconnu")
+        .contains("unknown register")
     );
 }
 
-/// (r0 à r12, sp, lr, pc, xpsr) et l'empreinte de l'écran : tout ce qu'une remontée dans le temps doit rétablir.
+/// (r0 to r12, sp, lr, pc, xpsr) and the screen fingerprint: everything that going back in time must restore.
 fn snapshot(s: &mut Session) -> (Vec<i64>, i64, String) {
     let cpu = ok(s, r#"{"cmd":"cpu"}"#);
     let mut regs: Vec<i64> = cpu
@@ -574,12 +574,12 @@ fn history_goes_back_in_time_and_replays_keys_and_time_exactly() {
         ok(&mut s, r#"{"cmd":"history"}"#).get("recording"),
         Some(&Value::Bool(false))
     );
-    assert!(error(&mut s, r#"{"cmd":"step_back"}"#).contains("historique"));
+    assert!(error(&mut s, r#"{"cmd":"step_back"}"#).contains("history"));
     ok(
         &mut s,
         r#"{"cmd":"history","action":"start","interval":1000,"capacity":50}"#,
     );
-    // Un parcours instruction par instruction, avec une touche et du temps qui passe : l'état de chaque instant est noté.
+    // A walk instruction by instruction, with a key and time passing: the state of each moment is noted.
     let mut seen = vec![snapshot(&mut s)];
     for i in 0..4000 {
         if i == 1200 {
@@ -597,7 +597,7 @@ fn history_goes_back_in_time_and_replays_keys_and_time_exactly() {
         status.get("checkpoints").and_then(Value::as_i64).unwrap() >= 4,
         "{status}"
     );
-    // Revenir à des instants variés (dans le même intervalle de reprise ou plusieurs plus tôt) rétablit exactement l'état noté.
+    // Going back to various moments (within the same restore interval or several earlier) restores exactly the noted state.
     for target in [3999usize, 3000, 2501, 2499, 1201, 1000, 7, 1] {
         ok(
             &mut s,
@@ -605,24 +605,24 @@ fn history_goes_back_in_time_and_replays_keys_and_time_exactly() {
         );
         let (regs, cycles, screen) = snapshot(&mut s);
         let (want_regs, want_cycles, want_screen) = &seen[target];
-        assert_eq!(cycles, *want_cycles, "instants à {target}");
-        assert_eq!(&regs, want_regs, "registres à {target}");
-        assert_eq!(&screen, want_screen, "écran à {target}");
+        assert_eq!(cycles, *want_cycles, "moments at {target}");
+        assert_eq!(&regs, want_regs, "registers at {target}");
+        assert_eq!(&screen, want_screen, "screen at {target}");
     }
-    // Un pas en arrière, puis un pas en avant : l'état est celui d'avant.
+    // One step back, then one step forward: the state is that of before.
     ok(&mut s, r#"{"cmd":"history_goto","cycles":3000}"#);
     ok(&mut s, r#"{"cmd":"step_back"}"#);
     assert_eq!(snapshot(&mut s).0, seen[2999].0);
     ok(&mut s, r#"{"cmd":"step"}"#);
     assert_eq!(snapshot(&mut s).0, seen[3000].0);
-    // Modifier la mémoire repart d'un historique neuf : on ne remonte plus avant ce moment.
+    // Changing memory starts over from a new history: we no longer go back before this moment.
     ok(
         &mut s,
         r#"{"cmd":"memory_write","address":"0x20020000","hex":"00"}"#,
     );
     let status = ok(&mut s, r#"{"cmd":"history"}"#);
     assert_eq!(status.get("checkpoints").and_then(Value::as_i64), Some(1));
-    assert!(error(&mut s, r#"{"cmd":"history_goto","cycles":10}"#).contains("pas d'historique"));
+    assert!(error(&mut s, r#"{"cmd":"history_goto","cycles":10}"#).contains("no history"));
     ok(&mut s, r#"{"cmd":"history","action":"stop"}"#);
     assert_eq!(
         ok(&mut s, r#"{"cmd":"history"}"#).get("recording"),
@@ -647,7 +647,7 @@ fn reverse_continue_stops_at_the_previous_breakpoint() {
         ok(&mut s, r#"{"cmd":"step"}"#);
         pcs.push(snapshot(&mut s).0[15]);
     }
-    // Un point d'arrêt sur une instruction passée plusieurs fois : on attend la dernière avant la fin.
+    // A breakpoint on an instruction passed several times: we wait for the last one before the end.
     let target_pc = pcs[2000];
     let last_before_end = pcs
         .iter()
@@ -672,7 +672,7 @@ fn reverse_continue_stops_at_the_previous_breakpoint() {
         "{back}"
     );
     assert_eq!(snapshot(&mut s).0[15], target_pc);
-    // En remontant encore : l'occurrence précédente, ou le début de l'historique.
+    // Going back further: the previous occurrence, or the start of the history.
     let again = ok(&mut s, r#"{"cmd":"reverse_continue"}"#);
     let earlier = (0..last).rev().find(|&i| pcs[i] == target_pc);
     match earlier {
@@ -731,7 +731,7 @@ fn watchpoints_are_listed_and_removed() {
 fn running_without_an_app_is_an_error() {
     let mut s = Session::new();
     ok(&mut s, r#"{"cmd":"new"}"#);
-    assert!(error(&mut s, r#"{"cmd":"run"}"#).contains("aucune application"));
+    assert!(error(&mut s, r#"{"cmd":"run"}"#).contains("no application"));
 }
 
 #[test]
@@ -759,15 +759,15 @@ fn the_session_draws_the_same_screen_as_the_corpus_reference() {
         Some("budget")
     );
     let screen = ok(&mut s, r#"{"cmd":"screen","rgba":true}"#);
-    // Même empreinte que dans tests/golden/screens.tsv (lancement par `emulator_corpus`).
+    // Same fingerprint as in tests/golden/screens.tsv (launched by `emulator_corpus`).
     assert_eq!(
         screen.get("crc32").and_then(Value::as_str),
         Some("a6a4533d")
     );
     let rgba = json::base64_decode(screen.get("rgba").and_then(Value::as_str).unwrap()).unwrap();
     assert_eq!(rgba.len(), 320 * 240 * 4);
-    // Le PNG est l'affaire de l'hôte : le cœur le refuse.
-    assert!(error(&mut s, r#"{"cmd":"screen","png":true}"#).contains("côté hôte"));
+    // The PNG is the host's business: the core refuses it.
+    assert!(error(&mut s, r#"{"cmd":"screen","png":true}"#).contains("host side"));
 
     let usage = ok(&mut s, r#"{"cmd":"usage"}"#);
     assert!(
@@ -808,7 +808,7 @@ fn keys_reach_the_app_and_waiting_is_reported() {
         .and_then(|s| s.get("kind"))
         .and_then(Value::as_str);
     assert_eq!(kind, Some("wait_event"), "{ran}");
-    assert!(error(&mut s, r#"{"cmd":"key","key":"nope"}"#).contains("touche inconnue"));
+    assert!(error(&mut s, r#"{"cmd":"key","key":"nope"}"#).contains("unknown key"));
     ok(&mut s, r#"{"cmd":"key","key":"ok","action":"press"}"#);
     let ran = ok(&mut s, r#"{"cmd":"run","instructions":1000000}"#);
     assert_ne!(
@@ -820,7 +820,7 @@ fn keys_reach_the_app_and_waiting_is_reported() {
     );
 }
 
-/// Joue le début d'une partie de démineur et rend l'écran (RGB565, base64 décodé).
+/// Plays the start of a minesweeper game and returns the screen (RGB565, decoded base64).
 fn play_minesweeper(firmware: &str) -> Option<Vec<u8>> {
     let apps = support::corpus()?;
     let (_, nwa) = apps
@@ -858,23 +858,23 @@ fn pixel(screen: &[u8], x: usize, y: usize) -> u16 {
 
 #[test]
 fn eadkp_apps_find_their_storage_with_the_default_firmware() {
-    // Le démineur (écrit avec eadkp) devine le modèle d'après la flash : avec la disposition des
-    // appareils relevés il trouve le système de fichiers ; la partie se joue.
+    // Minesweeper (written with eadkp) guesses the model from the flash: with the layout of the
+    // recorded devices it finds the file system; the game is played.
     let Some(screen) = play_minesweeper("24") else {
         return support::skip_without_corpus();
     };
     assert_ne!(
         pixel(&screen, 160, 200),
         0xf800,
-        "l'écran n'est pas celui d'une panique"
+        "the screen is not that of a panic"
     );
 }
 
 #[test]
 fn the_26_4_0_layout_fools_the_model_detection_of_eadkp_apps() {
-    // Reproduit le comportement connu (voir la documentation du profil) : avec l'en-tête du
-    // userland à 0x90020000 sur N0110, l'application croit être sur N0120 et son système de
-    // fichiers lui paraît invalide. Elle affiche l'écran rouge de sa panique.
+    // Reproduces the known behaviour (see the profile documentation): with the
+    // userland header at 0x90020000 on N0110, the application thinks it is on N0120 and its file
+    // system looks invalid to it. It displays the red screen of its panic.
     let Some(screen) = play_minesweeper("26.4.0") else {
         return support::skip_without_corpus();
     };
@@ -884,7 +884,7 @@ fn the_26_4_0_layout_fools_the_model_detection_of_eadkp_apps() {
 #[test]
 fn an_unknown_firmware_is_refused() {
     let mut s = Session::new();
-    assert!(error(&mut s, r#"{"cmd":"new","firmware":"1.0"}"#).contains("firmware inconnu"));
+    assert!(error(&mut s, r#"{"cmd":"new","firmware":"1.0"}"#).contains("unknown firmware"));
 }
 
 fn time_ms(reply: &Value) -> i64 {
@@ -904,7 +904,7 @@ fn with_the_host_clock_time_only_moves_when_the_host_says_so() {
     let Some(apps) = support::corpus() else {
         return support::skip_without_corpus();
     };
-    // compressor attend 10 ms (msleep) entre deux lectures du clavier.
+    // compressor waits 10 ms (msleep) between two keyboard reads.
     let (_, nwa) = apps
         .iter()
         .find(|(n, _)| n.starts_with("compressor-1.0.0"))
@@ -921,20 +921,20 @@ fn with_the_host_clock_time_only_moves_when_the_host_says_so() {
     assert_eq!(stop_kind(&first), "sleep", "{first}");
     assert_eq!(time_ms(&first), 0);
 
-    // « Pause » : l'hôte relance l'exécution sans faire passer de temps, même très longtemps. Rien ne
-    // se passe pour l'application, qui reste à dormir sans que son horloge bouge.
+    // "Pause": the host restarts execution without letting time pass, even for a very long time. Nothing
+    // happens for the application, which stays asleep without its clock moving.
     for _ in 0..20 {
         let again = ok(&mut s, r#"{"cmd":"run","instructions":50000000}"#);
         assert_eq!(stop_kind(&again), "sleep");
         assert_eq!(time_ms(&again), 0);
     }
 
-    // Le temps de l'hôte avance : l'application se réveille, puis se rendort.
+    // The host's time advances: the application wakes up, then goes back to sleep.
     ok(&mut s, r#"{"cmd":"advance","ms":10}"#);
     let woken = ok(&mut s, r#"{"cmd":"run","instructions":10000000}"#);
     assert_eq!(stop_kind(&woken), "sleep");
     assert_eq!(time_ms(&woken), 10);
-    // Les microsecondes sont acceptées.
+    // Microseconds are accepted.
     ok(&mut s, r#"{"cmd":"advance","us":2500}"#);
     assert_eq!(
         time_ms(&ok(&mut s, r#"{"cmd":"run","instructions":1000}"#)),
@@ -957,13 +957,16 @@ fn with_the_virtual_clock_sleeping_jumps_the_time() {
         &format!(r#"{{"cmd":"load","nwa":"{}"}}"#, json::base64_encode(nwa)),
     );
     let ran = ok(&mut s, r#"{"cmd":"run","instructions":20000000}"#);
-    assert!(time_ms(&ran) >= 100, "le temps virtuel avance seul : {ran}");
+    assert!(
+        time_ms(&ran) >= 100,
+        "virtual time advances on its own: {ran}"
+    );
 }
 
 #[test]
 fn an_unknown_clock_is_refused() {
     let mut s = Session::new();
-    assert!(error(&mut s, r#"{"cmd":"new","clock":"lune"}"#).contains("horloge inconnue"));
+    assert!(error(&mut s, r#"{"cmd":"new","clock":"moon"}"#).contains("unknown clock"));
 }
 
 #[test]
@@ -991,15 +994,15 @@ fn the_simulation_time_is_readable_at_any_moment_and_stops_without_the_host() {
         )
     };
     assert_eq!(time(&mut s), (0, 0));
-    // L'application tourne, dort… : sans temps donné par l'hôte, le temps de simulation ne bouge pas.
+    // The application runs, sleeps...: without time given by the host, the simulation time does not move.
     ok(&mut s, r#"{"cmd":"run","instructions":10000000}"#);
     assert_eq!(time(&mut s), (0, 0));
-    // Le temps défile quand l'hôte le fait passer, même si l'application dort tout ce temps.
+    // Time goes by when the host lets it pass, even if the application sleeps all that time.
     ok(&mut s, r#"{"cmd":"advance","us":1500}"#);
     assert_eq!(time(&mut s), (1500, 1));
     ok(&mut s, r#"{"cmd":"advance","ms":20}"#);
     assert_eq!(time(&mut s), (21_500, 21));
-    // C'est bien le temps que voit l'application : la réponse de `run` donne la même valeur.
+    // It is indeed the time the application sees: the reply of `run` gives the same value.
     let ran = ok(&mut s, r#"{"cmd":"run","instructions":1000}"#);
     assert_eq!(ran.get("time_ms").and_then(Value::as_i64), Some(21));
 }
@@ -1007,14 +1010,14 @@ fn the_simulation_time_is_readable_at_any_moment_and_stops_without_the_host() {
 #[test]
 fn the_cpu_speed_is_chosen_per_device_and_can_change_later() {
     let mut s = Session::new();
-    // Par défaut : la fréquence du modèle ; la fréquence personnalisée vaut celle du N0110.
+    // By default: the model frequency; the custom frequency is that of the N0110.
     let r = ok(&mut s, r#"{"cmd":"new","model":"n0120"}"#);
     assert_eq!(r.get("speed").and_then(Value::as_str), Some("model"));
     assert_eq!(r.get("mhz").and_then(Value::as_u64), Some(192));
     assert_eq!(r.get("cpu_mhz").and_then(Value::as_u64), Some(540));
     assert_eq!(r.get("limit_mhz").and_then(Value::as_u64), Some(540));
 
-    // Une fréquence donnée sans changer de mode est mémorisée mais ignorée.
+    // A frequency given without changing mode is stored but ignored.
     let r = ok(&mut s, r#"{"cmd":"speed","mhz":50}"#);
     assert_eq!(r.get("speed").and_then(Value::as_str), Some("model"));
     assert_eq!(r.get("mhz").and_then(Value::as_u64), Some(50));
@@ -1024,12 +1027,12 @@ fn the_cpu_speed_is_chosen_per_device_and_can_change_later() {
     assert_eq!(r.get("cpu_mhz").and_then(Value::as_u64), Some(50));
     assert_eq!(r.get("limit_mhz").and_then(Value::as_u64), Some(50));
 
-    // Sans limite : rien à appliquer, le temps virtuel garde la fréquence du modèle.
+    // Without a limit: nothing to apply, the virtual time keeps the model frequency.
     let r = ok(&mut s, r#"{"cmd":"speed","speed":"max"}"#);
     assert_eq!(r.get("limit_mhz"), Some(&Value::Null));
     assert_eq!(r.get("cpu_mhz").and_then(Value::as_u64), Some(540));
 
-    // Sans champ, la commande rend l'état ; une nouvelle requête de création peut tout régler.
+    // With no field, the command returns the state; a new creation request can set everything.
     let r = ok(&mut s, r#"{"cmd":"speed"}"#);
     assert_eq!(r.get("speed").and_then(Value::as_str), Some("max"));
     let r = ok(
@@ -1043,11 +1046,11 @@ fn the_cpu_speed_is_chosen_per_device_and_can_change_later() {
 fn bad_speeds_are_errors() {
     let mut s = Session::new();
     ok(&mut s, r#"{"cmd":"new"}"#);
-    assert!(error(&mut s, r#"{"cmd":"speed","speed":"turbo"}"#).contains("vitesse inconnue"));
+    assert!(error(&mut s, r#"{"cmd":"speed","speed":"turbo"}"#).contains("unknown speed"));
     assert!(error(&mut s, r#"{"cmd":"speed","mhz":0}"#).contains("mhz"));
-    assert!(error(&mut s, r#"{"cmd":"speed","mhz":"vite"}"#).contains("mhz"));
-    assert!(error(&mut s, r#"{"cmd":"speed","mhz":1000000}"#).contains("entre 1 et"));
-    // La commande a besoin d'un appareil.
-    let mut vide = Session::new();
-    assert!(!error(&mut vide, r#"{"cmd":"speed"}"#).is_empty());
+    assert!(error(&mut s, r#"{"cmd":"speed","mhz":"fast"}"#).contains("mhz"));
+    assert!(error(&mut s, r#"{"cmd":"speed","mhz":1000000}"#).contains("between 1 and"));
+    // The command needs a device.
+    let mut empty = Session::new();
+    assert!(!error(&mut empty, r#"{"cmd":"speed"}"#).is_empty());
 }

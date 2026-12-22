@@ -1,4 +1,4 @@
-//! Déroulement de la pile avec les tables d'appel de `.debug_frame` (CFI) : des cadres exacts, sans deviner.
+//! Stack unwinding with the call frame tables of `.debug_frame` (CFI): exact frames, no guessing.
 
 use gimli::{
     BaseAddresses, CfaRule, DebugFrame, EndianSlice, LittleEndian, RegisterRule, UnwindContext,
@@ -7,25 +7,25 @@ use gimli::{
 
 use super::DebugInfo;
 
-/// Un cadre de la pile d'appels.
+/// A frame of the call stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Frame {
-    /// Adresse de l'instruction : l'instruction en cours pour le cadre 0, l'adresse de retour pour les autres.
+    /// Address of the instruction: the current instruction for frame 0, the return address for the others.
     pub pc: u32,
-    /// Les registres r0 à r15 dans ce cadre (ceux que la fonction appelée n'a pas sauvegardés ne sont pas connus : on garde leur valeur).
+    /// Registers r0 to r15 in this frame (those the called function did not save are not known: their value is kept).
     pub regs: [u32; 16],
-    /// Adresse de la pile à l'entrée de la fonction (la « CFA »), si les tables la donnent.
+    /// Stack address at function entry (the CFA), if the tables give it.
     pub cfa: Option<u32>,
 }
 
 impl DebugInfo {
-    /// L'adresse de la pile à l'entrée de la fonction de `pc`, avec les registres `regs` de ce cadre.
+    /// The stack address at the entry of the function of `pc`, with the registers `regs` of this frame.
     pub fn cfa_at(&self, regs: &[u32; 16], pc: u32, is_return_address: bool) -> Option<u32> {
         self.unwind_row(regs, pc, is_return_address)
             .map(|(cfa, _)| cfa)
     }
 
-    /// Le cadre appelant `regs` (qui exécute `pc`) : ses registres et sa CFA. `None` au sommet de la pile ou sans tables.
+    /// The frame calling `regs` (which runs `pc`): its registers and its CFA. `None` at the top of the stack or without tables.
     pub fn caller(
         &self,
         regs: &[u32; 16],
@@ -42,7 +42,7 @@ impl DebugInfo {
             }
             match rule {
                 Rule::Undefined => {
-                    // `lr` indéfini : on est en haut de la pile.
+                    // `lr` undefined: this is the top of the stack.
                     if index == 14 {
                         return None;
                     }
@@ -57,7 +57,7 @@ impl DebugInfo {
             }
         }
         out[13] = cfa;
-        // L'adresse de retour est dans lr ; une fonction sans règle pour lr le garde (feuille).
+        // The return address is in lr; a function without a rule for lr keeps it (leaf).
         out[15] = out[14] & !1;
         Some(out)
     }
@@ -74,7 +74,7 @@ impl DebugInfo {
         let section: DebugFrame<EndianSlice<'_, LittleEndian>> = section;
         let bases = BaseAddresses::default();
         let mut ctx = UnwindContext::new();
-        // Pour un cadre appelant, `pc` est l'adresse qui suit l'appel : la fonction est celle de l'instruction d'avant.
+        // For a calling frame, `pc` is the address that follows the call: the function is that of the previous instruction.
         let lookup = if is_return_address {
             pc.wrapping_sub(1)
         } else {
@@ -110,7 +110,7 @@ impl DebugInfo {
         Some((cfa, rules))
     }
 
-    /// La pile d'appels depuis `regs` (cadre 0 : l'instruction en cours), au plus `max` cadres.
+    /// The call stack from `regs` (frame 0: the current instruction), at most `max` frames.
     pub fn unwind(
         &self,
         regs: &[u32; 16],
@@ -126,8 +126,8 @@ impl DebugInfo {
             frames.push(Frame { pc, regs, cfa });
             let next = match self.caller(&regs, pc, is_return, read) {
                 Some(next) => next,
-                // Le code que le compilateur n'a pas décrit (les fonctions de `eadk`, écrites à la main) est une feuille :
-                // l'adresse de retour est dans lr, la pile n'a pas bougé. Seul le premier cadre peut s'y fier.
+                // Code the compiler did not describe (the `eadk` functions, written by hand) is a leaf:
+                // the return address is in lr, the stack has not moved. Only the first frame can rely on this.
                 None if frames.len() == 1
                     && self.function_at(pc).is_none()
                     && regs[14] & 1 == 1 =>
@@ -138,7 +138,7 @@ impl DebugInfo {
                 }
                 None => break,
             };
-            // Pas de progression (pile ou adresse identique) : on arrête.
+            // No progress (same stack or address): stop.
             if next[15] == 0 || (next[13] == regs[13] && next[15] == regs[15]) {
                 break;
             }

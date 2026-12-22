@@ -1,4 +1,4 @@
-// Boîtes de dialogue simples (confirmation, saisie, choix de cases à cocher) : une file, affichée par DialogHost.
+// Simple dialog boxes (confirmation, input, choice of checkboxes): a queue, displayed by DialogHost.
 
 import { reactive } from "vue";
 
@@ -12,7 +12,7 @@ export interface Choice {
 export interface DialogOptions {
   title?: string;
   accept?: string;
-  /** Texte du bouton d'annulation (par défaut « Annuler »). */
+  /** Text of the cancel button (default "Cancel"). */
   cancel?: string;
   danger?: boolean;
 }
@@ -50,14 +50,14 @@ export function closeDialog(value: Answer): void {
   next();
 }
 
-/** Demande de confirmation : `true` si acceptée. */
+/** Confirmation request: `true` if accepted. */
 export const confirmDialog = (message: string, options: DialogOptions = {}) => open<boolean>({ kind: "confirm", message, ...options });
 
-/** Saisie d'un texte : le texte, ou `null` si annulé. */
+/** Text input: the text, or `null` if cancelled. */
 export const promptDialog = (message: string, value = "", options: DialogOptions = {}) => open<string | null>({ kind: "prompt", message, value, ...options });
 
-/** Choix parmi des cases à cocher : la liste des identifiants cochés, ou `null`. */
+/** Choice among checkboxes: the list of checked identifiers, or `null`. */
 export const choiceDialog = (message: string, choices: Choice[], options: DialogOptions = {}) => open<string[] | null>({ kind: "choices", message, choices, ...options });
 
-/** Un message à lire. */
+/** A message to read. */
 export const alertDialog = (message: string, options: DialogOptions = {}) => open<boolean>({ kind: "alert", message, ...options });

@@ -1,12 +1,12 @@
-//! Le texte que certains événements insèrent (touches de fonctions, chiffres, lettres…), rendu par
+//! The text that some events insert (function keys, digits, letters...), returned by
 //! `eadk_event_copy_text`.
 //!
-//! La table est indexée par numéro d'événement (`touche + 54 × plan`, voir `keyboard`), de 0 à 215.
-//! `None` : événement non défini ; `Some("")` : événement défini mais sans texte. Le caractère
-//! `U+0011` marque la position du curseur après l'insertion (par exemple `sin(` puis `)`).
-//! Valeurs relevées dans le noyau d'Epsilon 26.4.0 (identiques sur les trois modèles).
+//! The table is indexed by event number (`key + 54 × plane`, see `keyboard`), from 0 to 215.
+//! `None`: undefined event; `Some("")`: event defined but without text. The character
+//! `U+0011` marks the cursor position after the insertion (for example `sin(` then `)`).
+//! Values read from the Epsilon 26.4.0 kernel (the same on the three models).
 
-/// Nombre d'événements de la table.
+/// Number of events in the table.
 pub const EVENT_COUNT: usize = 216;
 
 #[rustfmt::skip]
@@ -229,7 +229,7 @@ const EVENT_TEXTS: [Option<&str>; EVENT_COUNT] = [
     None,
 ];
 
-/// Le texte d'un événement, s'il en a un (non vide).
+/// The text of an event, if it has one (non-empty).
 pub fn event_text(id: u32) -> Option<&'static str> {
     EVENT_TEXTS
         .get(id as usize)
@@ -238,8 +238,8 @@ pub fn event_text(id: u32) -> Option<&'static str> {
         .filter(|text| !text.is_empty())
 }
 
-/// Vrai si l'événement existe : toutes les entrées de la table, plus les événements spéciaux
-/// (le premier et le deuxième, puis les sept suivant le troisième).
+/// True if the event exists: all the entries of the table, plus the special events
+/// (the first and the second, then the seven following the third).
 pub fn is_defined(id: u32) -> bool {
     if (id as usize) < EVENT_COUNT {
         return EVENT_TEXTS[id as usize].is_some();
@@ -263,7 +263,7 @@ mod tests {
 
     #[test]
     fn events_without_text_are_still_defined() {
-        // L'événement 6 (Home) existe mais n'insère rien ; 9 n'existe pas.
+        // Event 6 (Home) exists but inserts nothing; 9 does not exist.
         assert_eq!(event_text(6), None);
         assert!(is_defined(6));
         assert!(!is_defined(9));

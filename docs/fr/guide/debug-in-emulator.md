@@ -76,7 +76,7 @@ Ce que l'on peut faire :
 - **types** : `ptype` décrit une structure (champs, positions, taille) ou une énumération, `whatis` donne le type d'une expression.
 
 Les limites sont celles du code compilé : en `-O2`, une variable peut vivre dans un registre un instant puis disparaître
-(`<optimisé>`), une fonction « en ligne » n'a plus son propre cadre, et les lignes sautent. Pour suivre un programme pas à pas, compilez
+(`<optimized out>`), une fonction « en ligne » n'a plus son propre cadre, et les lignes sautent. Pour suivre un programme pas à pas, compilez
 la partie qui vous intéresse avec `-O0 -g`.
 
 Le débogage fonctionne pour le **C**, le **C++** (espaces de noms, classes, fonctions virtuelles, références, modèles) et le **Rust**

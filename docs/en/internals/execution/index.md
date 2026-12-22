@@ -112,12 +112,12 @@ When stopping on a fault, `Emulator` calls `scb::record` ([Device](../memory/dev
 
 | Where | What |
 |---|---|
-| [`src/emulator/`](code:src/emulator/) | `mod.rs` (the device and its execution), `arrets.rs` (faults, conditions, stop reasons), `erreur.rs` (the errors), `usage.rs` (heap and stack) |
+| [`src/emulator/`](code:src/emulator/) | `mod.rs` (the device and its execution), `stops.rs` (faults, conditions, stop reasons), `error.rs` (the errors), `usage.rs` (heap and stack) |
 | [`Emulator`](code:src/emulator/mod.rs#Emulator) | the structure: device, processor, kernel, files, breakpoints |
 | [`with_profile`](code:src/emulator/mod.rs#with_profile), [`install_nwa`](code:src/emulator/mod.rs#install_nwa), [`install_flash`](code:src/emulator/mod.rs#install_flash), [`launch`](code:src/emulator/mod.rs#launch) | getting started |
 | [`run`](code:src/emulator/mod.rs#run), [`step`](code:src/emulator/mod.rs#step), [`run_inner`](code:src/emulator/mod.rs#run_inner) | the execution |
-| [`RunStop`](code:src/emulator/arrets.rs#RunStop), [`Fault`](code:src/emulator/arrets.rs#Fault) | what is returned to the host |
-| [`Breakpoint`](code:src/emulator/arrets.rs#Breakpoint), [`Condition`](code:src/emulator/arrets.rs#Condition), [`Compare`](code:src/emulator/arrets.rs#Compare) | the breakpoints |
+| [`RunStop`](code:src/emulator/stops.rs#RunStop), [`Fault`](code:src/emulator/stops.rs#Fault) | what is returned to the host |
+| [`Breakpoint`](code:src/emulator/stops.rs#Breakpoint), [`Condition`](code:src/emulator/stops.rs#Condition), [`Compare`](code:src/emulator/stops.rs#Compare) | the breakpoints |
 | [`PROFILE_SLICE`](code:src/emulator/mod.rs#PROFILE_SLICE), [`start_profile`](code:src/emulator/mod.rs#start_profile) | the profile |
 | [`usage`](code:src/emulator/mod.rs#usage) | heap and stack measurement |
 | [`debug_info`](code:src/emulator/mod.rs#debug_info) | the DWARF, read on demand and kept |
@@ -130,7 +130,7 @@ When stopping on a fault, `Emulator` calls `scb::record` ([Device](../memory/dev
 
 ## To modify
 
-- **A new stop** (for example a new cause for giving control back): a variant of [`RunStop`](code:src/emulator/arrets.rs#RunStop) **and** its conversion to JSON ([`views::stop`](code:src/session/views.rs#stop) and [`debug::stop_json`](code:src/session/debug.rs#stop_json)), otherwise the host will see it as an unknown stop.
-- **A new type of breakpoint condition**: [`Compare`](code:src/emulator/arrets.rs#Compare) and [`Compare::parse`](code:src/emulator/arrets.rs#parse), then the `break` command of the [session](../debugging/session.md).
+- **A new stop** (for example a new cause for giving control back): a variant of [`RunStop`](code:src/emulator/stops.rs#RunStop) **and** its conversion to JSON ([`views::stop`](code:src/session/views.rs#stop) and [`debug::stop_json`](code:src/session/debug.rs#stop_json)), otherwise the host will see it as an unknown stop.
+- **A new type of breakpoint condition**: [`Compare`](code:src/emulator/stops.rs#Compare) and [`Compare::parse`](code:src/emulator/stops.rs#parse), then the `break` command of the [session](../debugging/session.md).
 - **If you touch `run_inner`**: reread the diagram above; the most fragile cases are "we resume from a breakpoint" (`resume_from`) and "a watchpoint hits on the last instruction of a slice".
 - **Tests**: [`emulator_apps.rs`](code:tests/emulator_apps.rs), [`debugger.rs`](code:tests/debugger.rs), [`emulator_nested.rs`](code:tests/emulator_nested.rs).

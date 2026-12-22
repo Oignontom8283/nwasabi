@@ -1,6 +1,6 @@
-//! La description des registres donnée au débogueur (profil M d'ARM, numérotation simple 0 à 16).
+//! The description of the registers given to the debugger (ARM's M profile, simple numbering 0 to 16).
 
-/// Le fichier XML de la cible, lu par GDB avec `qXfer:features:read`.
+/// The target's XML file, read by GDB with `qXfer:features:read`.
 pub(super) const TARGET_XML: &str = r#"<?xml version="1.0"?>
 <!DOCTYPE target SYSTEM "gdb-target.dtd">
 <target version="1.0">

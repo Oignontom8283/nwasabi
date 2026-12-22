@@ -1,8 +1,8 @@
-// Les appels système du noyau d'Epsilon que le lanceur de KhiCAS utilise et que l'EADK n'expose pas : écrits à la main avec `svc`.
-// Ils servent aux applications de test ; une vraie calculatrice les propose à toute application liée à l'EADK étendue.
+// The Epsilon kernel system calls that the KhiCAS launcher uses and that the EADK does not expose: written by hand with `svc`.
+// They serve the test applications; a real calculator offers them to any application linked to the extended EADK.
 #include <stdint.h>
 
-// État de shift et d'alpha : 0 rien, 1 shift, 2 alpha, 4 alpha verrouillé (3 et 5 : shift avec alpha).
+// Shift and alpha state: 0 nothing, 1 shift, 2 alpha, 4 alpha locked (3 and 5: shift with alpha).
 static inline uint32_t svc_shift_alpha(void) {
   register uint32_t r0 __asm__("r0");
   __asm__ volatile("svc #28" : "=r"(r0) : : "memory");
@@ -14,7 +14,7 @@ static inline void svc_set_shift_alpha(uint32_t status) {
   __asm__ volatile("svc #26" : "+r"(r0) : : "memory");
 }
 
-// Efface un secteur de la flash externe ; rend 1 si c'est fait, 0 si le noyau refuse (firmware, applications installées).
+// Erases a sector of the external flash; returns 1 if done, 0 if the kernel refuses (firmware, installed applications).
 static inline uint32_t svc_flash_erase(uint32_t sector) {
   register uint32_t r0 __asm__("r0") = sector;
   register uint32_t r1 __asm__("r1") = 1;
@@ -22,7 +22,7 @@ static inline uint32_t svc_flash_erase(uint32_t sector) {
   return r0 & 0xff;
 }
 
-// Programme la flash externe (les bits ne passent qu'à 0) ; rend 1 si c'est fait, 0 si le noyau refuse.
+// Programs the external flash (bits only go to 0); returns 1 if done, 0 if the kernel refuses.
 static inline uint32_t svc_flash_write(void *destination, const void *source, uint32_t length) {
   register uint32_t r0 __asm__("r0") = (uint32_t)destination;
   register uint32_t r1 __asm__("r1") = (uint32_t)source;

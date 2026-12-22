@@ -18,14 +18,14 @@ import Icon from "./Icon.vue";
 import { hex, hex0x, parseAddress } from "../util.js";
 import { poll } from "../poll.js";
 
-// Sans autre indication, l'éditeur lit et écrit la mémoire de l'émulateur (modifiable seulement en pause). Avec
-// `read(adresse, longueur)` et `write(adresse, octets)`, il édite autre chose : les octets d'un fichier, par exemple.
-// `version` change quand ces octets ont changé ailleurs.
+// Without other indication, the editor reads and writes the emulator's memory (editable only when paused). With
+// `read(address, length)` and `write(address, bytes)`, it edits something else: the bytes of a file, for example.
+// `version` changes when these bytes have changed elsewhere.
 export interface HexRegion {
   name: string;
   base: number;
   size: number;
-  /** "ram", "flash" ou "reserved" (réponse `regions` du module) ; absent pour un fichier. */
+    /** "ram", "flash" or "reserved" (`regions` answer of the module); absent for a file. */
   kind?: string;
 }
 
@@ -44,9 +44,9 @@ const { t } = useI18n();
 const emulator = useEmu();
 const { state, quiet, call } = emulator;
 
-const ROW = 20; // hauteur d'une ligne, en pixels
+const ROW = 20; // height of a row, in pixels
 const COLUMNS = 16;
-/** La mémoire se modifie en direct, application lancée ou non ; un fichier hors ligne peut être refusé (`editable`). */
+/** Memory is edited live, whether the application is running or not; an offline file can be refused (`editable`). */
 const canEdit = computed(() => props.editable ?? true);
 
 async function fetchBytes(address: number, length: number): Promise<{ ok: true; bytes: number[] } | { ok: false; error: string }> {
@@ -70,13 +70,13 @@ const bigEndian = ref(false);
 const gotoText = ref("");
 const findText = ref("");
 const findMessage = ref("");
-const cursor = ref<number | null>(null); // adresse du curseur
-const anchor = ref<number | null>(null); // début de la sélection
-const pending = ref(""); // premier chiffre d'un octet en cours de saisie
-const column = ref<"hex" | "ascii">("hex"); // colonne où l'on saisit : chiffres hexadécimaux ou caractères
+const cursor = ref<number | null>(null); // cursor address
+const anchor = ref<number | null>(null); // start of the selection
+const pending = ref(""); // first digit of a byte being typed
+const column = ref<"hex" | "ascii">("hex"); // column where typing goes: hexadecimal digits or characters
 const error = ref("");
 
-/** Ajoute la sélection (ou, à défaut, le curseur) aux signets de l'application. */
+/** Adds the selection (or, failing that, the cursor) to the application's bookmarks. */
 function bookmarkSelection() {
   const s = selection.value;
   const address = s?.start ?? cursor.value;
@@ -84,7 +84,7 @@ function bookmarkSelection() {
   if (addBookmark(address, s ? s.end - s.start + 1 : 1)) notify(t("bookmarks.added", { address: hex0x(address) }));
 }
 
-// Clic droit : les actions qui valent pour la sélection (ou pour l'octet visé, s'il est hors de la sélection).
+// Right click: the actions that apply to the selection (or to the targeted byte, if it is outside the selection).
 const menu = ref<{ x: number; y: number; items: MenuItem[] } | null>(null);
 async function watchKind(kind: "write" | "readwrite") {
   const s = selection.value;
@@ -116,14 +116,14 @@ function openMenu(event: MouseEvent, address: number) {
     { label: t("hex.fill"), disabled: !canEdit.value, action: () => openFill() },
     { label: t("hex.menu.export"), action: () => openExport() },
   ];
-  // Un fichier ouvert dans l'éditeur n'a ni code, ni points, ni signets : seules les copies et le remplissage s'appliquent.
+    // A file open in the editor has no code, no points, no bookmarks: only copies and filling apply.
   if (props.read) items.splice(3, items.length - 3, { separator: true }, { label: t("hex.fill"), disabled: !canEdit.value, action: () => openFill() });
   const target = props.read ? null : pointer.value;
   if (target !== null) items.splice(4, 0, { label: t("hex.follow", { address: hex0x(target) }), action: () => void followPointer() });
   menu.value = { x: event.clientX, y: event.clientY, items };
 }
 
-/** Observe en écriture la plage sélectionnée (le détail se règle dans « Points d'observation »). */
+/** Watches the selected range for writes (the details are set in "Watchpoints"). */
 async function watchSelection() {
   const s = selection.value;
   if (!s) return;
@@ -135,12 +135,12 @@ async function watchSelection() {
 const firstRow = computed(() => Math.max(0, Math.floor(scrollTop.value / ROW)));
 const baseAddress = computed(() => (region.value?.base ?? 0) + firstRow.value * COLUMNS);
 
-// ---- lecture --------------------------------------------------------------------------------------
+// ---- reading --------------------------------------------------------------------------------------
 
 const bytes = ref<number[]>([]);
 const previous = ref<number[] & { base?: number }>([]);
-// Les octets qui viennent de changer restent surlignés un instant : à 8 relevés par seconde, un simple « a changé depuis le
-// relevé précédent » ne se verrait pas.
+// The bytes that just changed stay highlighted for a moment: at 8 polls per second, a plain "changed since the
+// previous poll" would not be seen.
 const changed = reactive(new Map<number, number>());
 
 let readSeq = 0;
@@ -153,7 +153,7 @@ async function readWindow() {
   const seq = ++readSeq;
   const at = baseAddress.value;
   const reply = await fetchBytes(at, length);
-  if (seq !== readSeq) return; // une lecture plus récente est partie entre-temps
+  if (seq !== readSeq) return; // a more recent read started in the meantime
   if (!reply.ok) {
     error.value = reply.error;
     bytes.value = [];
@@ -161,7 +161,7 @@ async function readWindow() {
   }
   error.value = "";
   const next = reply.bytes;
-  // Les octets qui ont changé depuis la lecture précédente de la même fenêtre sont mis en évidence.
+    // The bytes that changed since the previous read of the same window are highlighted.
   const now = performance.now();
   for (const [address, when] of changed) if (now - when > HIGHLIGHT_MS) changed.delete(address);
   if (previous.value.length === next.length && previous.value.base === at) {
@@ -171,7 +171,7 @@ async function readWindow() {
   bytes.value = next;
 }
 
-// La fenêtre visible est relue plusieurs fois par seconde : la mémoire s'affiche (et se modifie) en temps réel.
+// The visible window is read several times per second: memory is displayed (and edited) in real time.
 const REFRESH_MS = 120;
 const HIGHLIGHT_MS = 1200;
 let stopPolling = () => {};
@@ -185,11 +185,11 @@ watch([baseAddress, regionIndex, () => state.revision, () => props.version], rea
 watch(() => props.regions.length, () => {
   if (regionIndex.value >= props.regions.length) regionIndex.value = 0;
   readWindow();
-  // Une demande d'adresse arrivée avant que les zones soient connues (l'onglet vient de s'ouvrir) est reprise maintenant.
+    // An address request that arrived before the areas were known (the tab has just opened) is taken up now.
   if (ui.hexGoto && ui.hexGoto.seq !== handledSeq && !props.read) void followRequest(ui.hexGoto);
 });
 
-// Un onglet ou un panneau qu'on réaffiche avait une hauteur nulle : on remesure la fenêtre de lecture.
+// A tab or a panel that is shown again had a height of zero: the read window is measured again.
 onActivated(() => void nextTick().then(measure));
 watch(() => ui.panelOpen, (open) => open && void nextTick().then(measure));
 
@@ -200,18 +200,18 @@ function onScroll() {
   if (scroller.value) scrollTop.value = scroller.value.scrollTop;
 }
 
-// ---- se déplacer ----------------------------------------------------------------------------------
+// ---- moving around ----------------------------------------------------------------------------------
 
 function regionOf(address: number) {
   return props.regions.findIndex((r) => address >= r.base && address < r.base + r.size);
 }
 
-// Une demande venue d'ailleurs (clic sur une adresse de la recherche, de la carte…) : on s'y rend, puis on ramène l'éditeur
-// dans la fenêtre : la page remonte vers lui, où qu'on ait cliqué.
+// A request from elsewhere (click on an address in the search, the map...): we go there, then bring the editor
+// into the window: the page scrolls up to it, wherever the click was.
 let handledSeq = 0;
 async function followRequest(request: { address: number; length: number; seq: number }) {
   if (!(await goTo(request.address))) return;
-  // Une plage (signet, point d'observation…) arrive présélectionnée, dans la limite de sa zone de mémoire.
+    // A range (bookmark, watchpoint...) arrives preselected, within the limit of its memory area.
   if (request.length > 1) {
     const r = props.regions[regionIndex.value];
     const last = Math.min(request.address + request.length - 1, r ? r.base + r.size - 1 : request.address);
@@ -229,8 +229,8 @@ async function goTo(address: number, select = true): Promise<boolean> {
     return false;
   }
   error.value = "";
-  // Le curseur est posé avant le changement de zone : sinon l'observateur de la zone, qui remet la fenêtre en haut, passerait
-  // après le défilement qui suit et annulerait le déplacement (c'est ce qui obligeait à cliquer deux fois).
+    // The cursor is set before the area change: otherwise the area's watcher, which puts the window back at the top, would run
+    // after the scroll that follows and cancel the move (this is what forced clicking twice).
   if (select) {
     cursor.value = anchor.value = address;
     pending.value = "";
@@ -262,7 +262,7 @@ watch(regionIndex, async () => {
   onScroll();
 });
 
-// ---- sélection, saisie ----------------------------------------------------------------------------
+// ---- selection, typing ----------------------------------------------------------------------------
 
 const selection = computed(() => {
   if (cursor.value === null) return null;
@@ -275,7 +275,7 @@ let dragging = false;
 function pointerDown(address: number, event: PointerEvent, where: "hex" | "ascii" = "hex") {
   column.value = where;
   (event.currentTarget as Element).closest<HTMLElement>(".grid")?.focus({ preventScroll: true });
-  // Le clic droit ouvre un menu (`openMenu`) : il ne change pas la sélection quand il tombe dedans.
+    // Right click opens a menu (`openMenu`): it does not change the selection when it falls inside it.
   if (event.button === 2) return;
   cursor.value = address;
   if (!event.shiftKey) anchor.value = address;
@@ -348,13 +348,13 @@ function keydown(event: KeyboardEvent) {
     cursor.value = region.value.base + region.value.size - 1;
     return event.preventDefault();
   }
-  // Dans la colonne ASCII, chaque caractère tapé remplace l'octet sous le curseur (les lettres a à f ne sont pas des chiffres).
+    // In the ASCII column, each typed character replaces the byte under the cursor (the letters a to f are not digits).
   if (column.value === "ascii" && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && cursor.value !== null) {
     event.preventDefault();
     if (!canEdit.value) return;
     const code = event.key.charCodeAt(0);
     if (code > 255) return void (error.value = t("hex.badChar", { char: event.key }));
-    // Le curseur avance tout de suite : on peut taper plus vite que le module n'écrit (l'écriture est asynchrone).
+        // The cursor advances right away: you can type faster than the module writes (writing is asynchronous).
     const at = cursor.value;
     move(1, false);
     void write(at, [code]);
@@ -405,7 +405,7 @@ async function copy(kind: "hex" | "ascii") {
   }
 }
 
-// Écrire une valeur : une seule fenêtre, deux usages (voir `HexValueDialog`).
+// Write a value: a single window, two uses (see `HexValueDialog`).
 interface ValueRequest {
   mode: "fill" | "edit";
   address: number;
@@ -415,7 +415,7 @@ interface ValueRequest {
   text: string;
 }
 const valueDialog = ref<ValueRequest | null>(null);
-/** Fenêtre d'export : plage proposée (la sélection, sinon 256 octets au curseur). */
+/** Export window: proposed range (the selection, otherwise 256 bytes at the cursor). */
 const exportDialog = ref<{ address: number; length: number } | null>(null);
 function openExport() {
   const s = selection.value;
@@ -423,13 +423,13 @@ function openExport() {
   exportDialog.value = { address: at, length: s ? s.end - s.start + 1 : 256 };
 }
 
-/** « Remplir » : répète une valeur sur toute la sélection. */
+/** "Fill": repeats a value over the whole selection. */
 function openFill() {
   const s = selection.value;
   if (s) valueDialog.value = { mode: "fill", address: s.start, length: s.end - s.start + 1, type: "u8", base: "hex", text: "00" };
 }
 
-/** Clic dans le tableau des valeurs : modifier cette valeur à partir du premier octet sélectionné (pas du curseur). */
+/** Click in the values table: change this value starting from the first selected byte (not the cursor). */
 function openEdit(column: Column, base: Base) {
   const sel = selection.value;
   const shown = base === "hex" ? column.hex : column.dec;
@@ -454,7 +454,7 @@ async function applyValue(bytes: Uint8Array) {
   error.value = "";
 }
 
-// Recherche d'une suite d'octets (« de ad be ef » ou « "texte" ») à partir du curseur, dans la zone courante.
+// Search for a byte sequence ("de ad be ef" or `"text"`) from the cursor, in the current area.
 let searching = false;
 function parsePattern(text: string): number[] | null {
   const t0 = text.trim();
@@ -503,7 +503,7 @@ async function find(direction = 1) {
   cursor.value = found + pattern.length - 1;
 }
 
-// ---- affichage ------------------------------------------------------------------------------------
+// ---- display ------------------------------------------------------------------------------------
 
 const rows = computed(() => {
   const out = [];
@@ -519,19 +519,19 @@ const rows = computed(() => {
 const printable = (b: number) => (b >= 32 && b < 127 ? String.fromCharCode(b) : "·");
 const gap = (j: number) => (group.value > 1 && j > 0 && j % group.value === 0 ? "gap" : "");
 
-// Inspecteur : les valeurs que prennent les octets à partir du PREMIER octet sélectionné (pas du dernier), pour chaque type,
-// en tableau. La colonne dont la taille est celle de la sélection est la valeur exacte de la zone choisie.
+// Inspector: the values the bytes take starting from the FIRST selected byte (not the last), for each type,
+// in a table. The column whose size is that of the selection is the exact value of the chosen area.
 interface Column {
   id: string;
   label: string;
   size: number;
-  /** Valeur en décimal et en hexadécimal ; « — » quand les octets manquent. */
+    /** Value in decimal and hexadecimal; "—" when bytes are missing. */
   dec: string;
   hex: string;
 }
 interface Inspected {
   address: number;
-  /** Nombre d'octets sélectionnés. */
+    /** Number of selected bytes. */
   length: number;
   columns: Column[];
 }
@@ -569,8 +569,8 @@ async function inspect() {
 }
 watch([cursor, anchor, bytes, bigEndian, () => state.revision], inspect);
 
-// Suivre un pointeur : si le mot de 32 bits sous la sélection ressemble à une adresse de la mémoire, on propose d'y aller ;
-// « Retour » revient d'où l'on est parti (une pile de positions).
+// Follow a pointer: if the 32-bit word under the selection looks like a memory address, we offer to go there;
+// "Back" returns to where we started from (a stack of positions).
 const pointer = computed(() => {
   const column = inspector.value?.columns.find((c) => c.id === "u32");
   if (!column || column.dec === NONE) return null;
@@ -723,7 +723,7 @@ const beyond = (c: Column, length: number) => c.size > length;
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .spacer { flex: 1; }
 .banner { margin: 0; padding: 4px 8px; background: color-mix(in srgb, var(--warn) 16%, transparent); border-radius: 6px; font-size: 12px; }
-/* Sur un écran étroit, les 16 octets d'une ligne et leurs caractères ne tiennent pas : tout le visualiseur (titres compris) défile en travers. */
+/* On a narrow screen, the 16 bytes of a row and their characters do not fit: the whole viewer (headings included) scrolls sideways. */
 .viewer { --hex-width: calc(70ch + 62px); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; overflow-y: hidden; background: var(--surface-2); font-family: var(--mono); font-size: 12.5px; }
 .viewer > .head, .viewer > .scroller { min-width: var(--hex-width); }
 .head { display: flex; gap: 14px; padding: 4px 10px; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--surface); }
@@ -740,7 +740,7 @@ const beyond = (c: Column, length: number) => c.size > length;
 .cell.zero { color: var(--muted); }
 .cell.sel, .ch.sel { background: var(--accent-soft); }
 .cell.cur, .ch.cur { background: var(--accent); color: var(--accent-text); }
-/* Le même octet dans l'autre colonne : un simple contour, pour voir où l'on est sans confondre avec la colonne de saisie. */
+/* The same byte in the other column: a simple outline, to see where we are without confusing it with the typing column. */
 .cell.mark, .ch.mark { outline: 1px solid var(--accent); outline-offset: -1px; }
 .cell.chg, .ch.chg { color: var(--warn); font-weight: 700; }
 .ascii { display: inline-flex; flex: none; width: 16ch; }
@@ -755,7 +755,7 @@ const beyond = (c: Column, length: number) => c.size > length;
 .inspector tbody tr:last-child th, .inspector tbody tr:last-child td { border-bottom: none; }
 .inspector thead th { color: var(--muted); font-weight: 600; background: var(--surface-2); }
 .inspector th[scope="row"] { text-align: left; color: var(--muted); font-weight: 500; font-family: system-ui, sans-serif; }
-/* La colonne qui a la taille de la sélection : sa valeur est celle de la zone choisie ; celles qui dépassent la sélection sont atténuées. */
+/* The column that has the size of the selection: its value is that of the chosen area; those that exceed the selection are dimmed. */
 .inspector .exact { background: var(--accent-soft); color: var(--text); }
 .inspector .over { color: var(--muted); }
 .inspector td.edit { cursor: pointer; }

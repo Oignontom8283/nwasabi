@@ -1,32 +1,32 @@
-//! Le protocole de session : une conversation JSON avec un appareil émulé.
+//! The session protocol: a JSON conversation with an emulated device.
 //!
-//! Une requête est un objet `{"cmd": "...", ...}` (avec un `"id"` facultatif, renvoyé tel quel) ;
-//! la réponse est un objet `{"ok": true, ...}` ou `{"ok": false, "error": "..."}`. C'est le même
-//! contrat pour l'outil en ligne de commande (`nwasabi-cli session`), le serveur et la page web,
-//! qui n'ont donc qu'à transporter ces objets.
+//! A request is an object `{"cmd": "...", ...}` (with an optional `"id"`, returned as is);
+//! the response is an object `{"ok": true, ...}` or `{"ok": false, "error": "..."}`. It is the same
+//! contract for the command-line tool (`nwasabi-cli session`), the server and the web page,
+//! which only have to carry these objects.
 //!
-//! La session ne touche ni au disque ni à l'horloge : les fichiers entrent et sortent en base64
-//! (ou en hexadécimal pour la mémoire), le temps est donné par `advance`.
+//! The session touches neither the disk nor the clock: files go in and out as base64
+//! (or hexadecimal for memory), time is given by `advance`.
 //!
-//! `load` accepte aussi `"nfd"` (un document `.nfd` : des octets à placer en flash, voir `flash_load`).
-//! `new` et `load` acceptent aussi `"clock"` (`"virtual"`, par défaut, ou `"host"`).
-//! `new` et `load` acceptent `"model"` (`n0110`, `n0115`, `n0120`) et `"firmware"` (`"24"`, par
-//! défaut, ou `"26.4.0"`).
+//! `load` also accepts `"nfd"` (a `.nfd` document: bytes to place in flash, see `flash_load`).
+//! `new` and `load` also accept `"clock"` (`"virtual"`, the default, or `"host"`).
+//! `new` and `load` accept `"model"` (`n0110`, `n0115`, `n0120`) and `"firmware"` (`"24"`, the
+//! default, or `"26.4.0"`).
 //!
 //! Commandes : `new`, `load`, `launch`, `run`, `key`, `advance`, `time`, `screen`, `stdout`, `cpu`,
 //! `inspect`, `regions`, `usage`, `memory_read`, `memory_write`, `changes`, `watch`, `unwatch`,
 //! `history`, `step_back`, `reverse_continue`, `history_goto`, `profile`, `backtrace`, `symbol`, `symbols`, `step`, `break`, `unbreak`, `breaks`, `cpu_set`, `disasm`, `watch_list`, `watch_hits`, `svc_stats`, `svc_log`, `fs_list`, `fs_stats`, `fs_read`, `fs_write`, `fs_remove`,
 //! `fs_rename`, `flash_load`, `flash_export`, `settings_get`, `settings_set`, `help`.
 
-mod aide;
-mod appareil;
 mod debug;
+mod device;
 mod dispatch;
 mod execution;
-mod fichiers;
+mod files;
+mod help;
 mod history;
 mod observation;
-mod reglages;
+mod settings;
 mod source;
 mod views;
 
@@ -36,37 +36,37 @@ use crate::kernel::Key;
 use crate::kernel::{ClockMode, CpuSpeed, Kernel, KernelConfig};
 use crate::profile::{FirmwareProfile, Model};
 
-/// Instructions exécutées par pas pendant `run` (le temps de réaction aux arrêts).
+/// Instructions executed per step during `run` (the reaction time to stops).
 const CHUNK: u64 = 1_000_000;
-/// Taille maximale lue ou écrite d'un coup en mémoire.
+/// Maximum size read or written at once in memory.
 const MAX_TRANSFER: u32 = 1 << 20;
 
 type Reply = Result<Value, String>;
 
-/// Un appareil émulé et ce qu'il faut pour répondre aux commandes.
+/// An emulated device and what is needed to answer the commands.
 #[derive(Default)]
 pub struct Session {
     emu: Option<Emulator>,
     frames: u64,
-    /// Disposition du firmware de l'appareil (`"24"` ou `"26.4.0"`), pour enregistrer son état.
+    /// Firmware layout of the device (`"24"` or `"26.4.0"`), to save its state.
     firmware: String,
-    /// Points de reprise pour remonter le temps, quand l'historique est lancé (voir `history`).
+    /// Restore points to go back in time, when the history is started (see `history`).
     history: Option<history::History>,
 }
 
 fn text<'a>(req: &'a Value, key: &str) -> Result<&'a str, String> {
     req.get(key)
         .and_then(Value::as_str)
-        .ok_or_else(|| format!("champ « {key} » (texte) manquant"))
+        .ok_or_else(|| format!("missing field `{key}` (string)"))
 }
 
 fn number(req: &Value, key: &str) -> Result<u32, String> {
     req.get(key)
         .and_then(Value::as_u32)
-        .ok_or_else(|| format!("champ « {key} » (entier) manquant ou invalide"))
+        .ok_or_else(|| format!("missing or invalid field `{key}` (integer)"))
 }
 
-/// Numéro d'un registre de cœur d'après son nom (`r0` à `r12`, `sp`, `lr`, `pc`).
+/// Number of a core register from its name (`r0` to `r12`, `sp`, `lr`, `pc`).
 fn register_number(name: &str) -> Option<u8> {
     match name {
         "sp" => Some(13),
@@ -92,24 +92,24 @@ fn model_of(name: &str) -> Result<Model, String> {
     Model::ALL
         .into_iter()
         .find(|m| m.name().eq_ignore_ascii_case(name))
-        .ok_or_else(|| format!("modèle inconnu : {name} (n0110, n0115 ou n0120)"))
+        .ok_or_else(|| format!("unknown model: {name} (n0110, n0115 or n0120)"))
 }
 
-/// Disposition du firmware demandée par `firmware` : `\"24\"` (appareils relevés, par défaut) ou
-/// `\"26.4.0\"` (firmware officiel récent : les applications qui devinent le modèle d'après la
-/// flash, comme celles écrites avec eadkp, s'y trompent sur N0110 et N0115).
+/// Firmware layout requested by `firmware`: `\"24\"` (surveyed devices, the default) or
+/// `\"26.4.0\"` (recent official firmware: applications that guess the model from the
+/// flash, like those written with eadkp, get it wrong on N0110 and N0115).
 fn profile_of(req: &Value, model: Model) -> Result<FirmwareProfile, String> {
     let layout = req.get("firmware").and_then(Value::as_str).unwrap_or("24");
     FirmwareProfile::for_layout(layout, model)
-        .ok_or_else(|| format!("firmware inconnu : {layout} (24 ou 26.4.0)"))
+        .ok_or_else(|| format!("unknown firmware: {layout} (24 or 26.4.0)"))
 }
 
-/// Fréquence personnalisée maximale acceptée, en MHz (une valeur absurde est une erreur de frappe).
+/// Maximum custom frequency accepted, in MHz (an absurd value is a typing mistake).
 const MAX_CUSTOM_MHZ: u32 = 100_000;
 
-/// Réglages du noyau demandés par `clock` : `"virtual"` (défaut, déterministe) ou `"host"` (le temps
-/// n'avance que par la commande `advance`, que l'hôte appelle avec le temps réellement écoulé), et
-/// par `speed` / `mhz` (voir [`apply_speed`]).
+/// Kernel settings requested by `clock`: `"virtual"` (default, deterministic) or `"host"` (time
+/// only advances through the `advance` command, which the host calls with the time actually elapsed), and
+/// by `speed` / `mhz` (see [`apply_speed`]).
 fn config_of(req: &Value) -> Result<KernelConfig, String> {
     let clock = match req
         .get("clock")
@@ -118,7 +118,7 @@ fn config_of(req: &Value) -> Result<KernelConfig, String> {
     {
         "virtual" => ClockMode::Virtual,
         "host" => ClockMode::Host,
-        other => return Err(format!("horloge inconnue : {other} (virtual ou host)")),
+        other => return Err(format!("unknown clock: {other} (virtual or host)")),
     };
     let mut config = KernelConfig {
         clock,
@@ -128,30 +128,30 @@ fn config_of(req: &Value) -> Result<KernelConfig, String> {
     Ok(config)
 }
 
-/// Applique à `config` les champs `speed` (`"model"`, `"custom"` ou `"max"`) et `mhz` (la fréquence
-/// personnalisée, ignorée hors du mode `"custom"`) de la requête ; un champ absent ne change rien.
+/// Applies to `config` the fields `speed` (`"model"`, `"custom"` or `"max"`) and `mhz` (the custom
+/// frequency, ignored outside `"custom"` mode) of the request; an absent field changes nothing.
 fn apply_speed(req: &Value, config: &mut KernelConfig) -> Result<(), String> {
     if let Some(value) = req.get("speed") {
         config.speed = match value.as_str() {
             Some("model") => CpuSpeed::Model,
             Some("custom") => CpuSpeed::Custom,
             Some("max") => CpuSpeed::Max,
-            _ => return Err("vitesse inconnue : model, custom ou max".to_owned()),
+            _ => return Err("unknown speed: model, custom or max".to_owned()),
         };
     }
     if req.get("mhz").is_some() {
         let mhz = number(req, "mhz")?;
         if !(1..=MAX_CUSTOM_MHZ).contains(&mhz) {
-            return Err(format!("« mhz » doit être entre 1 et {MAX_CUSTOM_MHZ}"));
+            return Err(format!("`mhz` must be between 1 and {MAX_CUSTOM_MHZ}"));
         }
         config.custom_mhz = mhz;
     }
     Ok(())
 }
 
-/// Ajoute à une réponse la vitesse du processeur : `speed` (le mode), `mhz` (la fréquence
-/// personnalisée), `cpu_mhz` (la fréquence du temps virtuel) et `limit_mhz` (celle que l'hôte doit
-/// appliquer, `null` quand la vitesse n'est pas limitée).
+/// Adds the processor speed to a response: `speed` (the mode), `mhz` (the custom
+/// frequency), `cpu_mhz` (the virtual time frequency) and `limit_mhz` (the one the host must
+/// apply, `null` when the speed is not limited).
 fn with_speed(value: Value, kernel: &Kernel) -> Value {
     let name = match kernel.config.speed {
         CpuSpeed::Model => "model",
@@ -167,16 +167,16 @@ fn with_speed(value: Value, kernel: &Kernel) -> Value {
 
 fn key_of(req: &Value) -> Result<Key, String> {
     let name = text(req, "key")?;
-    Key::from_name(name).ok_or_else(|| format!("touche inconnue : {name}"))
+    Key::from_name(name).ok_or_else(|| format!("unknown key: {name}"))
 }
 
-/// Corps d'un fichier donné en `text` ou en `content` (octets).
+/// Body of a file given as `text` or `content` (bytes).
 fn body_of(req: &Value) -> Result<Vec<u8>, String> {
     if let Some(t) = req.get("text").and_then(Value::as_str) {
         return Ok(t.as_bytes().to_vec());
     }
-    let b64 = text(req, "content").map_err(|_| "il faut « text » ou « content »".to_owned())?;
-    json::base64_decode(b64).ok_or_else(|| "base64 invalide".to_owned())
+    let b64 = text(req, "content").map_err(|_| "`text` or `content` is required".to_owned())?;
+    json::base64_decode(b64).ok_or_else(|| "invalid base64".to_owned())
 }
 
 impl Session {
@@ -187,16 +187,16 @@ impl Session {
     fn emu(&mut self) -> Result<&mut Emulator, String> {
         self.emu
             .as_mut()
-            .ok_or_else(|| "aucun appareil : utiliser « new » ou « load »".to_owned())
+            .ok_or_else(|| "no device: use `new` or `load`".to_owned())
     }
 
-    /// Les pixels de l'écran (RGB565, 320×240, ligne par ligne), s'il y a un appareil. Sert aux
-    /// hôtes qui dessinent à chaque image sans passer par du JSON.
+    /// The screen pixels (RGB565, 320×240, line by line), if there is a device. Used by
+    /// hosts that draw every frame without going through JSON.
     pub fn framebuffer(&self) -> Option<&[u16]> {
         self.emu.as_ref().map(|e| e.kernel.display.pixels())
     }
 
-    /// Traite une requête et rend la réponse.
+    /// Handles a request and returns the response.
     pub fn handle(&mut self, request: &Value) -> Value {
         let result = self.dispatch(request);
         if result.is_ok() && self.history.is_some() {
@@ -223,19 +223,19 @@ impl Session {
         reply
     }
 
-    /// Variante pour du texte : une ligne JSON en entrée, une ligne JSON en sortie.
+    /// Variant for text: one JSON line in, one JSON line out.
     pub fn handle_line(&mut self, line: &str) -> String {
         match json::parse(line) {
             Ok(request) => self.handle(&request).to_string(),
             Err(e) => Value::object()
                 .with("ok", false)
-                .with("error", format!("JSON invalide : {e}"))
+                .with("error", format!("invalid JSON: {e}"))
                 .to_string(),
         }
     }
 }
 
-/// Ajoute les clés de `other` (un objet) à `base`.
+/// Adds the keys of `other` (an object) to `base`.
 fn merged(mut base: Value, other: Value) -> Value {
     if let Value::Object(entries) = other {
         for (k, v) in entries {

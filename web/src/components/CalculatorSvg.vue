@@ -10,9 +10,9 @@ import ScreenView from "./ScreenView.vue";
 
 const props = withDefaults(
   defineProps<{
-    /** "play" : la calculatrice qui tourne ; "map" : vue du mapping (touches sélectionnables, écran éteint). */
+        /** "play": the running calculator; "map": mapping view (selectable keys, screen off). */
     mode?: "play" | "map";
-    /** Touche sélectionnée (mode "map"). */
+        /** Selected key (mode "map"). */
     selected?: string;
   }>(),
   { mode: "play", selected: "" },
@@ -24,7 +24,7 @@ const { t } = useI18n();
 const emulator = useEmu();
 const { state } = emulator;
 
-/** L'écran seul, sans la calculatrice autour : à la demande, ou quand l'écran est trop bas pour la calculatrice entière. */
+/** The screen alone, without the calculator around it: on request, or when the screen is too short for the whole calculator. */
 const large = computed(() => props.mode === "play" && (ui.large || isShort()));
 
 const keymap = computed(() => (state.keymapVersion >= 0 ? emulator.keymap() : null));
@@ -48,9 +48,9 @@ const GESTURE_KEYS: Record<string, string> = {
   tap: "gesture.tap", double_tap: "gesture.double_tap", long_press: "gesture.long_press",
   swipe_left: "gesture.swipe_left", swipe_right: "gesture.swipe_right", swipe_up: "gesture.swipe_up", swipe_down: "gesture.swipe_down",
 };
-const hostLabel = (id: string) => (id.startsWith("key:") ? `« ${id.slice(4)} »` : id);
+const hostLabel = (id: string) => (id.startsWith("key:") ? t("keys.quoted", { key: id.slice(4) }) : id);
 
-// Les touches liées ne sont colorées que dans la vue du mapping, pas sur la calculatrice qui tourne.
+// The bound keys are colored only in the mapping view, not on the running calculator.
 function mapped(name: KeyName) {
   if (props.mode !== "map") return false;
   const s = sources.value[name];
@@ -60,7 +60,7 @@ function mapped(name: KeyName) {
 function tooltip(key: CalcKey) {
   const s = sources.value[key.name];
   const lines = [`${key.label} (${key.name})`];
-  if (s?.keyboard.length) lines.push(`${t("calc.keyboard")} : ${s.keyboard.map(hostLabel).join(", ")}`);
+  if (s?.keyboard.length) lines.push(t("common.labelled", { label: t("calc.keyboard"), value: s.keyboard.map(hostLabel).join(", ") }));
   for (const rule of s?.rules ?? []) {
     const fingers = rule.fingers > 1 ? ` ×${rule.fingers}` : "";
     lines.push(`${t(GESTURE_KEYS[rule.gesture] ?? rule.gesture)}${fingers}${rule.whileHeld ? ` (${t("calc.held")})` : ""}`);
@@ -69,7 +69,7 @@ function tooltip(key: CalcKey) {
   return lines.join("\n");
 }
 
-// Taille du texte d'une touche : plus il est court, plus il est grand ; une légende au-dessus limite la taille.
+// Text size of a key: the shorter it is, the larger; a caption above limits the size.
 function labelSize(key: CalcKey) {
   const n = [...key.label].length;
   let size = key.style === "small" ? 28 : n <= 1 ? 54 : n === 2 ? 46 : n === 3 ? 40 : n <= 5 ? 34 : 30;
@@ -78,7 +78,7 @@ function labelSize(key: CalcKey) {
 }
 const labelY = (key: CalcKey) => (key.shift || key.alpha ? key.y + key.height * 0.8 : key.y + key.height / 2 + labelSize(key) * 0.35);
 
-// Un appui (souris, doigt) reste enfoncé tant que le bouton est maintenu.
+// A press (mouse, finger) stays down as long as the button is held.
 const held = new Map<number, KeyName>();
 function down(key: CalcKey, event: PointerEvent) {
   if (props.mode === "map") return emit("select", key.name);
@@ -172,7 +172,7 @@ svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .key.home .lip { fill: #4d7d22; }
 .key.power .lip { fill: #000; }
 .screen { position: absolute; border-radius: 2px; overflow: hidden; }
-/* Mode « grand » : seul l'écran, le plus grand possible, dans un cadre noir comme celui de la calculatrice. */
+/* "Large" mode: the screen alone, as large as possible, in a black frame like the calculator's. */
 .calc.large { width: 100%; height: 100%; aspect-ratio: auto; display: grid; place-items: center; }
 .calc.large .screen { position: static; width: min(100cqw - 24px, (100cqh - 24px) * 4 / 3); aspect-ratio: 4 / 3; border: 12px solid #111; border-radius: 18px; box-sizing: content-box; box-shadow: var(--shadow); background: #000; }
 .key { cursor: pointer; outline: none; }

@@ -1,5 +1,5 @@
-//! Les commandes de débogage du code source : lignes, pile, variables, expressions, pas à pas par ligne.
-//! Elles s'appuient sur les informations DWARF de l'application (`crate::debuginfo`).
+//! The source code debugging commands: lines, stack, variables, expressions, line-by-line stepping.
+//! They rely on the application's DWARF information (`crate::debuginfo`).
 
 use std::sync::Arc;
 
@@ -9,7 +9,7 @@ use crate::debuginfo::{DebugInfo, Frame, Place, evaluate};
 use crate::emulator::{Emulator, RunStop};
 use crate::json::{Value, ValueExt};
 
-/// Les commandes de ce module.
+/// The commands of this module.
 pub(super) const COMMANDS: &[&str] = &[
     "debug_info",
     "line_at",
@@ -27,7 +27,7 @@ pub(super) const COMMANDS: &[&str] = &[
     "export_elf",
 ];
 
-/// Au plus ce nombre d'instructions pour un pas à la ligne (une boucle sans fin ne bloque pas l'hôte).
+/// At most this number of instructions for a line step (an endless loop does not block the host).
 const STEP_BUDGET: u64 = 20_000_000;
 
 fn registers16(emu: &Emulator) -> [u32; 16] {
@@ -44,7 +44,7 @@ fn read_memory(emu: &mut Emulator) -> impl FnMut(u32, usize) -> Option<Vec<u8>> 
     move |address, len| emu.device.memory.read_bytes(address, len as u32).ok()
 }
 
-/// Les cadres de la pile : avec les tables d'appel s'il y en a, sinon le seul cadre en cours.
+/// The stack frames: with the call tables if there are any, otherwise only the current frame.
 fn frames_of(emu: &mut Emulator, info: &DebugInfo, max: usize) -> Vec<Frame> {
     let regs = registers16(emu);
     let mut read = read_memory(emu);
@@ -60,7 +60,7 @@ fn frames_of(emu: &mut Emulator, info: &DebugInfo, max: usize) -> Vec<Frame> {
     }
 }
 
-/// L'adresse à regarder pour trouver la ligne et les variables d'un cadre : celle de l'appel, pas celle du retour.
+/// The address to look at to find the line and variables of a frame: the call one, not the return one.
 fn lookup_pc(frame: &Frame, index: usize) -> u32 {
     if index == 0 {
         frame.pc
@@ -93,13 +93,13 @@ fn frame_json(info: &DebugInfo, frame: &Frame, index: usize) -> Value {
         .with("sp", frame.regs[13])
 }
 
-/// Au plus ce nombre d'instructions pour un appel de fonction demandé par une expression.
+/// At most this number of instructions for a function call requested by an expression.
 const CALL_BUDGET: u64 = 50_000_000;
 
-/// L'appareil vu par les expressions : lecture, écriture (hors flash), registres, et appel de fonctions de l'application.
+/// The device as seen by expressions: read, write (except flash), registers, and calling the application's functions.
 struct EmuTarget<'a> {
     emu: &'a mut Emulator,
-    /// Une expression a modifié l'appareil : l'historique ne peut plus rejouer ce qui précède.
+    /// An expression modified the device: the history can no longer replay what precedes.
     dirty: bool,
 }
 
@@ -109,7 +109,7 @@ impl Target for EmuTarget<'_> {
     }
 
     fn write(&mut self, address: u32, data: &[u8]) -> bool {
-        // La flash ne s'écrit pas depuis une expression (le noyau simulé est seul à la programmer).
+        // Flash cannot be written from an expression (the simulated kernel alone programs it).
         if (0x9000_0000..0xa000_0000).contains(&address) {
             return false;
         }
@@ -132,13 +132,10 @@ impl Target for EmuTarget<'_> {
 
     fn call(&mut self, function: u32, args: &[CallArg]) -> Result<CallResult, String> {
         let emu = &mut *self.emu;
-        let entry = emu
-            .app()
-            .map(|a| a.entry & !1)
-            .ok_or("aucune application")?;
+        let entry = emu.app().map(|a| a.entry & !1).ok_or("no application")?;
         let (cpu, kernel, resume) = (emu.cpu.clone(), emu.kernel.clone(), emu.resume_point());
         let result = (|| {
-            // Les arguments : entiers dans r0 à r3 puis sur la pile ; flottants dans s0… et doubles dans d0… (ABI à virgule flottante matérielle).
+            // The arguments: integers in r0 to r3 then on the stack; floats in s0... and doubles in d0... (hardware floating-point ABI).
             let (mut next_r, mut next_s) = (0usize, 0usize);
             let (mut ints, mut stack): (Vec<(usize, u32)>, Vec<u32>) = (Vec::new(), Vec::new());
             let mut floats: Vec<(usize, u32)> = Vec::new();
@@ -160,7 +157,7 @@ impl Target for EmuTarget<'_> {
                         floats.push((next_s + 1, (bits >> 32) as u32));
                         next_s += 2;
                     }
-                    _ => return Err("trop d'arguments à virgule flottante".to_owned()),
+                    _ => return Err("too many floating-point arguments".to_owned()),
                 }
             }
             let mut sp = emu.cpu.regs.sp.wrapping_sub(256) & !7;
@@ -181,7 +178,7 @@ impl Target for EmuTarget<'_> {
                 regs.s[i] = bits;
             }
             regs.sp = sp;
-            // Le retour de la fonction tombe sur une adresse où l'on a posé un point d'arrêt : le début de l'application.
+            // The function's return lands on an address where a breakpoint was set: the start of the application.
             regs.lr = entry | 1;
             regs.pc = function & !1;
             let had = emu.breakpoints().iter().any(|b| b.address == entry);
@@ -190,7 +187,7 @@ impl Target for EmuTarget<'_> {
             }
             emu.set_resume_point(None);
             let start = emu.cpu.cycles;
-            let mut outcome = Err("l'appel ne se termine pas".to_owned());
+            let mut outcome = Err("the call does not finish".to_owned());
             while emu.cpu.cycles - start < CALL_BUDGET {
                 match emu.run(200_000) {
                     RunStop::Breakpoint { pc } if pc == entry => {
@@ -203,15 +200,15 @@ impl Target for EmuTarget<'_> {
                         });
                         break;
                     }
-                    // Un autre point d'arrêt, la fin d'une image, un temps d'attente virtuel : l'appel continue.
+                    // Another breakpoint, the end of a frame, a virtual wait time: the call continues.
                     RunStop::Breakpoint { .. } | RunStop::Budget | RunStop::Frame => {}
                     RunStop::Sleep { ms } => emu.kernel.advance_time(u64::from(ms) * 1000),
                     RunStop::Fault(f) => {
-                        outcome = Err(format!("l'appel a provoqué une faute : {f:?}"));
+                        outcome = Err(format!("the call caused a fault: {f:?}"));
                         break;
                     }
                     other => {
-                        outcome = Err(format!("l'appel s'est arrêté : {other:?}"));
+                        outcome = Err(format!("the call stopped: {other:?}"));
                         break;
                     }
                 }
@@ -221,7 +218,7 @@ impl Target for EmuTarget<'_> {
             }
             outcome
         })();
-        // Le processeur et le noyau retrouvent leur état ; la mémoire garde les effets de l'appel, comme avec GDB.
+        // The processor and the kernel get their state back; memory keeps the effects of the call, as with GDB.
         emu.cpu = cpu;
         emu.kernel = kernel;
         emu.set_resume_point(resume);
@@ -230,7 +227,7 @@ impl Target for EmuTarget<'_> {
     }
 }
 
-/// Évalue `body` avec le contexte du cadre `index` ; rend aussi si l'appareil a été modifié.
+/// Evaluates `body` with the context of frame `index`; also returns whether the device was modified.
 fn with_context<T>(
     emu: &mut Emulator,
     info: &DebugInfo,
@@ -248,7 +245,7 @@ fn with_context<T>(
         frame_base: None,
         memory: &mut target,
     };
-    // La base du cadre : évaluée une fois pour toutes les variables de la fonction.
+    // The frame base: evaluated once for all the function's variables.
     if let Some(expr) = info.function_at(pc).and_then(|f| f.frame_base.clone())
         && let Ok(place) = locate(&expr, &mut ctx)
     {
@@ -303,9 +300,9 @@ fn variable_json(
 impl Session {
     fn debug_of(&mut self) -> Result<(&mut Emulator, Arc<DebugInfo>), String> {
         let emu = self.emu()?;
-        let info = emu.debug_info().ok_or(
-            "l'application n'a pas d'informations de débogage du code source (compiler avec -g)",
-        )?;
+        let info = emu
+            .debug_info()
+            .ok_or("the application has no source code debug information (build with -g)")?;
         Ok((emu, info))
     }
 
@@ -331,7 +328,7 @@ impl Session {
         }
         if cmd == "export_elf" {
             let emu = self.emu()?;
-            let app = emu.app().ok_or("aucune application installée")?;
+            let app = emu.app().ok_or("no application installed")?;
             return Ok(Value::object()
                 .with("name", app.name.as_str())
                 .with("elf", crate::json::base64_encode(&app.to_elf())));
@@ -343,7 +340,7 @@ impl Session {
             }
             let name = text(req, "file")?;
             info.find_file(name)
-                .ok_or_else(|| format!("fichier inconnu : {name}"))
+                .ok_or_else(|| format!("unknown file: {name}"))
         };
         match cmd {
             "line_at" => {
@@ -367,7 +364,7 @@ impl Session {
                 let line = number(req, "line")?;
                 let (resolved, addresses) = info.addresses_for_line(file, line);
                 if addresses.is_empty() {
-                    return Err(format!("pas de code à la ligne {line} ou après"));
+                    return Err(format!("no code at line {line} or after"));
                 }
                 let remove = cmd == "unbreak_line";
                 for a in &addresses {
@@ -385,7 +382,7 @@ impl Session {
                 let name = text(req, "name")?;
                 let f = info
                     .function_named(name)
-                    .ok_or_else(|| format!("fonction inconnue : {name}"))?;
+                    .ok_or_else(|| format!("unknown function: {name}"))?;
                 let address = info.after_prologue(f);
                 emu.add_breakpoint(address);
                 Ok(location_json(&info, address).with("address", address))
@@ -400,7 +397,7 @@ impl Session {
                 let mut list: Vec<Value> = Vec::new();
                 for (i, f) in frames.iter().enumerate() {
                     let mut v = frame_json(&info, f, i);
-                    // Du code sans informations de débogage (une bibliothèque compilée sans `-g`) : le nom du symbole.
+                    // Code without debug information (a library built without `-g`): the symbol name.
                     if v.get("function").is_none()
                         && let Some((name, _, offset)) = emu.symbol_at(lookup_pc(f, i))
                     {
@@ -411,8 +408,8 @@ impl Session {
                     }
                     list.push(v);
                 }
-                // Les tables d'appel s'arrêtent au premier code qu'elles ne décrivent pas : on complète alors avec l'estimation
-                // fondée sur les adresses de retour de la pile.
+                // The call tables stop at the first code they do not describe: we then complete with the estimate
+                // based on the stack's return addresses.
                 let incomplete = frames.len() <= 2
                     && frames.last().is_some_and(|f| {
                         info.function_at(lookup_pc(f, frames.len() - 1)).is_none()
@@ -447,10 +444,10 @@ impl Session {
             "locals" | "eval" | "assign" | "ptype" | "globals" => {
                 let index = req.get("frame").and_then(Value::as_u32).unwrap_or(0) as usize;
                 let frames = frames_of(emu, &info, index + 1);
-                let frame = *frames.get(index).ok_or("pas de tel cadre")?;
+                let frame = *frames.get(index).ok_or("no such frame")?;
                 let function = info.function_at(lookup_pc(&frame, index));
                 let fb = function.and_then(|f| f.frame_base.clone());
-                // Une expression peut modifier l'appareil (affectation, appel) : l'historique repart alors de là.
+                // An expression can modify the device (assignment, call): the history then restarts from there.
                 let (reply, dirty): (Reply, bool) = match cmd {
                     "locals" => with_context(emu, &info, &frame, index, |ctx, pc| {
                         let vars = info.visible_locals(pc);
@@ -495,7 +492,7 @@ impl Session {
                     }
                     "ptype" => {
                         let expr = text(req, "expr")?;
-                        // D'abord un nom de type ou de structure, puis une expression.
+                        // First a type or structure name, then an expression.
                         if let Some(t) = find_type(&info, expr) {
                             return Ok(Value::object().with("type", describe_type(&info, t)));
                         }
@@ -512,13 +509,13 @@ impl Session {
                         })
                     }
                     _ => {
-                        // assign : `expr = valeur`, avec la syntaxe des expressions.
+                        // assign: `expr = value`, with the expression syntax.
                         let expr = text(req, "expr")?;
-                        let new = req.get("value").ok_or("champ « value » manquant")?;
+                        let new = req.get("value").ok_or("missing field `value`")?;
                         let literal = match (new.as_i64(), new.as_f64()) {
                             (Some(n), _) => n.to_string(),
                             (_, Some(f)) => format!("{f:?}"),
-                            _ => return Err("une valeur numérique est attendue".into()),
+                            _ => return Err("a numeric value is expected".into()),
                         };
                         let assignment = format!("({expr}) = {literal}");
                         with_context(emu, &info, &frame, index, |ctx, pc| {
@@ -540,11 +537,11 @@ impl Session {
                 reply
             }
             "step_source" => self.step_source(req),
-            _ => Err(format!("commande inconnue : {cmd}")),
+            _ => Err(format!("unknown command: {cmd}")),
         }
     }
 
-    /// Un pas à la ligne : `into` (entre dans les fonctions), `over` (les exécute en entier), `out` (jusqu'au retour de la fonction).
+    /// A line step: `into` (enters functions), `over` (runs them whole), `out` (until the function returns).
     fn step_source(&mut self, req: &Value) -> Reply {
         let mode = req
             .get("mode")
@@ -552,7 +549,7 @@ impl Session {
             .unwrap_or("over")
             .to_owned();
         if !matches!(mode.as_str(), "into" | "over" | "out") {
-            return Err(format!("mode inconnu : {mode} (into, over, out)"));
+            return Err(format!("unknown mode: {mode} (into, over, out)"));
         }
         self.history_fork();
         let (emu, info) = self.debug_of()?;
@@ -565,7 +562,7 @@ impl Session {
         let mut stop = RunStop::Budget;
         let mut outcome = "line";
 
-        // Rejoindre l'adresse de retour du cadre en cours, quand la pile est revenue au cadre appelant.
+        // Reach the return address of the current frame, when the stack is back to the calling frame.
         let run_to_return = |emu: &mut Emulator, ret: u32, min_sp: u32| -> Option<RunStop> {
             let had = emu.breakpoints().iter().any(|b| b.address == ret);
             if !had {
@@ -591,7 +588,7 @@ impl Session {
 
         if mode == "out" {
             let Some(caller) = start_frames.get(1) else {
-                return Err("pas de fonction appelante (sommet de la pile)".into());
+                return Err("no calling function (top of the stack)".into());
             };
             let cfa = start_frames[0].cfa.unwrap_or(emu.cpu.regs.sp);
             if let Some(s) = run_to_return(emu, caller.pc, cfa) {
@@ -625,7 +622,7 @@ impl Session {
                     }
                 }
                 let now = emu.cpu.regs.pc & !1;
-                // Un appel : « over » le laisse finir ; « into » y entre seulement s'il y a des lignes (sinon il le laisse finir aussi).
+                // A call: `over` lets it finish; `into` enters it only if there are lines (otherwise it lets it finish too).
                 if is_call && now != pc.wrapping_add(4) && now != pc.wrapping_add(2) {
                     let enters_known = info.function_at(now).is_some();
                     if mode == "over" || !enters_known {
@@ -636,7 +633,7 @@ impl Session {
                             break;
                         }
                     } else {
-                        // Dans la fonction : on file jusqu'à la première ligne après le prologue.
+                        // In the function: we run to the first line after the prologue.
                         if let Some(f) = info.function_at(now) {
                             let target = info.after_prologue(f);
                             if target != now {
@@ -665,7 +662,7 @@ impl Session {
                     let line = (row.file, row.line);
                     let cfa = frames_of(emu, &info, 1).first().and_then(|f| f.cfa);
                     let same_function = info.function_at(now).map(|f| f.low) == start_function;
-                    // Nouvelle ligne dans la même fonction, ou retour dans l'appelant (cadre différent).
+                    // New line in the same function, or return into the caller (different frame).
                     if Some(line) != start_line || !same_function || cfa != start_cfa {
                         break;
                     }
@@ -688,7 +685,7 @@ impl Session {
     }
 }
 
-/// L'instruction à `pc` est-elle un appel (`bl`, `blx`) ?
+/// Is the instruction at `pc` a call (`bl`, `blx`)?
 fn is_call_at(emu: &mut Emulator, pc: u32) -> bool {
     let memory = &mut emu.device.memory;
     let mut read = |a: u32| {
@@ -713,7 +710,7 @@ fn find_type(info: &DebugInfo, name: &str) -> Option<usize> {
     })
 }
 
-/// La description d'un type, comme `ptype` : les champs d'une structure, les valeurs d'une énumération.
+/// The description of a type, like `ptype`: the fields of a structure, the values of an enumeration.
 fn describe_type(info: &DebugInfo, id: usize) -> String {
     use crate::debuginfo::TypeKind;
     let stripped = info.strip(id);
@@ -733,7 +730,7 @@ fn describe_type(info: &DebugInfo, id: usize) -> String {
                     f.offset
                 );
             }
-            s + &format!("}} /* {} octets */", info.size_of(stripped))
+            s + &format!("}} /* {} bytes */", info.size_of(stripped))
         }
         TypeKind::Enum { variants, .. } => {
             let list: Vec<String> = variants.iter().map(|(n, v)| format!("{n} = {v}")).collect();

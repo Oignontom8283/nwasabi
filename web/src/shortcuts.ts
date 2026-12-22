@@ -1,21 +1,22 @@
-// Les raccourcis clavier de l'interface : un seul endroit pour les noms affichés (infobulles, palette de commandes) et pour les
-// touches que `App.vue` écoute.
+// The interface's keyboard shortcuts: a single place for the displayed names (tooltips, command palette) and for the
+// keys that `App.vue` listens to.
 
 import { matchKeybindingPress, parseKeybinding } from "tinykeys";
 import type { KeybindingPress } from "tinykeys";
+import { i18n } from "./i18n.js";
 
 export type ShortcutId = "toggleRun" | "frame" | "restart" | "capture" | "copy" | "gif" | "video" | "fullscreen" | "large" | "panel" | "quickSave" | "quickLoad" | "reload" | "palette";
 
-/** Nom affiché de chaque raccourci. Ctrl (Cmd sur Mac) : des combinaisons que les navigateurs laissent intercepter, sans toucher à Ctrl + C, V, X, A ni aux touches réservées (Ctrl + N, T, W). */
+/** Displayed name of each shortcut. Ctrl (Cmd on Mac): combinations that browsers let us intercept, without touching Ctrl + C, V, X, A or the reserved keys (Ctrl + N, T, W). */
 export const SHORTCUTS: Record<ShortcutId, string> = {
-  toggleRun: "Ctrl + Espace",
+  toggleRun: "Ctrl + Space",
   frame: "Ctrl + .",
-  restart: "Ctrl + Maj + Espace",
+  restart: "Ctrl + Shift + Space",
   capture: "Ctrl + E",
-  copy: "Ctrl + Maj + E",
+  copy: "Ctrl + Shift + E",
   gif: "Ctrl + G",
-  video: "Ctrl + Maj + G",
-  fullscreen: "Ctrl + Entrée",
+  video: "Ctrl + Shift + G",
+  fullscreen: "Ctrl + Enter",
   large: "Ctrl + B",
   panel: "Ctrl + J",
   quickSave: "Ctrl + S",
@@ -24,14 +25,17 @@ export const SHORTCUTS: Record<ShortcutId, string> = {
   palette: "Ctrl + K",
 };
 
-/** Ajoute le raccourci à une infobulle : « Reprend la simulation. (Alt + P) ». */
-export const keyed = (text: string, id: ShortcutId): string => `${text} (${SHORTCUTS[id]})`;
+/** A key combination written with English key names, in the UI's language (`keyNames` in the language files). */
+export const keyText = (keys: string): string => keys.replace(/\b(Shift|Space|Enter|Esc)\b/g, (name) => i18n.global.t(`keyNames.${name.toLowerCase()}`));
+
+/** Adds the shortcut to a tooltip: "Resumes the simulation. (Alt + P)". */
+export const keyed = (text: string, id: ShortcutId): string => `${text} (${keyText(SHORTCUTS[id])})`;
 
 /**
- * Les combinaisons reconnues, dans la syntaxe de `tinykeys` : Ctrl (ou Cmd) + touche, et les anciennes combinaisons Alt + touche
- * (certains navigateurs gardent pour eux telle ou telle combinaison avec Ctrl). Les touches sont repérées par leur position
- * (`KeyE`, `Space`…) : elles ne dépendent pas de la disposition du clavier. Les modificateurs doivent être exactement ceux
- * demandés (Ctrl + Maj + S n'est pas Ctrl + S).
+ * The recognized combinations, in `tinykeys` syntax: Ctrl (or Cmd) + key, and the old Alt + key combinations
+ * (some browsers keep this or that Ctrl combination for themselves). Keys are identified by their position
+ * (`KeyE`, `Space`...): they do not depend on the keyboard layout. The modifiers must be exactly the ones
+ * requested (Ctrl + Shift + S is not Ctrl + S).
  */
 const BINDINGS: Array<[ShortcutId, string[]]> = [
   ["toggleRun", ["Control+Space", "Meta+Space", "Alt+KeyP"]],
@@ -50,7 +54,7 @@ const BINDINGS: Array<[ShortcutId, string[]]> = [
 ];
 const PARSED = BINDINGS.flatMap(([id, combos]) => combos.map((combo) => [id, parseKeybinding(combo)] as const));
 
-/** Le raccourci d'un événement clavier, ou `null` : sert à `App.vue`. */
+/** The shortcut of a keyboard event, or `null`: used by `App.vue`. */
 export function shortcutOf(event: KeyboardEvent): ShortcutId | null {
   return PARSED.find(([, presses]) => presses.length === 1 && matchKeybindingPress(event, presses[0] as KeybindingPress))?.[0] ?? null;
 }

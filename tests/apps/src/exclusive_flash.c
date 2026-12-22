@@ -1,5 +1,5 @@
-// ldrex sur une constante en flash : accepté (la flash n'est pas partageable). strex n'a pas de
-// sens en flash, on s'en tient à la lecture.
+// ldrex on a constant in flash: accepted (flash is not shareable). strex makes no
+// sense in flash, we stick to reading.
 #include "app.h"
 TEST_APP("ExclusiveFlash");
 

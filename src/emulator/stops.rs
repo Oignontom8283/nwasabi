@@ -1,13 +1,13 @@
-//! Ce qui arrête l'application : les fautes, les conditions des points d'arrêt et la raison pour laquelle l'exécution rend la main.
+//! What stops the application: faults, breakpoint conditions and the reason the execution gives control back.
 
 use crate::cpu::{BusFault, UsageFault};
 use crate::memory::WatchHit;
 
-/// Une faute qui arrête l'application.
+/// A fault that stops the application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fault {
     Bus(BusFault),
-    /// Instruction que l'émulateur ne sait pas (encore) exécuter.
+    /// An instruction that the emulator cannot (yet) execute.
     Unimplemented {
         pc: u32,
         halfword: u16,
@@ -20,13 +20,13 @@ pub enum Fault {
     Breakpoint {
         imm8: u8,
     },
-    /// `wfi` / `wfe` : rien ne pourrait réveiller le processeur.
+    /// `wfi` / `wfe`: nothing could wake the processor.
     WaitForInterrupt,
-    /// Appel système inconnu du noyau simulé.
+    /// System call unknown to the simulated kernel.
     UnknownSvc(u8),
 }
 
-/// Comparaison d'une condition de point d'arrêt.
+/// Comparison of a breakpoint condition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Compare {
     Eq,
@@ -35,7 +35,7 @@ pub enum Compare {
     Le,
     Gt,
     Ge,
-    /// Au moins un bit en commun (`registre & valeur != 0`).
+    /// At least one bit in common (`register & value != 0`).
     And,
 }
 
@@ -78,47 +78,47 @@ impl Compare {
     }
 }
 
-/// Le point d'arrêt ne s'applique que si un registre vérifie cette comparaison (valeurs non signées).
+/// The breakpoint only applies if a register satisfies this comparison (unsigned values).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Condition {
-    /// Numéro de registre : 0 à 12, 13 (sp), 14 (lr), 15 (pc).
+    /// Register number: 0 to 12, 13 (sp), 14 (lr), 15 (pc).
     pub register: u8,
     pub compare: Compare,
     pub value: u32,
 }
 
-/// Un point d'arrêt, éventuellement conditionnel.
+/// A breakpoint, possibly conditional.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Breakpoint {
     pub address: u32,
     pub condition: Option<Condition>,
 }
 
-/// Pourquoi [`Emulator::run`](super::Emulator::run) a rendu la main.
+/// Why [`Emulator::run`](super::Emulator::run) gave control back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunStop {
-    /// L'image est prête : l'écran peut être affiché.
+    /// The frame is ready: the screen can be displayed.
     Frame,
-    /// L'application dort (le temps virtuel a déjà avancé).
+    /// The application is sleeping (virtual time has already advanced).
     Sleep {
         ms: u32,
     },
-    /// L'application attend un événement du clavier ; l'hôte doit faire passer du temps ou
-    /// appuyer sur une touche avant de relancer.
+    /// The application is waiting for a keyboard event; the host must let time pass or
+    /// press a key before running again.
     WaitEvent {
         remaining_ms: Option<u32>,
     },
-    /// `main` est revenue avec ce code.
+    /// `main` returned with this code.
     Exited(i32),
-    /// L'application a demandé un redémarrage.
+    /// The application asked for a restart.
     Reset,
-    /// L'utilisateur a quitté l'application avec `Home`.
+    /// The user left the application with `Home`.
     HomePressed,
-    /// Le budget d'instructions est épuisé.
+    /// The instruction budget is used up.
     Budget,
-    /// Un point d'observation « avec arrêt » a été touché (voir `Memory::watch`).
+    /// A watchpoint "with stop" was hit (see `Memory::watch`).
     Watchpoint(WatchHit),
-    /// L'exécution est arrivée à une instruction où l'hôte a posé un point d'arrêt (pas encore exécutée).
+    /// Execution reached an instruction where the host set a breakpoint (not yet executed).
     Breakpoint {
         pc: u32,
     },

@@ -1,9 +1,9 @@
-//! Une transcription du serveur GDB : une série fixe de paquets envoyés par un faux débogueur à une session qui a chargé
-//! l'application de test `debugme`, avec la réponse exacte à chacun. Garde-fou des remaniements de `gdb.rs` (découpage en
-//! dossier, passage à une bibliothèque de protocole) : tant que le fichier de référence ne change pas, un débogueur voit les
-//! mêmes réponses à l'octet.
+//! A transcript of the GDB server: a fixed series of packets sent by a fake debugger to a session that loaded
+//! the `debugme` test application, with the exact reply to each. Safeguard for reworks of `gdb.rs` (split into a
+//! folder, move to a protocol library): as long as the reference file does not change, a debugger sees the
+//! same replies, byte for byte.
 //!
-//! Pour mettre à jour le fichier de référence après un changement voulu : `INSTA_UPDATE=always cargo test --test gdb_golden`.
+//! To update the reference file after an intended change: `INSTA_UPDATE=always cargo test --test gdb_golden`.
 
 mod support;
 
@@ -26,7 +26,7 @@ impl Debugger {
         self.read()
     }
 
-    /// Lit un paquet, vérifie sa somme, l'accuse et rend son corps.
+    /// Reads a packet, checks its checksum, acknowledges it and returns its body.
     fn read(&mut self) -> String {
         let mut bytes = Vec::new();
         let mut byte = [0u8; 1];
@@ -60,7 +60,7 @@ fn function_address(session: &mut Session, name: &str) -> u32 {
         .unwrap_or_else(|| panic!("symbole {name} introuvable")) as u32
 }
 
-/// Les paquets, dans l'ordre. `{F}` est l'adresse de `factorial`.
+/// The packets, in order. `{F}` is the address of `factorial`.
 const PACKETS: &[&str] = &[
     "qSupported:multiprocess+;swbreak+;hwbreak+;vContSupported+",
     "qXfer:features:read:target.xml:0,1000",
@@ -90,7 +90,7 @@ const PACKETS: &[&str] = &[
     "z0,{F},2",
     "z2,20000010,4",
     "vCont;s",
-    "inconnu",
+    "unknown",
     "D",
 ];
 

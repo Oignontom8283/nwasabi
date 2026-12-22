@@ -1,27 +1,27 @@
-// Recherche de valeurs dans la mémoire, à la manière de Cheat Engine : une première recherche garde les adresses dont la
-// valeur convient, puis chaque recherche suivante (valeur différente, « a changé », « a augmenté »…) retire celles qui ne
-// conviennent plus, jusqu'à n'en garder que quelques-unes. Ce module ne touche ni à la page ni au module WebAssembly : la
-// lecture de la mémoire lui est donnée (`MemoryReader`), ce qui permet de le tester seul.
+// Searching for values in memory, Cheat Engine style: a first search keeps the addresses whose
+// value matches, then each following search (different value, "changed", "increased"...) removes those that no
+// longer match, until only a few are left. This module touches neither the page nor the WebAssembly module: memory
+// reading is given to it (`MemoryReader`), which lets it be tested alone.
 
-/** Les types de valeur qu'on sait chercher. */
+/** The value types we can search for. */
 export type ScanType = "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "f32" | "f64";
 
 export const SCAN_TYPES: readonly ScanType[] = ["u8", "i8", "u16", "i16", "u32", "i32", "f32", "f64"];
 
-/** Taille en octets de chaque type. */
+/** Size in bytes of each type. */
 export const SIZE: Record<ScanType, number> = { u8: 1, i8: 1, u16: 2, i16: 2, u32: 4, i32: 4, f32: 4, f64: 8 };
 
 const isFloat = (type: ScanType): boolean => type === "f32" || type === "f64";
 
-/** Ce qu'on compare. `unknown` n'existe qu'à la première recherche : on garde toutes les adresses. */
+/** What is compared. `unknown` exists only for the first search: all addresses are kept. */
 export type Compare = "exact" | "greater" | "less" | "between" | "changed" | "unchanged" | "increased" | "decreased" | "unknown";
 
-/** Les comparaisons qui ont besoin d'une valeur saisie, d'une ou de deux valeurs. */
+/** The comparisons that need a typed value, one or two values. */
 export const NEEDS_VALUE: ReadonlySet<Compare> = new Set(["exact", "greater", "less", "between"]);
-/** Les comparaisons à la valeur précédente, qui n'ont de sens qu'à partir de la deuxième recherche. */
+/** The comparisons with the previous value, which only make sense from the second search on. */
 export const NEEDS_PREVIOUS: ReadonlySet<Compare> = new Set(["changed", "unchanged", "increased", "decreased"]);
 
-/** Lit la valeur de ce type à `offset` (little-endian, comme le processeur). */
+/** Reads the value of this type at `offset` (little-endian, like the processor). */
 export function decode(view: DataView, offset: number, type: ScanType): number {
   switch (type) {
     case "u8":
@@ -43,7 +43,7 @@ export function decode(view: DataView, offset: number, type: ScanType): number {
   }
 }
 
-/** Les octets d'une valeur (le contraire de `decode`). */
+/** The bytes of a value (the opposite of `decode`). */
 export function encode(value: number, type: ScanType): Uint8Array {
   const bytes = new Uint8Array(SIZE[type]);
   const view = new DataView(bytes.buffer);
@@ -85,7 +85,7 @@ const RANGE: Record<Exclude<ScanType, "f32" | "f64">, [number, number]> = {
   i32: [-0x8000_0000, 0x7fff_ffff],
 };
 
-/** Lit une valeur saisie (décimal, ou `0x…` pour un entier). `null` si elle n'est pas valable pour ce type. */
+/** Reads a typed value (decimal, or `0x…` for an integer). `null` if it is not valid for this type. */
 export function parseValue(text: string, type: ScanType): number | null {
   const t = text.trim().replace(",", ".");
   if (t === "") return null;
@@ -98,24 +98,24 @@ export function parseValue(text: string, type: ScanType): number | null {
   return Number.isInteger(value) && value >= low && value <= high ? value : null;
 }
 
-/** La valeur écrite pour l'affichage : les flottants sont arrondis à 7 chiffres significatifs. */
+/** The value written for display: floats are rounded to 7 significant digits. */
 export function formatValue(value: number, type: ScanType): string {
   return isFloat(type) ? String(Number(value.toPrecision(type === "f32" ? 7 : 15))) : String(value);
 }
 
-/** Deux flottants sont égaux à un millionième près : `0.1` saisi retrouve le `0.1` d'un flottant 32 bits. */
+/** Two floats are equal to within one millionth: a typed `0.1` finds the `0.1` of a 32-bit float. */
 const near = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(1e-6, Math.abs(b) * 1e-6);
 
 export interface Criteria {
   compare: Compare;
   type: ScanType;
-  /** Valeur saisie (`exact`, `greater`, `less`, début de `between`). */
+  /** Typed value (`exact`, `greater`, `less`, start of `between`). */
   a?: number;
-  /** Fin de `between`. */
+  /** End of `between`. */
   b?: number;
 }
 
-/** `value` convient-elle ? `previous` est la valeur de la recherche précédente (absente à la première). */
+/** Does `value` match? `previous` is the value of the previous search (absent at the first one). */
 export function matches(criteria: Criteria, value: number, previous?: number): boolean {
   if (Number.isNaN(value)) return false;
   const float = isFloat(criteria.type);
@@ -142,25 +142,25 @@ export function matches(criteria: Criteria, value: number, previous?: number): b
   }
 }
 
-/** Une zone de mémoire à parcourir. */
+/** A memory area to scan. */
 export interface ScanRegion {
   base: number;
   size: number;
 }
 
-/** Lit `length` octets à `address` ; `null` si la lecture échoue. */
+/** Reads `length` bytes at `address`; `null` if the read fails. */
 export type MemoryReader = (address: number, length: number) => Promise<Uint8Array | null>;
 
-/** Octets lus d'un coup : une lecture par tranche, pas une par adresse. */
+/** Bytes read at once: one read per chunk, not one per address. */
 const CHUNK = 1 << 16;
 
-/** Les adresses qui conviennent, avec leur valeur actuelle et celle de la recherche d'avant. */
+/** The matching addresses, with their current value and the one from the previous search. */
 export class Scan {
   addresses: number[] = [];
   values: number[] = [];
   previous: number[] = [];
   type: ScanType = "u32";
-  /** Plus de cases qu'on ne veut en garder : la recherche s'est arrêtée. */
+  /** More cells than we want to keep: the search stopped. */
   truncated = false;
 
   constructor(private readonly limit = 4_000_000) {}
@@ -169,7 +169,7 @@ export class Scan {
     return this.addresses.length;
   }
 
-  /** Première recherche, dans ces zones. `aligned` : seulement aux adresses multiples de la taille du type. */
+  /** First search, in these areas. `aligned`: only at addresses that are multiples of the type's size. */
   async first(regions: readonly ScanRegion[], read: MemoryReader, criteria: Criteria, aligned = true): Promise<void> {
     this.addresses = [];
     this.values = [];
@@ -199,7 +199,7 @@ export class Scan {
     }
   }
 
-  /** Recherche suivante : relit les adresses gardées et ne garde que celles dont la nouvelle valeur convient. */
+  /** Next search: reads the kept addresses again and keeps only those whose new value matches. */
   async next(read: MemoryReader, criteria: Criteria): Promise<void> {
     const size = SIZE[this.type];
     const addresses: number[] = [];
@@ -232,14 +232,14 @@ export class Scan {
   }
 }
 
-// ---- valeurs saisies pour être écrites en mémoire ------------------------------------------------------
+// ---- typed values to be written to memory ------------------------------------------------------
 
-/** Comment un nombre est saisi : en décimal, ou en hexadécimal (les octets bruts, pour un flottant aussi). */
+/** How a number is typed: in decimal, or in hexadecimal (the raw bytes, for a float too). */
 export type Base = "dec" | "hex";
 
 /**
- * Les octets à écrire en mémoire pour la valeur saisie, dans l'ordre où ils s'écrivent (`bigEndian` : octet de poids fort
- * d'abord). `null` si la saisie n'est pas valable pour ce type : hors limites, ou plus de chiffres que d'octets.
+ * The bytes to write to memory for the typed value, in the order they are written (`bigEndian`: most significant byte
+ * first). `null` if the input is not valid for this type: out of range, or more digits than bytes.
  */
 export function valueBytes(type: ScanType, base: Base, text: string, bigEndian = false): Uint8Array | null {
   const size = SIZE[type];
@@ -252,13 +252,13 @@ export function valueBytes(type: ScanType, base: Base, text: string, bigEndian =
     const digits = text.trim().replace(/^0x/i, "").replace(/[\s_]/g, "");
     if (!/^[0-9a-f]+$/i.test(digits) || digits.length > size * 2) return null;
     const padded = digits.padStart(size * 2, "0");
-    // Le texte s'écrit poids fort d'abord ; la mémoire du processeur range le poids faible en premier.
+    // The text is written most significant first; the processor's memory stores the least significant first.
     little = Uint8Array.from({ length: size }, (_, i) => Number.parseInt(padded.slice(padded.length - 2 * (i + 1), padded.length - 2 * i), 16));
   }
   return bigEndian ? little.reverse() : little;
 }
 
-/** `pattern` répété (et coupé) pour couvrir exactement `length` octets. */
+/** `pattern` repeated (and cut) to cover exactly `length` bytes. */
 export function tile(pattern: Uint8Array, length: number): Uint8Array {
   const out = new Uint8Array(length);
   for (let i = 0; i < length; i++) out[i] = pattern[i % pattern.length] as number;

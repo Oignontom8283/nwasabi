@@ -1,5 +1,5 @@
-//! Cœur de l'édition de liens : symboles, suppression des sections inutiles, placement,
-//! relocations et assemblage de l'image.
+//! Core of the linker: symbols, removal of unused sections, placement,
+//! relocations and assembly of the image.
 
 use std::collections::{HashMap, HashSet};
 
@@ -14,16 +14,16 @@ use crate::elf::{
     SymbolBind, SymbolKind, SymbolSection,
 };
 
-/// Un objet ELF en entrée de l'édition de liens.
+/// An ELF object given as input to the linker.
 pub(super) struct Obj<'a> {
     pub origin: Origin,
     pub elf: ElfObject<'a>,
 }
 
-/// (indice de l'objet, indice de la section)
+/// (object index, section index)
 type SecId = (usize, usize);
 
-/// (indice de l'objet, indice du symbole)
+/// (object index, symbol index)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct SymRef {
     obj: usize,
@@ -36,7 +36,7 @@ const API_LEVEL_SECTION: &str = ".rodata.eadk_api_level";
 const NAME_SECTION: &str = ".rodata.eadk_app_name";
 const ICON_SECTION: &str = ".rodata.eadk_app_icon";
 
-/// Symboles que le « script de link » définit lui-même.
+/// Symbols that the linker script defines itself.
 const LINKER_SYMBOLS: [&str; 9] = [
     ls::TRAMPOLINE,
     ls::HEAP_START,
@@ -49,22 +49,22 @@ const LINKER_SYMBOLS: [&str; 9] = [
     ls::APP_END,
 ];
 
-// === 1. Résolution des symboles ===
+// === 1. Symbol resolution ===
 
-/// Comment un symbole utilisé par une relocation se résout.
+/// How a symbol used by a relocation is resolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Resolved {
-    /// Défini dans un objet (celui qui l'utilise ou un autre).
+    /// Defined in an object (the one that uses it or another).
     Def(SymRef),
-    /// Défini par l'éditeur de liens (adresses de `.data`, du tas…).
+    /// Defined by the linker (addresses of `.data`, of the heap...).
     Linker,
-    /// Faible et défini nulle part : vaut 0.
+    /// Weak and defined nowhere: is 0.
     UndefinedWeak,
-    /// Défini nulle part : erreur si quelqu'un l'utilise vraiment.
+    /// Defined nowhere: an error if anyone really uses it.
     Undefined,
 }
 
-/// Force d'une définition : un symbole fort l'emporte sur un faible, qui l'emporte sur un commun.
+/// Strength of a definition: a strong symbol wins over a weak one, which wins over a common one.
 fn rank(sym: &Symbol) -> u8 {
     match (sym.section, sym.bind) {
         (SymbolSection::Common, _) => 0,
@@ -73,8 +73,8 @@ fn rank(sym: &Symbol) -> u8 {
     }
 }
 
-/// Table des définitions globales. À force égale, la première définition gagne
-/// (équivalent de `--allow-multiple-definition`).
+/// Table of global definitions. With equal strength, the first definition wins
+/// (equivalent of `--allow-multiple-definition`).
 fn build_globals<'a>(objects: &'a [Obj<'_>]) -> HashMap<&'a str, SymRef> {
     let mut globals: HashMap<&str, SymRef> = HashMap::new();
     for (o, obj) in objects.iter().enumerate() {
@@ -123,13 +123,13 @@ fn resolve(objects: &[Obj<'_>], globals: &HashMap<&str, SymRef>, r: SymRef) -> R
     }
 }
 
-// === 2. Suppression des sections inutiles ===
+// === 2. Removal of unused sections ===
 
-/// Résultat de la recherche des sections utiles.
+/// Result of the search for useful sections.
 struct Reachability {
-    /// `live[o][s]` vaut vrai pour les sections à garder.
+    /// `live[o][s]` is true for the sections to keep.
     live: Vec<Vec<bool>>,
-    /// Variables communes (`COMMON`) réellement utilisées, par nom.
+    /// Common variables (`COMMON`) actually used, by name.
     commons: HashSet<String>,
 }
 
@@ -143,7 +143,7 @@ impl Context<'_, '_> {
         resolve(self.objects, &self.globals, r)
     }
 
-    /// Marque `start` et tout ce qu'elle référence.
+    /// Marks `start` and everything it references.
     fn mark(&self, reach: &mut Reachability, start: SecId) {
         let mut pending = vec![start];
         while let Some((o, s)) = pending.pop() {
@@ -151,8 +151,8 @@ impl Context<'_, '_> {
                 continue;
             }
             reach.live[o][s] = true;
-            // Les relocations « NONE » ne changent rien au contenu mais comptent comme des
-            // dépendances (c'est ainsi qu'une table d'exceptions retient sa routine).
+            // `NONE` relocations change nothing in the content but count as
+            // dependencies (this is how an exception table keeps its routine).
             for reloc in self.objects[o].elf.relocations(s) {
                 let target = SymRef {
                     obj: o,
@@ -184,9 +184,9 @@ impl Context<'_, '_> {
         for &root in roots {
             self.mark(&mut reach, root);
         }
-        // Les tables de déroulement (`.ARM.exidx`) sont gardées avec le code qu'elles décrivent :
-        // elles désignent des routines (`__aeabi_unwind_cpp_pr0`…) que l'éditeur de liens officiel
-        // conserve donc aussi. Les tables elles-mêmes ne sont pas placées (voir `classify`).
+        // The unwind tables (`.ARM.exidx`) are kept with the code they describe:
+        // they point to routines (`__aeabi_unwind_cpp_pr0`...) that the official linker
+        // therefore keeps too. The tables themselves are not placed (see `classify`).
         loop {
             let mut changed = false;
             for (o, obj) in self.objects.iter().enumerate() {
@@ -211,9 +211,9 @@ impl Context<'_, '_> {
     }
 }
 
-// === 3. Placement en flash et en RAM ===
+// === 3. Placement in flash and RAM ===
 
-/// Où une section de l'image va.
+/// Where a section of the image goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Class {
     ApiLevel,
@@ -237,8 +237,8 @@ impl Class {
     }
 }
 
-/// Famille d'une section d'après son nom, comme le ferait un script de link :
-/// `.text` et `.text.*` vont dans le code, `.rodata*` dans les constantes, etc.
+/// Family of a section from its name, as a linker script would do:
+/// `.text` and `.text.*` go to the code, `.rodata*` to the constants, etc.
 fn named_class(name: &str) -> Option<(Class, u8)> {
     for (class, base) in [
         (Class::Text, ".text"),
@@ -259,16 +259,16 @@ fn named_class(name: &str) -> Option<(Class, u8)> {
     None
 }
 
-/// Classe et rang d'une section ; `None` pour une section qui n'occupe pas de mémoire.
+/// Class and rank of a section; `None` for a section that takes no memory.
 ///
-/// Le rang reproduit l'ordre du script de link : d'abord les sections nommées exactement
-/// `.text`, puis `.text.*`, puis les autres sections de même nature (« orphelines »).
+/// The rank reproduces the linker script order: first the sections named exactly
+/// `.text`, then `.text.*`, then the other sections of the same kind (orphans).
 fn classify(section: &Section) -> Result<Option<(Class, u8)>, LinkError> {
     if !section.is_alloc() {
         return Ok(None);
     }
     if section.flags & SHF_TLS != 0 {
-        return Err(LinkError::Unsupported("sections locales aux threads (TLS)"));
+        return Err(LinkError::Unsupported("thread-local sections (TLS)"));
     }
     let special = match section.name.as_str() {
         API_LEVEL_SECTION => Some(Class::ApiLevel),
@@ -279,8 +279,8 @@ fn classify(section: &Section) -> Result<Option<(Class, u8)>, LinkError> {
     if let Some(class) = special {
         return Ok(Some((class, 0)));
     }
-    // Tables de déroulement de la pile (exceptions C++) : l'éditeur de liens officiel les construit
-    // mais personne ne les lit sur Epsilon ; elles ne sont pas placées.
+    // Stack unwind tables (C++ exceptions): the official linker builds them
+    // but nobody reads them on Epsilon; they are not placed.
     if section.kind == SHT_ARM_EXIDX || section.name.starts_with(".ARM.extab") {
         return Ok(None);
     }
@@ -306,22 +306,22 @@ fn align_up(value: u64, alignment: u32) -> u64 {
 
 #[derive(Debug, Clone, Copy)]
 struct Placement {
-    /// Adresse d'exécution.
+    /// Run-time address.
     vma: u32,
-    /// Adresse de la copie en flash (absente pour `.bss`).
+    /// Address of the copy in flash (none for `.bss`).
     flash: Option<u32>,
     class: Class,
 }
 
-/// Résultat du placement.
+/// Result of the placement.
 struct Layout {
     placements: HashMap<SecId, Placement>,
-    /// Valeurs des symboles définis par l'éditeur de liens.
+    /// Values of the symbols defined by the linker.
     symbols: HashMap<&'static str, u32>,
-    /// Adresse des variables communes.
+    /// Address of the common variables.
     commons: HashMap<String, u32>,
     sections: Vec<PlacedSection>,
-    /// Longueur de l'image en flash, en octets depuis `flash_start`.
+    /// Length of the image in flash, in bytes from `flash_start`.
     image_len: u32,
     app_end: u32,
     data: DataSegment,
@@ -338,9 +338,9 @@ impl Placer<'_, '_> {
         &self.objects[o].elf.sections[s]
     }
 
-    /// Place des sections à la suite, à partir de `cursor`. L'ensemble démarre à l'alignement le
-    /// plus exigeant de ses membres (au moins `min_align`) ; chaque section respecte le sien.
-    /// Renvoie l'adresse de chacune, en laissant `cursor` à la fin ; ne fait rien s'il n'y en a pas.
+    /// Places sections one after another, starting at `cursor`. The group starts at the
+    /// strictest alignment of its members (at least `min_align`); each section keeps its own.
+    /// Returns the address of each one, leaving `cursor` at the end; does nothing if there are none.
     fn place(&self, cursor: &mut u64, ids: &[SecId], min_align: u32) -> Vec<u64> {
         if ids.is_empty() {
             return Vec::new();
@@ -369,7 +369,7 @@ impl Placer<'_, '_> {
 }
 
 fn to_u32(value: u64) -> u32 {
-    u32::try_from(value).expect("adresse vérifiée contre la taille des zones")
+    u32::try_from(value).expect("address checked against the size of the areas")
 }
 
 fn layout(
@@ -377,7 +377,7 @@ fn layout(
     reach: &Reachability,
     params: &LayoutParams,
 ) -> Result<Layout, LinkError> {
-    // Sections vivantes, classées puis triées dans l'ordre du script de link.
+    // Live sections, classified then sorted in linker script order.
     let mut groups: HashMap<Class, Vec<(u8, SecId)>> = HashMap::new();
     for (o, obj) in objects.iter().enumerate() {
         for (s, section) in obj.elf.sections.iter().enumerate() {
@@ -434,7 +434,7 @@ fn layout(
         });
     };
 
-    // En-tête d'application : 32 octets, dont le niveau d'API (4 octets) juste après le magic.
+    // Application header: 32 bytes, including the API level (4 bytes) right after the magic.
     let [api_id] = api[..] else {
         return Err(match api.first() {
             None => LinkError::MissingSection(API_LEVEL_SECTION),
@@ -470,7 +470,7 @@ fn layout(
             record(&mut placements, &mut sections, id, class, at, Some(at));
         }
     }
-    // Code puis constantes : tout est chargé depuis la flash.
+    // Code then constants: everything is loaded from flash.
     let mut app_end = flash_cursor;
     for (class, ids) in [(Class::Text, &text), (Class::Rodata, &rodata)] {
         let addresses = placer.place(&mut flash_cursor, ids, 1);
@@ -483,10 +483,10 @@ fn layout(
     }
     image_end = image_end.max(flash_cursor);
 
-    // .data : exécuté en RAM, copie initiale en flash juste après le reste.
+    // .data: runs in RAM, initial copy in flash right after the rest.
     let data_align = placer.group_align(&data, 4);
-    // La copie initiale suit directement le reste, sans alignement (comme `AT>FLASH` du script de
-    // link) : `_start` la copie octet par octet.
+    // The initial copy follows the rest directly, without alignment (like `AT>FLASH` in the linker
+    // script): `_start` copies it byte by byte.
     let data_flash = flash_cursor;
     let data_ram = align_up(u64::from(params.ram_start), data_align);
     let mut ram_cursor = data_ram;
@@ -507,7 +507,7 @@ fn layout(
         image_end = image_end.max(data_flash + data_size);
     }
 
-    // .bss puis variables communes : en RAM seulement.
+    // .bss then common variables: in RAM only.
     let bss_align = placer.group_align(&bss, 4);
     let bss_start = align_up(data_end, bss_align);
     ram_cursor = bss_start;
@@ -515,11 +515,11 @@ fn layout(
     for (&id, &at) in bss.iter().zip(&addresses) {
         record(&mut placements, &mut sections, id, Class::Bss, at, None);
     }
-    // Le script de link ne prévoit pas `COMMON` : ces variables sont placées après `.bss`, donc hors
-    // de la zone que `_start` met à zéro (comportement observé de l'outil officiel).
+    // The linker script has no `COMMON`: these variables are placed after `.bss`, so outside
+    // the area that `_start` zeroes (observed behavior of the official tool).
     let bss_end = ram_cursor;
     let mut commons: HashMap<String, u32> = HashMap::new();
-    let mut common_defs: Vec<(&str, u32, u32, Origin)> = Vec::new(); // nom, taille, alignement, origine
+    let mut common_defs: Vec<(&str, u32, u32, Origin)> = Vec::new(); // name, size, alignment, origin
     for obj in objects {
         for sym in &obj.elf.symbols {
             if sym.section == SymbolSection::Common && reach.commons.contains(&sym.name) {
@@ -549,7 +549,7 @@ fn layout(
     }
     let commons_end = ram_cursor;
 
-    // Vérifications de capacité.
+    // Capacity checks.
     if image_end > params.flash_end() {
         return Err(LinkError::FlashOverflow {
             needed: image_end - flash_start,
@@ -599,9 +599,9 @@ fn layout(
     })
 }
 
-// === 4. Relocations et assemblage de l'image ===
+// === 4. Relocations and assembly of the image ===
 
-/// Nom lisible d'un symbole pour un message d'erreur (un symbole de section n'a pas de nom).
+/// Readable name of a symbol for an error message (a section symbol has no name).
 fn display_name(objects: &[Obj<'_>], r: SymRef) -> String {
     let sym = &objects[r.obj].elf.symbols[r.index];
     match (sym.name.as_str(), sym.section) {
@@ -616,7 +616,7 @@ struct Linked<'a, 'b> {
 }
 
 impl Linked<'_, '_> {
-    /// Adresse et nature de ce que vise une relocation, vue depuis la section `from`.
+    /// Address and kind of what a relocation targets, seen from section `from`.
     fn target(&self, from: SecId, r: SymRef) -> Result<Target, LinkError> {
         let objects = self.ctx.objects;
         let referenced_from = || objects[from.0].elf.sections[from.1].name.clone();
@@ -672,14 +672,14 @@ impl Linked<'_, '_> {
     }
 }
 
-/// Lie les objets : suppression des sections inutiles, placement, relocations, en-tête.
+/// Links the objects: removal of unused sections, placement, relocations, header.
 pub(super) fn run(objects: &[Obj<'_>], params: &LayoutParams) -> Result<LinkedApp, LinkError> {
     let ctx = Context {
         objects,
         globals: build_globals(objects),
     };
 
-    // Racines : le point d'entrée `_start` et les trois sections que l'en-tête d'application lit.
+    // Roots: the entry point `_start` and the three sections the application header reads.
     let mut roots: Vec<SecId> = Vec::new();
     let start = ctx.globals.get("_start").copied();
     match start.and_then(|r| match objects[r.obj].elf.symbols[r.index].section {
@@ -706,7 +706,7 @@ pub(super) fn run(objects: &[Obj<'_>], params: &LayoutParams) -> Result<LinkedAp
         layout: &layout,
     };
 
-    // Image de la flash : on y recopie le contenu de chaque section placée, relocations appliquées.
+    // Flash image: the content of each placed section is copied into it, relocations applied.
     let mut image = vec![0u8; layout.image_len as usize];
     for (&(o, s), placement) in &layout.placements {
         let elf = &objects[o].elf;
@@ -738,8 +738,8 @@ pub(super) fn run(objects: &[Obj<'_>], params: &LayoutParams) -> Result<LinkedAp
         image[start..start + bytes.len()].copy_from_slice(&bytes);
     }
 
-    // En-tête d'application (32 octets) : magic, niveau d'API, décalages, taille, magic.
-    let start_ref = start.expect("_start vérifié plus haut");
+    // Application header (32 bytes): magic, API level, offsets, size, magic.
+    let start_ref = start.expect("_start checked above");
     let entry = linked.target(roots[0], start_ref)?.address;
     let first_of = |class: Class| -> SecId {
         layout
@@ -749,7 +749,7 @@ pub(super) fn run(objects: &[Obj<'_>], params: &LayoutParams) -> Result<LinkedAp
             .map(|(&id, p)| (p.vma, id))
             .min()
             .map(|(_, id)| id)
-            .expect("section d'en-tête vérifiée par le placement")
+            .expect("header section checked by the placement")
     };
     let offset_in_flash = |address: u32| address - params.flash_start;
     let name_id = first_of(Class::Name);
@@ -757,11 +757,11 @@ pub(super) fn run(objects: &[Obj<'_>], params: &LayoutParams) -> Result<LinkedAp
     let header: [u32; 8] = {
         let mut words = [0u32; 8];
         words[0] = MAGIC;
-        words[1] = u32::from_le_bytes(image[4..8].try_into().expect("4 octets"));
+        words[1] = u32::from_le_bytes(image[4..8].try_into().expect("4 bytes"));
         words[2] = offset_in_flash(layout.placements[&name_id].vma);
         words[3] = objects[icon_id.0].elf.sections[icon_id.1].size;
         words[4] = offset_in_flash(layout.placements[&icon_id].vma);
-        // Le script de link GNU lit l'adresse de `_start` sans son bit Thumb : décalage pair.
+        // The GNU linker script reads the address of `_start` without its Thumb bit: even offset.
         words[5] = offset_in_flash(entry & !1);
         words[6] = offset_in_flash(layout.app_end);
         words[7] = MAGIC;
@@ -773,7 +773,7 @@ pub(super) fn run(objects: &[Obj<'_>], params: &LayoutParams) -> Result<LinkedAp
         }
     }
 
-    // Informations lisibles : nom, icône, symboles.
+    // Readable information: name, icon, symbols.
     let name_bytes = objects[name_id.0].elf.section_data(name_id.1);
     let name_end = name_bytes
         .iter()
@@ -812,8 +812,8 @@ pub(super) fn run(objects: &[Obj<'_>], params: &LayoutParams) -> Result<LinkedAp
         }
     }
 
-    // Le système retrouve l'application suivante d'après la taille de l'en-tête ; l'outil de
-    // flashage place la suivante d'après la taille réelle de l'image. Si elles diffèrent, avertir.
+    // The system finds the next application from the header size; the flashing tool
+    // places the next one from the real size of the image. If they differ, warn.
     let mut warnings = Vec::new();
     let system_next = align_up(u64::from(offset_in_flash(layout.app_end)), APP_SECTOR_SIZE);
     let len = u64::from(layout.image_len);
@@ -846,12 +846,12 @@ pub(super) fn run(objects: &[Obj<'_>], params: &LayoutParams) -> Result<LinkedAp
     })
 }
 
-/// Les sections `.debug_*` des objets de l'application, avec leurs relocations appliquées.
+/// The `.debug_*` sections of the application's objects, with their relocations applied.
 ///
-/// Ces sections ne vont pas dans l'image : elles n'ont pas d'adresse. Une relocation qui vise du code
-/// reçoit son adresse définitive ; une qui vise une autre section de débogage vaut un décalage dans
-/// cette section ; une qui vise du code supprimé à l'édition de liens vaut 0 (le lecteur DWARF ignore
-/// alors la fonction). Le bit Thumb des fonctions n'est pas ajouté : DWARF donne des adresses paires.
+/// These sections do not go in the image: they have no address. A relocation that targets code
+/// gets its final address; one that targets another debug section is an offset in
+/// that section; one that targets code removed at link time is 0 (the DWARF reader then
+/// ignores the function). The Thumb bit of functions is not added: DWARF gives even addresses.
 fn debug_sections(objects: &[Obj<'_>], layout: &Layout) -> Vec<DebugSection> {
     let mut out: Vec<DebugSection> = Vec::new();
     for (o, obj) in objects.iter().enumerate() {
@@ -868,7 +868,7 @@ fn debug_sections(objects: &[Obj<'_>], layout: &Layout) -> Vec<DebugSection> {
                 let Some(sym) = elf.symbols.get(reloc.symbol as usize) else {
                     continue;
                 };
-                // `discarded` : le code visé a été supprimé à l'édition de liens.
+                // `discarded`: the targeted code was removed at link time.
                 let (base, discarded) = match sym.section {
                     SymbolSection::Absolute => (sym.value, false),
                     SymbolSection::Section(target) => {
@@ -887,12 +887,12 @@ fn debug_sections(objects: &[Obj<'_>], layout: &Layout) -> Vec<DebugSection> {
                 let Some(slot) = bytes.get_mut(at..at + 4) else {
                     continue;
                 };
-                let addend = u32::from_le_bytes(slot.try_into().expect("4 octets"));
+                let addend = u32::from_le_bytes(slot.try_into().expect("4 bytes"));
                 let value = match reloc.kind {
                     R_ARM_ABS32 | R_ARM_TARGET1 => base.wrapping_add(addend),
                     _ => continue,
                 };
-                // Le code supprimé reste à zéro ; une adresse de fonction Thumb ne porte pas son bit 0.
+                // Removed code stays at zero; a Thumb function address does not carry its bit 0.
                 let value = if discarded {
                     0
                 } else {
@@ -900,7 +900,7 @@ fn debug_sections(objects: &[Obj<'_>], layout: &Layout) -> Vec<DebugSection> {
                 };
                 slot.copy_from_slice(&value.to_le_bytes());
             }
-            // Plusieurs objets : on les met bout à bout (les décalages ne sont valables que pour un seul objet de l'application).
+            // Several objects: they are concatenated (offsets are only valid for a single application object).
             match out.iter_mut().find(|d| d.name == section.name) {
                 Some(existing) => existing.data.extend_from_slice(&bytes),
                 None => out.push(DebugSection {

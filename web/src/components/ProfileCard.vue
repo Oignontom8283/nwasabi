@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Profil d'exécution : l'émulateur relève régulièrement l'instruction en cours ; les fonctions et adresses qui reviennent le
-// plus souvent sont celles où l'application passe son temps.
+// Execution profile: the emulator regularly samples the current instruction; the functions and addresses that come up
+// most often are those where the application spends its time.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";

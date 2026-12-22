@@ -1,7 +1,7 @@
-//! Empreinte CRC-32 (polynôme IEEE 802.3, comme zlib) : résume l'écran et les images dans les
-//! références de test. L'encodage en image (PNG…) est l'affaire de l'hôte, pas du cœur.
+//! CRC-32 checksum (IEEE 802.3 polynomial, as in zlib): summarizes the screen and the frames in the
+//! test references. Encoding as an image (PNG...) is the host's job, not the core's.
 
-/// CRC-32 (polynôme IEEE 802.3, comme zlib).
+/// CRC-32 (IEEE 802.3 polynomial, as in zlib).
 pub fn crc32(data: &[u8]) -> u32 {
     crc32fast::hash(data)
 }

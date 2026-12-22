@@ -1,4 +1,4 @@
-//! Vues « mémoire en direct » : utilisation de la pile et du tas, points d'observation, changements.
+//! "Live memory" views: stack and heap usage, watchpoints, changes.
 
 mod support;
 
@@ -25,11 +25,11 @@ fn stack_usage_grows_below_the_initial_stack_pointer() {
     assert_eq!(
         emu.usage().unwrap().stack_low_water,
         None,
-        "rien n'a été écrit"
+        "nothing was written"
     );
     emu.run(2_000_000);
     let usage = emu.usage().unwrap();
-    let low = usage.stack_low_water.expect("la pile a servi");
+    let low = usage.stack_low_water.expect("the stack was used");
     assert!(
         low < usage.stack.end && low >= usage.stack.start,
         "{usage:?}"
@@ -42,13 +42,13 @@ fn a_stopping_watchpoint_interrupts_the_app_on_the_access() {
     let Some(mut emu) = start("storage-1.1.1") else {
         return;
     };
-    // L'application commence par vérifier le magic qui précède le tampon.
+    // The application starts by checking the magic that precedes the buffer.
     let buffer = emu.device.profile.storage_address;
     let id = emu.device.memory.watch(buffer, 4, WatchKind::Read, true);
     let stop = loop {
         match emu.run(5_000_000) {
             RunStop::Frame | RunStop::Sleep { .. } | RunStop::Budget => {
-                assert!(emu.cpu.cycles < 50_000_000, "aucun accès au magic");
+                assert!(emu.cpu.cycles < 50_000_000, "no access to the magic");
             }
             other => break other,
         }
@@ -57,12 +57,12 @@ fn a_stopping_watchpoint_interrupts_the_app_on_the_access() {
         RunStop::Watchpoint(hit) => {
             assert_eq!(hit.id, id);
             assert!(!hit.write);
-            assert_ne!(hit.pc, 0, "l'instruction qui a lu est connue");
+            assert_ne!(hit.pc, 0, "the instruction that read is known");
             assert!(hit.address >= buffer && hit.address < buffer + 4);
         }
-        other => panic!("arrêt inattendu : {other:?}"),
+        other => panic!("unexpected stop: {other:?}"),
     }
-    // L'application peut reprendre.
+    // The application can resume.
     emu.device.memory.unwatch(id);
     assert!(matches!(
         emu.run(100_000),
@@ -78,6 +78,6 @@ fn changes_since_follows_what_the_app_draws_and_stores() {
     let cursor = emu.device.memory.change_cursor();
     emu.run(2_000_000);
     let ranges = emu.device.memory.changes_since(cursor);
-    assert!(!ranges.is_empty(), "l'application écrit en RAM");
+    assert!(!ranges.is_empty(), "the application writes to RAM");
     assert!(ranges.iter().all(|r| r.start >= 0x2000_0000));
 }

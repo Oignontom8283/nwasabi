@@ -1,18 +1,18 @@
-//! Registres de faute du Cortex-M7 (bloc de contrôle du système, SCB), simulés.
+//! Cortex-M7 fault registers (System Control Block, SCB), simulated.
 //!
-//! nwasabi s'arrête quand l'application fait une faute au lieu d'exécuter un gestionnaire d'exception, mais il remplit les
-//! registres que le processeur réel remplirait : un débogueur qui les lit (par l'éditeur de mémoire, ou plus tard par GDB)
-//! voit un plantage ordinaire, avec la cause et l'adresse en cause.
+//! nwasabi stops when the app causes a fault instead of running an exception handler, but it fills in the
+//! registers that the real processor would fill in: a debugger that reads them (through the memory editor, or later through GDB)
+//! sees an ordinary crash, with the cause and the address involved.
 //!
-//! Les registres sont de la mémoire en lecture seule pour l'application (zone « scs » à `SCS_BASE`) ; seul l'hôte les écrit.
+//! The registers are read-only memory for the app (`scs` region at `SCS_BASE`); only the host writes them.
 
 use crate::cpu::{FaultKind, UsageFault};
 use crate::emulator::Fault;
 use crate::memory::{Memory, MemoryError};
 
-/// Début de la zone simulée : l'espace de contrôle du système (SCS), dont le SCB occupe 0xe000ed00 et suivants.
+/// Start of the simulated region: the System Control Space (SCS), of which the SCB occupies 0xe000ed00 and following.
 pub const SCS_BASE: u32 = 0xe000_e000;
-/// Taille de la zone (une page ; les zones de mémoire sont alignées sur 4 Kio).
+/// Size of the region (one page; memory regions are aligned to 4 KiB).
 pub const SCS_SIZE: u32 = 0x1000;
 
 pub const CPUID: u32 = 0xe000_ed00;
@@ -24,10 +24,10 @@ pub const DFSR: u32 = 0xe000_ed30;
 pub const MMFAR: u32 = 0xe000_ed34;
 pub const BFAR: u32 = 0xe000_ed38;
 
-/// Cortex-M7 r1p0 : fabricant ARM (0x41), architecture ARMv7-M (0xF), partie 0xC27, révision 0.
+/// Cortex-M7 r1p0: implementer ARM (0x41), architecture ARMv7-M (0xF), part 0xC27, revision 0.
 const CPUID_VALUE: u32 = 0x411f_c270;
 
-// CFSR : MMFSR (bits 0 à 7), BFSR (8 à 15), UFSR (16 à 31).
+// CFSR: MMFSR (bits 0 to 7), BFSR (8 to 15), UFSR (16 to 31).
 const IACCVIOL: u32 = 1 << 0;
 const DACCVIOL: u32 = 1 << 1;
 const MMARVALID: u32 = 1 << 7;
@@ -37,14 +37,14 @@ const BFARVALID: u32 = 1 << 15;
 const UNDEFINSTR: u32 = 1 << 16;
 const INVSTATE: u32 = 1 << 17;
 const UNALIGNED: u32 = 1 << 24;
-/// HFSR : la faute a été « escaladée » en HardFault, faute de gestionnaire dédié.
+/// HFSR: the fault was "escalated" to a HardFault, for lack of a dedicated handler.
 const FORCED: u32 = 1 << 30;
-/// ICSR : numéro de l'exception active (3 : HardFault).
+/// ICSR: number of the active exception (3: HardFault).
 const HARDFAULT: u32 = 3;
-/// DFSR : instruction `bkpt`.
+/// DFSR: `bkpt` instruction.
 const DFSR_BKPT: u32 = 1 << 1;
 
-/// Valeurs de départ : seul l'identifiant n'est pas nul.
+/// Initial values: only the ID is non-zero.
 pub fn reset(memory: &mut Memory) -> Result<(), MemoryError> {
     memory.write_bytes(SCS_BASE, &[0; SCS_SIZE as usize])?;
     put(memory, CPUID, CPUID_VALUE)
@@ -58,8 +58,8 @@ fn put(memory: &mut Memory, address: u32, value: u32) -> Result<(), MemoryError>
     memory.write_bytes(address, &value.to_le_bytes())
 }
 
-/// Enregistre une faute de l'application. Les bits de CFSR, de HFSR et de DFSR se cumulent comme sur le processeur
-/// (ils ne s'effacent qu'à la relance de l'application). `pc` est l'instruction fautive.
+/// Records a fault of the app. The bits of CFSR, HFSR and DFSR accumulate as on the processor
+/// (they are only cleared when the app is restarted). `pc` is the faulting instruction.
 pub fn record(memory: &mut Memory, fault: &Fault, pc: u32) {
     let _ = record_inner(memory, fault, pc);
 }
@@ -67,7 +67,7 @@ pub fn record(memory: &mut Memory, fault: &Fault, pc: u32) {
 fn record_inner(memory: &mut Memory, fault: &Fault, pc: u32) -> Result<(), MemoryError> {
     let mut cfsr = 0;
     let mut dfsr = 0;
-    let mut address: Option<(u32, bool)> = None; // adresse, et vrai si c'est MMFAR (sinon BFAR)
+    let mut address: Option<(u32, bool)> = None; // address, and true if it is MMFAR (otherwise BFAR)
     match fault {
         Fault::Bus(bus) => {
             let fetch = !bus.write && bus.address & !1 == pc & !1;
@@ -93,7 +93,7 @@ fn record_inner(memory: &mut Memory, fault: &Fault, pc: u32) -> Result<(), Memor
             };
         }
         Fault::Breakpoint { .. } => dfsr |= DFSR_BKPT,
-        // Ni faute du processeur, ni registre à remplir.
+        // Neither a processor fault nor a register to fill in.
         Fault::WaitForInterrupt | Fault::UnknownSvc(_) => return Ok(()),
     }
     if cfsr != 0 {

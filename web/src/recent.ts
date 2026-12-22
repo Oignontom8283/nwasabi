@@ -1,5 +1,5 @@
-// Les dernières applications ouvertes, gardées dans le navigateur (IndexedDB) avec la même autorisation que les fichiers de la
-// calculatrice : elles sont proposées dans le menu pour les rouvrir sans retourner chercher le fichier.
+// The last applications opened, kept in the browser (IndexedDB) with the same permission as the calculator's files:
+// they are offered in the menu to reopen them without going back to find the file.
 
 import { reactive } from "vue";
 import { idbDelete, idbGet, idbSet } from "./idb.js";
@@ -13,17 +13,17 @@ interface Stored {
   at: number;
 }
 
-/** Ce que le menu affiche : le nom et la date d'ouverture. */
+/** What the menu shows: the name and the opening date. */
 export const recent = reactive({ items: [] as Array<{ name: string; at: number }> });
 
 const summary = (list: Stored[]) => list.map(({ name, at }) => ({ name, at }));
 
-/** Relit la liste conservée (au démarrage). */
+/** Reads the kept list again (at startup). */
 export async function refreshRecent(): Promise<void> {
   recent.items = summary((await idbGet<Stored[]>(KEY)) ?? []);
 }
 
-/** Retient une application ouverte (la plus récente en premier ; un même nom n'apparaît qu'une fois). */
+/** Remembers an opened application (most recent first; the same name appears only once). */
 export async function rememberApp(name: string, bytes: Uint8Array): Promise<void> {
   const list = ((await idbGet<Stored[]>(KEY)) ?? []).filter((item) => item.name !== name);
   list.unshift({ name, bytes, at: Date.now() });
@@ -31,7 +31,7 @@ export async function rememberApp(name: string, bytes: Uint8Array): Promise<void
   if (await idbSet(KEY, list)) recent.items = summary(list);
 }
 
-/** Le contenu d'une application récente, ou `null`. */
+/** The content of a recent application, or `null`. */
 export async function recentBytes(name: string): Promise<Uint8Array | null> {
   return ((await idbGet<Stored[]>(KEY)) ?? []).find((item) => item.name === name)?.bytes ?? null;
 }

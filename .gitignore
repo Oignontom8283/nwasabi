@@ -24,26 +24,26 @@ rustc-ice-*.txt
 
 local/
 
-# Ignorer tous les dossiers node_modules, dist et cache à n'importe quel niveau
+# Ignore all node_modules, dist and cache folders at any level
 **/node_modules/
 **/dist/
 **/cache/
 **/build/
 **/__pycache__/
 
-# Interface web : dépendances et site construit à la main (build.rs construit le sien dans target/).
+# Web interface: dependencies and site built by hand (build.rs builds its own in target/).
 example/js
 example/nwasabi.wasm
 
-# Site vitrine (docs/) : dépendances, sorties de VitePress, émulateur et logos copiés par `just docs-emulator`.
+# Showcase site (docs/): dependencies, VitePress outputs, emulator and logos copied by `just docs-emulator`.
 docs/public/emulator
 docs/public/logo.svg
 docs/public/logo-bordered.svg
 
-# Paquets npm : le module .wasm n'est copié que pour publier.
+# npm packages: the .wasm module is only copied when publishing.
 packages/wasm/nwasabi.wasm
 packages/wasm/LICENSE
 packages/wasm/LINKING-EXCEPTION
 
-# Fichiers de référence en attente de relecture (insta)
+# Reference files waiting for review (insta)
 *.snap.new

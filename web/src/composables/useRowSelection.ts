@@ -1,8 +1,8 @@
-// Sélection de lignes comme dans un explorateur de fichiers : clic, Ctrl + clic (ajoute ou retire), Maj + clic (plage), flèches (avec
-// Maj pour étendre), Ctrl + A, clic dans le vide (désélectionne) et rectangle tiré dans l'espace libre. Le rectangle ne démarre que sur
-// du vide (la barre libre d'une ligne ou le fond de la liste) : appuyer sur du texte garde la sélection de texte du navigateur, et
-// pendant un rectangle le navigateur ne sélectionne ni ne glisse rien. Une ligne est prise quand le rectangle touche l'un de ses
-// textes (ou l'une de ses icônes), pas quand il passe seulement dans sa largeur.
+// Row selection like in a file explorer: click, Ctrl + click (add or remove), Shift + click (range), arrows (with
+// Shift to extend), Ctrl + A, click on empty space (deselect) and rectangle drawn in free space. The rectangle starts only on
+// empty space (the free bar of a row or the list background): pressing on text keeps the browser's text selection, and
+// during a rectangle the browser selects and drags nothing. A row is picked when the rectangle touches one of its
+// texts (or one of its icons), not when it merely crosses its width.
 
 import { ref } from "vue";
 import type { Ref } from "vue";
@@ -10,29 +10,29 @@ import { intersectsAny, neighbour, rangeKeys, rectBetween } from "../selectionMa
 import type { Box } from "../selectionMath.js";
 
 export interface RowSelectionOptions<K extends string | number> {
-  /** La zone qui contient les lignes (elle défile, et le rectangle se dessine dedans). */
+  /** The area that contains the rows (it scrolls, and the rectangle is drawn inside it). */
   container: Ref<HTMLElement | null>;
-  /** Les clés des lignes, dans l'ordre affiché. */
+  /** The row keys, in displayed order. */
   keys: () => K[];
-  /** Attribut `data-…` qui porte la clé sur chaque ligne (ex. `data-addr`). */
+  /** `data-…` attribute that carries the key on each row (e.g. `data-addr`). */
   attribute: string;
-  /** Relit la clé depuis la valeur de l'attribut. */
+  /** Reads the key back from the attribute's value. */
   parse: (raw: string) => K;
 }
 
-/** Au-delà de cette distance (pixels), un appui sur du vide devient un rectangle ; en deçà, c'est un clic. */
+/** Beyond this distance (pixels), a press on empty space becomes a rectangle; below it, it is a click. */
 const THRESHOLD = 4;
 
 export function useRowSelection<K extends string | number>(options: RowSelectionOptions<K>) {
   const selected = ref(new Set<K>()) as Ref<Set<K>>;
   const band = ref<Box | null>(null);
-  /** La ligne de départ des plages (Maj + clic) et la ligne « active » des flèches. */
+  /** The starting row of ranges (Shift + click) and the "active" row of the arrows. */
   let anchor: K | null = null;
   const caret = ref<K | null>(null) as Ref<K | null>;
   let start: { x: number; y: number; id: number } | null = null;
   let base = new Set<K>();
   let moved = false;
-  /** L'appui a eu lieu sur le fond de la liste (pas sur une ligne). */
+  /** The press happened on the list background (not on a row). */
   let onBackground = false;
 
   const set = (keys: Iterable<K>) => (selected.value = new Set(keys));
@@ -43,7 +43,7 @@ export function useRowSelection<K extends string | number>(options: RowSelection
     anchor = caret.value = key;
   };
 
-  /** Un clic sur une ligne, avec ses touches modificatrices. */
+  /** A click on a row, with its modifier keys. */
   function click(key: K, event: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }) {
     if (event.ctrlKey || event.metaKey) {
       const next = new Set(selected.value);
@@ -55,7 +55,7 @@ export function useRowSelection<K extends string | number>(options: RowSelection
     caret.value = key;
   }
 
-  /** Flèche haut ou bas : déplace la ligne active ; avec `extend`, étend la sélection depuis le point de départ. Rend la nouvelle ligne. */
+  /** Up or down arrow: moves the active row; with `extend`, extends the selection from the starting point. Returns the new row. */
   function move(delta: number, extend: boolean): K | null {
     const next = neighbour(options.keys(), caret.value, delta);
     if (next === null) return null;
@@ -71,8 +71,8 @@ export function useRowSelection<K extends string | number>(options: RowSelection
   };
 
   /**
-   * Les boîtes du contenu d'une ligne : celles de ses textes, au plus près des lettres (pas la largeur de la colonne), et celles
-   * de ses éléments sans texte (une icône). Les éléments marqués `data-empty` (une barre qui remplit la ligne) ne comptent pas.
+   * The boxes of a row's content: those of its texts, as close to the letters as possible (not the column width), and those
+   * of its elements without text (an icon). Elements marked `data-empty` (a bar that fills the row) do not count.
    */
   function contentBoxes(row: HTMLElement, area: HTMLElement): Box[] {
     const boxes: Box[] = [];
@@ -93,12 +93,12 @@ export function useRowSelection<K extends string | number>(options: RowSelection
   function pointerDown(event: PointerEvent) {
     const area = options.container.value;
     if (!area || event.button !== 0 || !emptySpace(event.target, area)) return;
-    // Un rectangle de sélection n'est pas une sélection de texte : le navigateur ne doit pas commencer la sienne (ni la glisser).
+    // A selection rectangle is not a text selection: the browser must not start its own (nor drag it).
     event.preventDefault();
     getSelection()?.removeAllRanges();
     area.focus({ preventScroll: true });
     area.style.userSelect = "none";
-    // Le relâchement peut avoir lieu hors de la liste : on le suit sur la fenêtre pour toujours rendre la sélection de texte.
+    // The release may happen outside the list: we follow it on the window so the text selection is always given back.
     window.addEventListener("pointerup", pointerUp);
     window.addEventListener("pointercancel", pointerUp);
     onBackground = event.target === area;
@@ -133,16 +133,16 @@ export function useRowSelection<K extends string | number>(options: RowSelection
     window.removeEventListener("pointercancel", pointerUp);
     const area = options.container.value;
     if (area) area.style.userSelect = "";
-    // Comme dans un explorateur : un clic dans le vide, sans rectangle ni touche, désélectionne tout.
+    // Like in a file explorer: a click on empty space, with no rectangle or key, deselects everything.
     if (start && !moved && onBackground && !base.size) clear();
     start = null;
     band.value = null;
   }
 
-  /** Le navigateur veut glisser le texte sélectionné : une ligne ne se dépose nulle part, on l'en empêche. */
+  /** The browser wants to drag the selected text: a row is dropped nowhere, so we prevent it. */
   const dragStart = (event: Event) => event.preventDefault();
 
-  /** Après un rectangle, le « clic » qui suit ne doit pas refaire une sélection simple : à tester dans le gestionnaire de clic. */
+  /** After a rectangle, the following "click" must not trigger a simple selection: to test in the click handler. */
   const wasDrag = () => {
     const drag = moved;
     moved = false;

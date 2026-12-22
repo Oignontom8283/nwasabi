@@ -1,4 +1,4 @@
-//! Les formats `.nfs` (fichiers de la calculatrice) et `.nds` (état d'une émulation), vus par la session.
+//! The `.nfs` (calculator files) and `.nds` (emulation state) formats, as seen by the session.
 
 use nwasabi::json::{self, Value, ValueExt};
 use nwasabi::session::Session;
@@ -91,7 +91,7 @@ fn a_failed_nfs_import_changes_nothing() {
     let mut a = loaded("n0110", "integer");
     write(&mut a, "keep.py", "kept");
     let before = files(&mut a);
-    // Plus gros que le tampon : l'import échoue à la fin, et tout doit être défait.
+    // Bigger than the buffer: the import fails at the end, and everything must be undone.
     let big = json::base64_encode(&vec![b'x'; 40_000]);
     let doc = Value::object().with("nfs", 1).with(
         "files",
@@ -122,7 +122,7 @@ fn invalid_nfs_documents_are_refused_with_the_location() {
     assert!(try_doc(&mut a, json::parse(r#"{"nfs":2,"files":[]}"#).unwrap()).contains("version"));
     let e = try_doc(
         &mut a,
-        json::parse(r#"{"nfs":1,"files":[{"name":"a.py","content":"eA=="},{"name":"sans_extension","content":""}]}"#).unwrap(),
+        json::parse(r#"{"nfs":1,"files":[{"name":"a.py","content":"eA=="},{"name":"no_extension","content":""}]}"#).unwrap(),
     );
     assert!(e.contains("files[1]"), "{e}");
     let e = try_doc(
@@ -137,7 +137,7 @@ fn invalid_nfs_documents_are_refused_with_the_location() {
         )
         .unwrap(),
     );
-    assert!(e.contains("double"), "{e}");
+    assert!(e.contains("duplicate"), "{e}");
 }
 
 // ---- .nds --------------------------------------------------------------------------------------
@@ -170,10 +170,10 @@ fn a_dump_resumes_exactly_where_the_emulation_stopped() {
     for part in ["app", "memory", "fs", "cpu", "kernel", "device"] {
         assert!(dump.get(part).is_some(), "{part}");
     }
-    // Seules les pages de mémoire qui diffèrent d'un appareil neuf sont enregistrées.
+    // Only the memory pages that differ from a new device are saved.
     assert!(
         dump.to_string().len() < 200_000,
-        "{} octets",
+        "{} bytes",
         dump.to_string().len()
     );
 
@@ -191,7 +191,7 @@ fn a_dump_resumes_exactly_where_the_emulation_stopped() {
         call(&mut original, cmd("time"))
     );
 
-    // Les deux exécutions continuent de la même façon, jusqu'au dernier registre.
+    // The two runs go on the same way, down to the last register.
     for session in [&mut original, &mut copy] {
         call(
             session,
@@ -220,7 +220,7 @@ fn memory_edits_and_settings_survive_a_dump() {
             .with("name", "brightness")
             .with("value", 32),
     );
-    // Une écriture dans la RAM de l'application.
+    // A write into the application's RAM.
     let usage = call(&mut a, cmd("usage"));
     let address = usage["heap"]["start"].as_u64().unwrap();
     call(
@@ -261,7 +261,7 @@ fn unchecked_parts_are_left_out_and_the_current_device_is_kept() {
     }
     assert!(dump.get("memory").is_some());
 
-    // Un appareil qui a déjà l'application et ses propres fichiers : ils restent.
+    // A device that already has the application and its own files: they stay.
     let mut target = loaded("n0110", "keys");
     write(&mut target, "mine.py", "2");
     let reply = call(&mut target, cmd("restore").with("nds", dump));
@@ -281,7 +281,7 @@ fn invalid_nds_documents_are_refused_and_keep_the_current_device() {
         (r#"{"nds":1}"#, "device"),
         (
             r#"{"nds":1,"device":{"model":"n9999","firmware":"24"}}"#,
-            "modèle",
+            "model",
         ),
         (
             r#"{"nds":1,"device":{"model":"n0110","firmware":"1"}}"#,

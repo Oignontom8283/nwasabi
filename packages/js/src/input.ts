@@ -1,7 +1,7 @@
-// Du clavier de l'ordinateur et des gestes tactiles aux touches de la calculatrice, selon un `KeyMap`.
+// From the computer keyboard and touch gestures to the calculator keys, according to a `KeyMap`.
 //
-// Plusieurs entrées peuvent viser la même touche de la calculatrice (deux touches de l'ordinateur, un geste) :
-// elle reste enfoncée tant qu'au moins une d'elles est tenue.
+// Several inputs can target the same calculator key (two computer keys, a gesture):
+// it stays pressed as long as at least one of them is held.
 
 import { GestureRecognizer, systemClock } from "./gestures.js";
 import type { Clock, GesturePhase } from "./gestures.js";
@@ -9,27 +9,27 @@ import type { KeyName } from "./keys.js";
 import { KeyMap } from "./keymap.js";
 import type { GestureName } from "./keymap.js";
 
-/** Ce que l'on pilote : le lecteur (`Player`). */
+/** What we drive: the player (`Player`). */
 export interface KeySink {
   key(name: KeyName, down: boolean): void;
 }
 
-/** Les champs utiles d'un `KeyboardEvent`. */
+/** The useful fields of a `KeyboardEvent`. */
 export interface HostKeyEvent {
   code: string;
   key: string;
 }
 
-/** Les champs utiles d'un `PointerEvent`. */
+/** The useful fields of a `PointerEvent`. */
 export interface HostPointerEvent {
   pointerId: number;
   clientX: number;
   clientY: number;
-  /** "touch", "pen" ou "mouse" : un clic de souris n'est ni un appui, ni un appui long (on clique sur l'écran pour y mettre le focus). */
+  /** "touch", "pen" or "mouse": a mouse click is neither a tap nor a long press (clicking the screen is how it gets focus). */
   pointerType?: string;
 }
 
-/** Ce qu'il faut d'un élément ou d'une fenêtre pour y brancher les événements. */
+/** What is needed from an element or a window to attach events to it. */
 export interface EventSource {
   addEventListener(type: string, listener: (event: any) => void): void;
   removeEventListener(type: string, listener: (event: any) => void): void;
@@ -39,10 +39,10 @@ export class InputMapper {
   private map: KeyMap;
   private readonly recognizer: GestureRecognizer;
   private readonly counts = new Map<KeyName, number>();
-  /** Touches de l'ordinateur enfoncées → touches de la calculatrice qu'elles tiennent (mapping d'alors). */
+  /** Pressed computer keys, mapped to the calculator keys they hold (with the key mapping at that time). */
   private readonly held = new Map<string, readonly KeyName[]>();
   private readonly gestureHeld = new Map<GestureName, readonly KeyName[]>();
-  /** Le type de chaque pointeur posé, et si le geste en cours a commencé à la souris. */
+  /** The type of each pointer in contact, and whether the current gesture started with the mouse. */
   private readonly pointerKinds = new Map<number, string>();
   private mouseGesture = false;
 
@@ -64,14 +64,14 @@ export class InputMapper {
     return this.map;
   }
 
-  /** Change de mapping ; ce qui était tenu est relâché. */
+  /** Changes the key mapping; whatever was held is released. */
   setKeyMap(map: KeyMap): void {
     this.releaseAll();
     this.map = map;
     this.recognizer.configure(map.rules, map.settings);
   }
 
-  /** Relâche tout ce que les entrées tiennent. */
+  /** Releases everything the inputs are holding. */
   releaseAll(): void {
     this.recognizer.cancel();
     for (const keys of [...this.held.values(), ...this.gestureHeld.values()]) this.releaseKeys(keys);
@@ -100,13 +100,13 @@ export class InputMapper {
   }
 
   /**
-   * Une touche de l'ordinateur est enfoncée (`down`) ou relâchée. Rend `true` si le mapping la connaît
-   * (l'appelant peut alors empêcher le comportement habituel du navigateur).
+   * A computer key is pressed (`down`) or released. Returns `true` if the key mapping knows it
+   * (the caller can then prevent the browser's default behavior).
    */
   hostKey(event: HostKeyEvent, down: boolean): boolean {
     const id = event.code || `key:${event.key}`;
     if (down) {
-      if (this.held.has(id)) return true; // répétition automatique de la touche
+      if (this.held.has(id)) return true; // key auto-repeat
       const keys = this.map.resolve(event.code, event.key);
       if (!keys) return false;
       this.held.set(id, keys);
@@ -120,7 +120,7 @@ export class InputMapper {
     return true;
   }
 
-  /** Événements de pointeur (doigt, stylet, souris) sur l'écran, pour les gestes. */
+  /** Pointer events (finger, pen, mouse) on the screen, for gestures. */
   pointerDown(event: HostPointerEvent): void {
     if (this.pointerKinds.size === 0) this.mouseGesture = event.pointerType === "mouse";
     this.pointerKinds.set(event.pointerId, event.pointerType ?? "");
@@ -142,7 +142,7 @@ export class InputMapper {
   }
 
   private onGesture(gesture: GestureName, fingers: number, phase: GesturePhase): void {
-    // À la souris, seuls les gestes tracés (balayage, demi-tour) comptent : un simple clic ne doit rien appuyer.
+    // With the mouse, only drawn gestures (swipe, U-turn) count: a plain click must not press anything.
     if (this.mouseGesture && (gesture === "tap" || gesture === "double_tap" || gesture === "long_press")) return;
     const rule = this.map.rules.find((r) => r.gesture === gesture && r.fingers === fingers);
     if (!rule) return;
@@ -161,8 +161,8 @@ export class InputMapper {
   }
 
   /**
-   * Branche le clavier de l'ordinateur sur `target` (souvent `window`). `ignore` écarte des événements
-   * (par exemple ceux d'un champ de saisie). Rend la fonction qui débranche.
+   * Attaches the computer keyboard to `target` (often `window`). `ignore` filters out events
+   * (for example those of an input field). Returns the function that detaches.
    */
   attachKeyboard(target: EventSource, ignore?: (event: KeyboardEvent) => boolean): () => void {
     const handler = (down: boolean) => (event: KeyboardEvent) => {
@@ -180,8 +180,8 @@ export class InputMapper {
   }
 
   /**
-   * Branche les gestes tactiles sur `target` (souvent l'écran). Pour que le navigateur ne fasse pas défiler
-   * la page pendant un balayage, l'élément doit avoir `touch-action: none`. Rend la fonction qui débranche.
+   * Attaches touch gestures to `target` (often the screen). For the browser not to scroll
+   * the page during a swipe, the element must have `touch-action: none`. Returns the function that detaches.
    */
   attachPointer(target: EventSource): () => void {
     const down = (e: PointerEvent) => {

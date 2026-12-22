@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Le logo de `assets/logo/` (version sans fond).
+// The logo from `assets/logo/` (version without background).
 import url from "../../../assets/logo/logo.svg?url";
 
 defineProps<{ size?: number }>();

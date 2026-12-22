@@ -1,40 +1,40 @@
-//! La police de `draw_string` : « Nwasabi Pixels », des glyphes en 16 niveaux de gris dans des
-//! cellules fixes.
+//! The `draw_string` font: "Nwasabi Pixels", glyphs in 16 gray levels in fixed
+//! cells.
 //!
-//! Les dimensions des cellules (7×14 pixels en petit, 10×18 en grand) sont celles de l'appareil, pour
-//! que la mise en page des applications reste la même. Les glyphes sont dessinés pour nwasabi : ils
-//! ressemblent à ceux d'Epsilon sans en être des copies. `data.rs`, un fichier source en texte, est
-//! produit par `tools/font/generate.py` ; la police est sous licence MIT ou Apache-2.0, au choix
-//! (voir `tools/font/NwasabiPixels-MIT.txt` et `tools/font/NwasabiPixels-APACHE.txt`).
+//! The cell dimensions (7×14 pixels small, 10×18 large) are those of the device, so
+//! that the layout of apps stays the same. The glyphs are drawn for nwasabi: they
+//! look like Epsilon's without being copies of them. `data.rs`, a text source file, is
+//! produced by `tools/font/generate.py`; the font is under the MIT or Apache-2.0 license, at your option
+//! (see `tools/font/NwasabiPixels-MIT.txt` and `tools/font/NwasabiPixels-APACHE.txt`).
 //!
-//! Le texte est de l'UTF-8 (comme dans Epsilon) ; un caractère absent de la police est dessiné
-//! comme un `?`.
+//! The text is UTF-8 (as in Epsilon); a character missing from the font is drawn
+//! as a `?`.
 
-// Fichier produit par tools/font/generate.py : rustfmt n'y touche pas.
+// File produced by tools/font/generate.py: rustfmt does not touch it.
 #[rustfmt::skip]
 mod data;
 
 use data::{GLYPHS, Glyph};
 
-/// Largeur et hauteur d'une cellule de caractère.
+/// Width and height of a character cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
     pub width: u32,
     pub height: u32,
 }
 
-/// Cellule de la petite police.
+/// Cell of the small font.
 pub const SMALL_CELL: Cell = Cell {
     width: data::SMALL_WIDTH,
     height: data::SMALL_HEIGHT,
 };
-/// Cellule de la grande police.
+/// Cell of the large font.
 pub const LARGE_CELL: Cell = Cell {
     width: data::LARGE_WIDTH,
     height: data::LARGE_HEIGHT,
 };
 
-/// Niveau de gris maximal d'un pixel de glyphe.
+/// Maximum gray level of a glyph pixel.
 pub const MAX_LEVEL: u8 = 15;
 
 impl Cell {
@@ -43,16 +43,16 @@ impl Cell {
     }
 }
 
-/// Le glyphe de `code_point` (`?` s'il n'est pas dans la police).
+/// The glyph of `code_point` (`?` if it is not in the font).
 fn glyph(code_point: u32) -> &'static Glyph {
     let find = |cp: u32| GLYPHS.binary_search_by_key(&cp, |g| g.code_point).ok();
     let index = find(code_point)
         .or_else(|| find(u32::from(b'?')))
-        .expect("le point d'interrogation est dans la police");
+        .expect("the question mark is in the font");
     &GLYPHS[index]
 }
 
-/// Niveau de gris d'un caractère d'image : `.` éteint, `1`-`9` et `a`-`f` de 1 à 15.
+/// Gray level of an image character: `.` unlit, `1`-`9` and `a`-`f` from 1 to 15.
 fn level(c: u8) -> u8 {
     match c {
         b'1'..=b'9' => c - b'0',
@@ -61,8 +61,8 @@ fn level(c: u8) -> u8 {
     }
 }
 
-/// Appelle `plot(x, y, niveau)` pour chaque pixel non nul du caractère, dans sa cellule (le coin
-/// haut-gauche est `(0, 0)`). Le niveau va de 1 à [`MAX_LEVEL`].
+/// Calls `plot(x, y, level)` for each non-zero pixel of the character, in its cell (the top-left
+/// corner is `(0, 0)`). The level goes from 1 to [`MAX_LEVEL`].
 pub fn draw_glyph(code_point: u32, large: bool, mut plot: impl FnMut(u32, u32, u8)) {
     let g = glyph(code_point);
     let image = if large { g.large } else { g.small };
@@ -76,7 +76,7 @@ pub fn draw_glyph(code_point: u32, large: bool, mut plot: impl FnMut(u32, u32, u
     }
 }
 
-/// Décode de l'UTF-8 ; une suite invalide donne U+FFFD, dessiné comme un `?`.
+/// Decodes UTF-8; an invalid sequence gives U+FFFD, drawn as a `?`.
 pub fn code_points(text: &[u8]) -> impl Iterator<Item = u32> + '_ {
     let mut rest = text;
     std::iter::from_fn(move || {
@@ -167,7 +167,7 @@ mod tests {
         }
         assert!(
             GLYPHS.windows(2).all(|w| w[0].code_point < w[1].code_point),
-            "la liste est triée"
+            "the list is sorted"
         );
     }
 

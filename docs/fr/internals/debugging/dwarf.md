@@ -70,7 +70,7 @@ morceaux avec leur taille) ou `OptimizedOut`.
 ## Ce que le lecteur ne gère pas
 
 DWARF **compressé** (`SHF_COMPRESSED`, `.zdebug`) ; DWARF **séparé** (`.dwo`, `.dwp`, fichiers de débogage externes) ; `.eh_frame` et les tables d'exceptions ARM comme source de pile (voir [Pile d'appels](./stack.md)) ; les types de la bibliothèque standard
-C++ (aucune bibliothèque standard n'est liée). Du code compilé en `-O2` produit des variables `<optimisé>`, des fonctions « en ligne » sans cadre propre et des lignes qui sautent : ce sont des limites du code compilé, pas du lecteur.
+C++ (aucune bibliothèque standard n'est liée). Du code compilé en `-O2` produit des variables `<optimized out>`, des fonctions « en ligne » sans cadre propre et des lignes qui sautent : ce sont des limites du code compilé, pas du lecteur.
 
 ## Dans le code
 

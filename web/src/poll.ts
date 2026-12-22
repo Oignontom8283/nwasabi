@@ -2,17 +2,17 @@ import { getCurrentInstance, inject, onActivated, onDeactivated } from "vue";
 import type { Ref } from "vue";
 
 /**
- * Relève périodiquement (`task` est asynchrone : elle parle au Worker) sans jamais empiler deux relevés : si le précédent
- * n'est pas fini, on saute ce tour. Rend la fonction qui arrête.
+ * Polls periodically (`task` is asynchronous: it talks to the Worker) without ever stacking two polls: if the previous one
+ * is not finished, this turn is skipped. Returns the function that stops it.
  *
- * Appelée depuis un composant, la relève se met en pause quand ce composant est masqué (un onglet gardé en mémoire par
- * `KeepAlive`) et repart, avec un relevé immédiat, quand il revient : un onglet caché ne fait aucun travail.
+ * Called from a component, polling pauses when that component is hidden (a tab kept in memory by
+ * `KeepAlive`) and resumes, with an immediate poll, when it comes back: a hidden tab does no work.
  */
 export function poll(task: () => Promise<void> | void, ms: number): () => void {
   let busy = false;
   let paused = false;
   const owner = getCurrentInstance();
-  // Le panneau latéral reste en mémoire quand on le ferme : il dit s'il est ouvert, et ce qu'il contient attend d'être revu.
+  // The side panel stays in memory when it is closed: it says whether it is open, and what it contains waits to be seen again.
   const panelOpen = owner ? inject<Ref<boolean> | null>("panelActive", null) : null;
   const run = async () => {
     if (busy || paused || (panelOpen && !panelOpen.value)) return;

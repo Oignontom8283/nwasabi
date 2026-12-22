@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Le code source de l'application, comme dans un débogueur d'ordinateur : la ligne en cours, les points d'arrêt par ligne, la pile d'appels,
-// les variables locales et les expressions que l'on suit. Tout vient des informations DWARF de l'application (compilée avec `-g`) ;
-// le texte des fichiers source est donné par l'utilisateur (le navigateur ne lit pas le disque).
+// The application's source code, like in a desktop debugger: the current line, breakpoints per line, the call stack,
+// the local variables and the expressions being watched. Everything comes from the application's DWARF information (built with `-g`);
+// the text of the source files is given by the user (the browser does not read the disk).
 import { useEventListener } from "@vueuse/core";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -26,7 +26,7 @@ const watched = ref<Array<VarValue & { expr: string; error?: string }>>([]);
 const message = ref("");
 const dragging = ref(false);
 const open = reactive(new Set<string>());
-/** Ce que pointent les pointeurs dépliés, par chemin. */
+/** What the expanded pointers point to, by path. */
 const derefs = reactive<Record<string, VarValue>>({});
 const derefExprs: Record<string, string> = {};
 const breakLines = ref<Set<number>>(new Set());
@@ -34,17 +34,17 @@ const newExpr = ref("");
 const scroller = ref<HTMLElement | null>(null);
 const picker = ref<HTMLInputElement | null>(null);
 let stopPolling = () => {};
-/** Ligne d'arrêt provisoire de « jusqu'ici » : retirée dès que l'exécution s'arrête. */
+/** Temporary stop line of "run to here": removed as soon as execution stops. */
 let temporary: { file: number; line: number } | null = null;
 
 const paused = computed(() => state.loaded && !state.running);
-/** Le nom du fichier, sans le dossier : le chemin complet est celui de la machine où l'application a été compilée. */
+/** The file name, without the folder: the full path is that of the machine where the application was built. */
 const nameOf = (path: string) => path.replace(/\\/g, "/").split("/").pop() || path;
 const lines = computed(() => sourceLines(source.current));
 const fileId = computed(() => source.files.find((f) => f.path === source.current)?.id ?? -1);
 const codeLines = computed(() => new Set(source.codeLines[source.current ?? ""] ?? []));
 const shownFrame = computed(() => frames.value[source.frame]);
-/** La ligne marquée dans le fichier affiché (celle du cadre choisi). */
+/** The marked line in the displayed file (that of the chosen frame). */
 const hereLine = computed(() => (shownFrame.value && shownFrame.value.path === source.current ? shownFrame.value.line : undefined));
 
 const status = computed((): { kind: string; text: string } => {
@@ -69,7 +69,7 @@ async function refresh() {
   const out: typeof watched.value = [];
   for (const expr of source.watches) out.push({ expr, ...(await evaluateExpression(emulator, expr, source.frame)) });
   assignIfChanged(watched, out);
-  // Les pointeurs dépliés se relisent : leur cible a pu changer.
+    // The expanded pointers are read again: their target may have changed.
   for (const path of Object.keys(derefExprs)) {
     if (open.has(path)) await loadPointee(path, derefExprs[path] as string);
     else {
@@ -121,7 +121,7 @@ function scrollToHere() {
   el?.scrollIntoView({ block: "center" });
 }
 
-// ---- exécution ----------------------------------------------------------------------------------------
+// ---- execution ----------------------------------------------------------------------------------------
 async function stepSource(mode: "into" | "over" | "out") {
   message.value = "";
   const r = await quiet({ cmd: "step_source", mode });
@@ -164,7 +164,7 @@ function onKey(event: KeyboardEvent) {
   event.preventDefault();
 }
 
-// ---- fichiers source ----------------------------------------------------------------------------------
+// ---- source files ----------------------------------------------------------------------------------
 async function giveFiles(list: FileList | File[] | null | undefined) {
   const files = [...(list ?? [])];
   if (!files.length) return;
@@ -178,13 +178,13 @@ const onDrop = (event: DragEvent) => {
   void giveFiles(event.dataTransfer?.files);
 };
 
-// ---- variables et expressions -------------------------------------------------------------------------
+// ---- variables and expressions -------------------------------------------------------------------------
 async function toggle(path: string, item: VarValue, expr: string) {
   if (open.has(path)) return void open.delete(path);
   open.add(path);
   if (item.pointer !== undefined && !item.children?.length) await loadPointee(path, expr);
 }
-/** Lit ce que pointe l'expression `expr` (déréférencement). */
+/** Reads what the expression `expr` points to (dereference). */
 async function loadPointee(path: string, expr: string) {
   derefExprs[path] = expr;
   const v = await evaluateExpression(emulator, `*(${expr})`, source.frame);
@@ -211,7 +211,7 @@ const removeWatch = (expr: string) => {
   void refresh();
 };
 
-// ---- survol d'un identifiant : sa valeur ----------------------------------------------------------------
+// ---- hover over an identifier: its value ----------------------------------------------------------------
 const hover = ref<{ x: number; y: number; text: string } | null>(null);
 let hoverTimer: ReturnType<typeof setTimeout> | undefined;
 function onOver(event: MouseEvent) {
@@ -232,7 +232,7 @@ const onLeave = () => {
   hover.value = null;
 };
 
-/** Découpe une ligne en identifiants (survolables) et autre texte. */
+/** Splits a line into identifiers (hoverable) and other text. */
 const KEYWORDS = new Set("if else for while do switch case break continue return goto sizeof struct union enum typedef static const volatile extern inline void int char short long float double unsigned signed fn let mut pub use mod impl match loop true false NULL".split(" "));
 function tokens(line: string): Array<{ text: string; id: boolean }> {
   const out: Array<{ text: string; id: boolean }> = [];
@@ -266,7 +266,7 @@ function tokens(line: string): Array<{ text: string; id: boolean }> {
         </button>
         <button :disabled="!paused" :title="`${t('source.intoHint')} (F11)`" @click="stepSource('into')"><Icon name="step" :size="14" /> {{ t("source.into") }} <kbd>F11</kbd></button>
         <button :disabled="!paused" :title="`${t('source.overHint')} (F10)`" @click="stepSource('over')">{{ t("debug.over") }} <kbd>F10</kbd></button>
-        <button :disabled="!paused" :title="`${t('source.outHint')} (${t('debug.shiftF11')})`" @click="stepSource('out')">{{ t("debug.out") }} <kbd>Maj F11</kbd></button>
+        <button :disabled="!paused" :title="`${t('source.outHint')} (${t('debug.shiftF11')})`" @click="stepSource('out')">{{ t("debug.out") }} <kbd>{{ t("debug.shiftF11") }}</kbd></button>
       </div>
       <p v-if="message" class="error" role="alert">{{ message }}</p>
 
@@ -348,7 +348,7 @@ function tokens(line: string): Array<{ text: string; id: boolean }> {
 .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 kbd { font: 10.5px ui-monospace, monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 2px; background: transparent; }
 button.primary kbd { color: inherit; border-color: currentColor; opacity: 0.75; }
-/* Un seul cadre : la barre du fichier, le texte, puis le chemin noté dans l'application. */
+/* A single frame: the file bar, the text, then the path noted in the application. */
 .editor { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
 .editor.over { outline: 2px dashed var(--accent); outline-offset: -2px; }
 .files { display: flex; gap: 6px; padding: 6px; background: var(--surface-2); border-bottom: 1px solid var(--line); }

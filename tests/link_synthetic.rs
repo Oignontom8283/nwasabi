@@ -1,4 +1,4 @@
-//! Tests de l'éditeur de liens sur de petites applications fabriquées à la main.
+//! Linker tests on small hand-made applications.
 
 mod support;
 
@@ -31,10 +31,10 @@ fn symbol<'a>(app: &'a LinkedApp, name: &str) -> &'a nwasabi::link::LinkedSymbol
     app.symbols
         .iter()
         .find(|s| s.name == name)
-        .unwrap_or_else(|| panic!("symbole {name} absent"))
+        .unwrap_or_else(|| panic!("symbol {name} missing"))
 }
 
-/// Octets de l'image à partir d'une adresse (pour une fonction Thumb, retirer d'abord le bit 0).
+/// Bytes of the image from an address (for a Thumb function, clear bit 0 first).
 fn bytes_at(app: &LinkedApp, address: u32, len: usize) -> &[u8] {
     let start = (address - app.flash_start) as usize;
     &app.flash[start..start + len]
@@ -48,15 +48,15 @@ fn minimal_app_gets_a_valid_header() {
     assert_eq!(app.icon, [1, 2, 3, 4, 5, 6, 7, 8]);
     assert_eq!(app.flash_start, 0x9020_0000);
 
-    // En-tête de 32 octets : magic, api, nom, taille icône, icône, entrée, fin, magic.
+    // 32-byte header: magic, api, name, icon size, icon, entry, end, magic.
     let h = |i: usize| word(&app.flash, 4 * i);
     assert_eq!(h(0), 0xdec0_beba);
     assert_eq!(h(1), 0);
-    assert_eq!(h(2), 0x20); // le nom suit l'en-tête
+    assert_eq!(h(2), 0x20); // the name follows the header
     assert_eq!(h(3), 8);
-    assert_eq!(h(4), 0x20 + 5); // l'icône suit le nom (5 octets, alignement 1)
+    assert_eq!(h(4), 0x20 + 5); // the icon follows the name (5 bytes, alignment 1)
     assert_eq!(h(7), 0xdec0_beba);
-    // L'entrée est l'adresse de `_start` sans son bit Thumb ; la « fin » est celle de `_eadk_app_end`.
+    // The entry is the address of `_start` without its Thumb bit; the "end" is that of `_eadk_app_end`.
     assert_eq!(h(5) & 1, 0);
     assert_eq!(h(5) + app.flash_start + 1, app.entry);
     assert_eq!(h(6) + app.flash_start, app.app_end);
@@ -75,7 +75,7 @@ fn entry_point_is_the_start_stub_in_thumb_mode() {
     let app = link_app(synthetic_app()).unwrap();
     assert_eq!(symbol(&app, "_start").address, app.entry);
     assert_eq!(app.entry & 1, 1);
-    // `_start` commence par `push {r4, lr}`.
+    // `_start` begins with `push {r4, lr}`.
     assert_eq!(bytes_at(&app, app.entry & !1, 2), [0x10, 0xb5]);
 }
 
@@ -86,7 +86,7 @@ fn unreferenced_sections_are_dropped() {
     let linked = link_app(app).unwrap();
     assert!(linked.symbols.iter().all(|s| s.name != "unused"));
     assert!(linked.sections.iter().all(|s| s.name != ".text.unused"));
-    // Les fonctions EADK que l'application n'appelle pas disparaissent aussi.
+    // The EADK functions that the application does not call disappear too.
     assert!(linked.symbols.iter().all(|s| s.name != "eadk_random"));
 }
 
@@ -114,7 +114,7 @@ fn a_call_to_an_eadk_function_reaches_its_svc_stub() {
     let linked = link_app(app).unwrap();
 
     let stub = symbol(&linked, "eadk_random").address;
-    // `svc #45` puis `bx lr`.
+    // `svc #45` then `bx lr`.
     assert_eq!(bytes_at(&linked, stub & !1, 4), [45, 0xdf, 0x70, 0x47]);
     let at = (symbol(&linked, "main").address & !1) + site;
     let hw = |at: u32| u16::from_le_bytes(bytes_at(&linked, at, 2).try_into().unwrap());
@@ -137,7 +137,7 @@ fn a_function_pointer_keeps_the_thumb_bit() {
 
 #[test]
 fn an_undefined_symbol_is_only_an_error_when_something_uses_it() {
-    // Référencé par une section que personne n'utilise : pas d'erreur.
+    // Referenced by a section that nobody uses: no error.
     let mut unused = synthetic_app();
     let missing = undefined(&mut unused.writer, "does_not_exist", SymbolBind::Global);
     let dead = unused
@@ -146,7 +146,7 @@ fn an_undefined_symbol_is_only_an_error_when_something_uses_it() {
     unused.writer.add_relocation(dead, 0, missing, R_ARM_ABS32);
     assert!(link_app(unused).is_ok());
 
-    // Référencé depuis `main` : erreur, avec le nom du symbole.
+    // Referenced from `main`: error, with the symbol name.
     let mut used = synthetic_app();
     let missing = undefined(&mut used.writer, "does_not_exist", SymbolBind::Global);
     used.word_ref(missing);
@@ -158,7 +158,7 @@ fn an_undefined_symbol_is_only_an_error_when_something_uses_it() {
             assert_eq!(name, "does_not_exist");
             assert_eq!(referenced_from, ".text.main");
         }
-        other => panic!("attendu UndefinedSymbol, obtenu {other:?}"),
+        other => panic!("expected UndefinedSymbol, got {other:?}"),
     }
 }
 
@@ -185,7 +185,7 @@ fn mandatory_header_sections_are_required() {
         (API_LEVEL, LinkError::MissingSection(API_LEVEL)),
     ] {
         let app = synthetic_app_with(vec![0; 4], &[skip]);
-        assert_eq!(link_app(app).unwrap_err(), expected, "sans {skip}");
+        assert_eq!(link_app(app).unwrap_err(), expected, "without {skip}");
     }
     let app = synthetic_app_with(vec![0; 8], &[]);
     assert_eq!(
@@ -222,7 +222,7 @@ fn data_image_follows_the_constants_without_padding() {
         SymbolKind::Object,
         SymbolSection::Section(data.0),
     );
-    // Une constante de 3 octets : la fin des constantes n'est alors pas alignée.
+    // A 3-byte constant: the end of the constants is then not aligned.
     let odd = app
         .writer
         .add_section(".rodata.odd", SHF_ALLOC, 1, &[1, 2, 3]);
@@ -238,19 +238,19 @@ fn data_image_follows_the_constants_without_padding() {
     app.word_ref(odd);
     let linked = link_app(app).unwrap();
 
-    assert_eq!(linked.data.address, 0x2001_18a4); // début de la RAM des applications
+    assert_eq!(linked.data.address, 0x2001_18a4); // start of the applications' RAM
     assert_eq!(linked.data.size, 4);
     assert_eq!(linked.data.flash_address, linked.app_end);
     assert_ne!(
         linked.app_end % 4,
         0,
-        "le test suppose une fin de constantes non alignée"
+        "the test assumes an unaligned end of constants"
     );
     assert_eq!(
         bytes_at(&linked, linked.data.flash_address, 4),
         [0x11, 0x22, 0x33, 0x44]
     );
-    // Le pointeur vers `counter` contient son adresse en RAM.
+    // The pointer to `counter` holds its RAM address.
     let main = symbol(&linked, "main").address & !1;
     assert_eq!(
         bytes_at(&linked, main + slot, 4),
@@ -288,7 +288,7 @@ fn bss_is_in_ram_only_and_commons_follow_it() {
     assert_eq!(linked.bss.size, 16);
     assert_eq!(linked.bss.address % 8, 0);
     assert_eq!(symbol(&linked, "buffer").address, linked.bss.address);
-    // La variable commune est placée juste après la zone mise à zéro, et le tas commence après elle.
+    // The common variable is placed right after the zeroed area, and the heap starts after it.
     let common = symbol(&linked, "shared");
     assert_eq!(common.address, linked.bss.address + linked.bss.size);
     assert_eq!(linked.heap.address, common.address + 12);
@@ -296,7 +296,7 @@ fn bss_is_in_ram_only_and_commons_follow_it() {
         u64::from(linked.heap.address) + u64::from(linked.heap.size),
         n0110_layout().ram_end()
     );
-    // Pas d'octets en flash pour .bss.
+    // No bytes in flash for .bss.
     assert!(
         linked
             .sections
@@ -330,7 +330,7 @@ fn external_data_is_required_when_the_app_reads_it() {
     let linked = link(&make(), Some(&blob), &layout, &options).unwrap();
     let start = symbol(&linked, "_eadk_external_data_start").address;
     assert_eq!(bytes_at(&linked, start, 100), blob.as_slice());
-    // Les deux variables de l'application sont initialisées avec l'adresse et la taille des données.
+    // The application's two variables are initialised with the address and size of the data.
     let initial = |i: u32| {
         word(
             &linked.flash,
@@ -443,8 +443,8 @@ fn thread_local_sections_are_refused() {
 
 #[test]
 fn a_data_image_crossing_a_sector_boundary_is_reported() {
-    // On règle la taille des constantes pour que le champ « fin » tombe juste avant la limite d'un
-    // secteur de 64 Kio alors que l'image `.data` la franchit.
+    // The constants size is set so that the "end" field falls just before the limit of a
+    // 64 KiB sector while the `.data` image crosses it.
     let build = |rodata: usize| {
         let mut app = synthetic_app();
         let ro = app
@@ -486,7 +486,7 @@ fn a_data_image_crossing_a_sector_boundary_is_reported() {
             installed_next_offset: 2 * APP_SECTOR_SIZE
         }]
     );
-    // Sans débordement, aucun avertissement.
+    // Without overflow, no warning.
     assert!(build(0).warnings.is_empty());
 }
 

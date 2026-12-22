@@ -1,24 +1,24 @@
-//! L'en-tête d'une application externe flashée.
+//! The header of a flashed external app.
 
 use super::bytes::{put_word, word};
 
-/// Magic de l'en-tête d'application (en tête et en queue).
+/// Magic of the app header (at the start and at the end).
 pub const APP_MAGIC: u32 = 0xdec0_beba;
-/// Taille de l'en-tête d'application.
+/// Size of the app header.
 pub const APP_HEADER_SIZE: usize = 32;
 
-/// Les 32 premiers octets d'une application flashée, écrits par l'outil de flashage.
+/// The first 32 bytes of a flashed app, written by the flashing tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AppHeader {
     pub header: u32,
     pub api_level: u32,
-    /// Position du nom (chaîne terminée par un zéro), depuis le début de l'application.
+    /// Position of the name (zero-terminated string), from the start of the app.
     pub name_offset: u32,
     pub icon_size: u32,
     pub icon_offset: u32,
-    /// Position du point d'entrée (le système ajoute le bit Thumb).
+    /// Position of the entry point (the system adds the Thumb bit).
     pub entry_offset: u32,
-    /// Taille de l'application selon l'en-tête : fin des constantes, sans la copie de `.data`.
+    /// Size of the app according to the header: end of the constants, without the copy of `.data`.
     pub size: u32,
     pub footer: u32,
 }

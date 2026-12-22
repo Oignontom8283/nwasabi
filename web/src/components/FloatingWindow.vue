@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Fenêtre flottante : se déplace par sa barre de titre, se redimensionne par le coin en bas à droite. Pendant un geste,
-// la position et la taille sont écrites directement dans le style (sans repasser par Vue) et suivent le pointeur
-// une fois par image : c'est ce qui évite les saccades. `modal` assombrit et bloque le reste de la page.
+// Floating window: moves by its title bar, resizes by the bottom-right corner. During a gesture,
+// the position and size are written directly into the style (without going through Vue) and follow the pointer
+// once per frame: this is what avoids jerkiness. `modal` darkens and blocks the rest of the page.
 import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import Icon from "./Icon.vue";
@@ -28,12 +28,12 @@ const place = () => {
   if (win.value) win.value.style.transform = `translate3d(${x}px, ${y}px, 0)`;
 };
 
-// Le focus revient à l'élément qui avait ouvert la fenêtre quand elle se ferme.
+// Focus returns to the element that opened the window when it closes.
 const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 onMounted(async () => {
   await nextTick();
   if (!win.value) return;
-  // Sur un téléphone, la fenêtre prend toute la largeur (moins une marge) au lieu de garder sa largeur de bureau.
+    // On a phone, the window takes the full width (minus a margin) instead of keeping its desktop width.
   if (innerWidth < 600) win.value.style.width = `${innerWidth - 16}px`;
   const box = win.value.getBoundingClientRect();
   x = Math.max(8, (innerWidth - box.width) / 2);

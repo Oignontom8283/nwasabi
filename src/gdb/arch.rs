@@ -1,13 +1,13 @@
-//! L'architecture que GDB voit : un Cortex-M, avec ses 17 registres (r0 à r12, sp, lr, pc, xpsr), décrits par le fichier XML de
-//! la cible. `gdbstub_arch` n'a pas de profil M : celui-ci est écrit ici.
+//! The architecture GDB sees: a Cortex-M, with its 17 registers (r0 to r12, sp, lr, pc, xpsr), described by the target's XML file.
+//! `gdbstub_arch` has no M profile: this one is written here.
 
 use std::num::NonZeroUsize;
 
 use gdbstub::arch::{Arch, RegId, Registers};
 
-use super::paquets::TARGET_XML;
+use super::packets::TARGET_XML;
 
-/// Nombre de registres, dans l'ordre du paquet `g` : r0 à r12, sp, lr, pc, xpsr.
+/// Number of registers, in the order of the `g` packet: r0 to r12, sp, lr, pc, xpsr.
 pub(super) const REGISTER_COUNT: usize = 17;
 
 pub(super) enum CortexM {}
@@ -16,7 +16,7 @@ impl Arch for CortexM {
     type Usize = u32;
     type Registers = CoreRegisters;
     type RegId = CoreRegister;
-    /// Le « genre » de point d'arrêt donné par GDB (la taille de l'instruction : 2 ou 4) ne change rien ici.
+    /// The breakpoint "kind" given by GDB (the instruction size: 2 or 4) changes nothing here.
     type BreakpointKind = usize;
 
     fn target_description_xml() -> Option<&'static str> {
@@ -24,7 +24,7 @@ impl Arch for CortexM {
     }
 }
 
-/// Les registres du cœur, dans l'ordre du paquet `g`.
+/// The core registers, in the order of the `g` packet.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct CoreRegisters(pub [u32; REGISTER_COUNT]);
 
@@ -54,7 +54,7 @@ impl Registers for CoreRegisters {
     }
 }
 
-/// Un registre, par son numéro (0 à 16).
+/// A register, by its number (0 to 16).
 #[derive(Debug)]
 pub(super) struct CoreRegister(pub usize);
 

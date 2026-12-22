@@ -1,6 +1,6 @@
 // CFLAGS: -O0 -g
-// Une application faite pour être déboguée : fonctions, paramètres, variables locales, structures, tableaux, énumération,
-// récursion, bloc imbriqué, variables globales. Les tests lisent ses informations DWARF (lignes, variables, pile).
+// An application made to be debugged: functions, parameters, local variables, structures, arrays, enumeration,
+// recursion, nested block, global variables. The tests read its DWARF information (lines, variables, stack).
 #include "app.h"
 TEST_APP("Debug");
 
@@ -43,8 +43,8 @@ int main(void) {
   return failures;
 }
 
-// Ce qui suit sert aux tests des expressions (conversions, tableaux à plusieurs dimensions, flottants, appels de fonctions) ; il est après
-// `main` pour ne pas décaler les numéros de ligne que les tests attendent plus haut.
+// What follows serves the expression tests (conversions, multi-dimensional arrays, floats, function calls); it is after
+// `main` so as not to shift the line numbers that the tests expect higher up.
 typedef int (*binary_op)(int, int);
 
 int grid[2][3] = { { 1, 2, 3 }, { 4, 5, 6 } };

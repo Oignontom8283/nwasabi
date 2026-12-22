@@ -1,10 +1,10 @@
-//! Le système de fichiers de la calculatrice, vu depuis l'hôte.
+//! The calculator's filesystem, seen from the host.
 //!
-//! Sur l'appareil, les fichiers vivent dans un tampon de RAM (voir [`records`]) que le système et
-//! les applications lisent et modifient directement. nwasabi n'en garde donc **aucune copie** :
-//! chaque opération relit le tampon dans la mémoire émulée, et les écritures de l'hôte le
-//! modifient en place. L'hôte n'agit qu'entre deux appels à `Emulator::run`, donc jamais au
-//! milieu d'une instruction : ses modifications sont atomiques pour l'application.
+//! On the device, files live in a RAM buffer (see [`records`]) that the system and
+//! apps read and modify directly. nwasabi therefore keeps **no copy** of it:
+//! each operation reads the buffer again from the emulated memory, and host writes
+//! modify it in place. The host only acts between two calls to `Emulator::run`, so never in the
+//! middle of an instruction: its changes are atomic for the app.
 
 pub mod records;
 
@@ -14,38 +14,38 @@ use crate::memory::{Memory, MemoryError};
 
 use records::Record;
 
-/// Ce qui peut échouer en manipulant les fichiers.
+/// What can fail when handling files.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum FsError {
-    #[error("fichier introuvable : {0}")]
+    #[error("file not found: {0}")]
     NotFound(String),
-    #[error("le fichier existe déjà : {0}")]
+    #[error("the file already exists: {0}")]
     Exists(String),
-    /// Le nom doit être de la forme `nom.extension`, sans zéro.
-    #[error("nom invalide (attendu nom.extension) : {0:?}")]
+    /// The name must have the form `name.extension`, without a zero byte.
+    #[error("invalid name (expected name.extension): {0:?}")]
     InvalidName(String),
-    /// Le tampon est abîmé à cette position (souvent par l'application) : lecture de ce qui
-    /// précède possible, écriture refusée.
-    #[error("système de fichiers abîmé à l'octet {offset}")]
+    /// The buffer is damaged at this position (often by the app): reading what
+    /// comes before is possible, writing is refused.
+    #[error("filesystem damaged at byte {offset}")]
     Corrupt { offset: usize },
-    /// Plus assez de place : `needed` octets demandés pour l'enregistrement.
-    #[error("plus de place : {needed} octets demandés, {available} libres")]
+    /// Not enough room: `needed` bytes requested for the record.
+    #[error("not enough room: {needed} bytes requested, {available} free")]
     NoSpace { needed: usize, available: usize },
-    /// Un enregistrement ne peut pas dépasser 65 535 octets.
-    #[error("fichier trop grand pour un enregistrement")]
+    /// A record cannot exceed 65,535 bytes.
+    #[error("file too large for a record")]
     TooLarge,
     #[error(transparent)]
     Memory(#[from] MemoryError),
 }
 
-/// Sorte de fichier, d'après son extension.
+/// Kind of file, from its extension.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileKind {
-    /// Script Python (`.py`) : le corps est un octet « importé automatiquement » puis le texte.
+    /// Python script (`.py`): the body is an "automatically imported" byte, then the text.
     Python,
-    /// Réglages du système (`.sys`) : à ne pas supprimer.
+    /// System settings (`.sys`): not to be deleted.
     System,
-    /// Tout le reste (formats instables d'une version à l'autre) : traité comme des octets.
+    /// Everything else (formats that are unstable from one version to another): treated as bytes.
     Other(String),
 }
 
@@ -60,14 +60,14 @@ impl FileKind {
     }
 }
 
-/// Un fichier de la liste.
+/// A file of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileInfo {
     pub name: String,
     pub kind: FileKind,
-    /// Taille du corps, en octets.
+    /// Size of the body, in bytes.
     pub size: usize,
-    /// Position de l'enregistrement dans le tampon.
+    /// Position of the record in the buffer.
     pub offset: usize,
 }
 
@@ -82,37 +82,37 @@ impl FileInfo {
     }
 }
 
-/// La liste des fichiers et l'état du tampon.
+/// The list of files and the state of the buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listing {
     pub files: Vec<FileInfo>,
-    /// Position où le tampon est abîmé, s'il l'est.
+    /// Position where the buffer is damaged, if it is.
     pub corrupt_at: Option<usize>,
 }
 
-/// Occupation du tampon.
+/// Buffer usage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stats {
-    /// Taille du tampon.
+    /// Size of the buffer.
     pub total: usize,
-    /// Octets utilisés, marque de fin comprise.
+    /// Bytes used, end marker included.
     pub used: usize,
     pub free: usize,
     pub records: usize,
 }
 
-/// Script Python tel que le voit l'utilisateur.
+/// Python script as the user sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PythonSource {
-    /// Le script est importé automatiquement au démarrage de l'interpréteur.
+    /// The script is imported automatically when the interpreter starts.
     pub auto_import: bool,
     pub text: String,
 }
 
-/// Où est le système de fichiers, et de quoi se souvenir d'un appel à l'autre.
+/// Where the filesystem is, and what to remember from one call to the next.
 #[derive(Debug, Clone)]
 pub struct Storage {
-    /// Adresse du tampon (juste après le magic de tête).
+    /// Address of the buffer (just after the leading magic).
     buffer_address: u32,
     size: u32,
     last_hash: u64,
@@ -120,7 +120,7 @@ pub struct Storage {
 }
 
 impl Storage {
-    /// `magic_address` : adresse du magic de tête ; `size` : taille du tampon qui le suit.
+    /// `magic_address`: address of the leading magic; `size`: size of the buffer that follows it.
     pub fn new(magic_address: u32, size: u32) -> Self {
         Self {
             buffer_address: magic_address + 4,
@@ -130,12 +130,12 @@ impl Storage {
         }
     }
 
-    /// Plage `[début, fin)` du tampon, magic de tête compris.
+    /// Range `[start, end)` of the buffer, leading magic included.
     pub fn range(&self) -> (u32, u32) {
         (self.buffer_address - 4, self.buffer_address + self.size)
     }
 
-    /// Donne accès aux opérations, sur la mémoire de l'appareil.
+    /// Gives access to the operations, on the device's memory.
     pub fn with<'a>(&'a mut self, memory: &'a mut Memory) -> Fs<'a> {
         Fs {
             storage: self,
@@ -144,7 +144,7 @@ impl Storage {
     }
 }
 
-/// Les opérations sur les fichiers.
+/// The operations on files.
 pub struct Fs<'a> {
     storage: &'a mut Storage,
     memory: &'a mut Memory,
@@ -157,14 +157,14 @@ fn fnv1a(data: &[u8]) -> u64 {
 }
 
 impl Fs<'_> {
-    /// Une copie du tampon tel qu'il est en mémoire.
+    /// A copy of the buffer as it is in memory.
     pub fn raw(&mut self) -> Result<Vec<u8>, FsError> {
         Ok(self
             .memory
             .read_bytes(self.storage.buffer_address, self.storage.size)?)
     }
 
-    /// Remplace le tampon, en n'écrivant que la partie qui change.
+    /// Replaces the buffer, writing only the part that changes.
     fn store(&mut self, old: &[u8], new: &[u8]) -> Result<(), FsError> {
         let Some(first) = old.iter().zip(new).position(|(a, b)| a != b) else {
             return Ok(());
@@ -179,7 +179,7 @@ impl Fs<'_> {
         Ok(())
     }
 
-    /// Remet le tampon dans un état relevé avec [`Fs::raw`] (pour défaire une opération qui a échoué à moitié).
+    /// Puts the buffer back in a state read with [`Fs::raw`] (to undo an operation that failed halfway).
     pub fn restore_raw(&mut self, raw: &[u8]) -> Result<(), FsError> {
         let current = self.raw()?;
         if raw.len() != current.len() {
@@ -211,7 +211,7 @@ impl Fs<'_> {
         records::read(&self.raw()?, name)
     }
 
-    /// Crée ou remplace un fichier.
+    /// Creates or replaces a file.
     pub fn write(&mut self, name: &str, body: &[u8]) -> Result<(), FsError> {
         let old = self.raw()?;
         let new = records::write(&old, name, body)?;
@@ -230,7 +230,7 @@ impl Fs<'_> {
         self.store(&old, &new)
     }
 
-    /// Lit un script Python.
+    /// Reads a Python script.
     pub fn read_python(&mut self, name: &str) -> Result<PythonSource, FsError> {
         let body = self.read(name)?;
         let (flag, text) = body.split_first().map_or((0, &[][..]), |(f, t)| (*f, t));
@@ -241,7 +241,7 @@ impl Fs<'_> {
         })
     }
 
-    /// Écrit un script Python (octet d'importation, texte, zéro final).
+    /// Writes a Python script (import byte, text, final zero).
     pub fn write_python(&mut self, name: &str, source: &PythonSource) -> Result<(), FsError> {
         let mut body = vec![u8::from(source.auto_import)];
         body.extend_from_slice(source.text.as_bytes());
@@ -249,9 +249,9 @@ impl Fs<'_> {
         self.write(name, &body)
     }
 
-    /// Numéro qui augmente à chaque fois que le tampon a changé depuis le dernier appel, que ce
-    /// soit par l'hôte ou par l'application. (Les changements sont détectés à l'appel : deux
-    /// modifications entre deux appels ne comptent que pour une.)
+    /// Number that increases each time the buffer has changed since the last call, whether
+    /// by the host or by the app. (Changes are detected at the call: two
+    /// modifications between two calls count only as one.)
     pub fn generation(&mut self) -> Result<u64, FsError> {
         let hash = fnv1a(&self.raw()?);
         if hash != self.storage.last_hash {

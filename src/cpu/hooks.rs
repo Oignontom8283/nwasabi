@@ -1,21 +1,21 @@
 use super::{Bus, Cpu};
 
-/// Ce que fait le processeur après une instruction `svc`.
+/// What the processor does after a `svc` instruction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SvcAction {
-    /// Le hook a traité l'appel (les résultats sont déjà dans les registres) : on continue.
+    /// The hook handled the call (the results are already in the registers): carry on.
     Handled,
-    /// Le hook a traité l'appel et demande au processeur de rendre la main à l'hôte.
+    /// The hook handled the call and asks the processor to give control back to the host.
     HandledAndStop,
-    /// Le hook n'a pas traité l'appel : le processeur lève lui-même l'exception SVCall.
+    /// The hook did not handle the call: the processor raises the SVCall exception itself.
     Raise,
 }
 
-/// Points d'extension qui permettent à l'hôte de réagir à ce qui se passe dans le processeur.
-/// Chaque méthode a une valeur par défaut : l'hôte n'implémente que ce dont il a besoin.
+/// Extension points that let the host react to what happens in the processor.
+/// Each method has a default value: the host implements only what it needs.
 pub trait Hooks {
-    /// Appelé quand une instruction `svc #imm8` s'exécute. Le bus permet de lire et d'écrire la
-    /// mémoire de l'application (arguments passés par pointeur).
+    /// Called when a `svc #imm8` instruction runs. The bus lets the hook read and write the
+    /// application memory (arguments passed by pointer).
     fn on_svc<B: Bus>(&mut self, _imm8: u8, _cpu: &mut Cpu, _bus: &mut B) -> SvcAction {
         SvcAction::Raise
     }

@@ -1,16 +1,16 @@
-//! `.nds` — Nwasabi Dump State : l'état d'une émulation en pause, pour la reprendre plus tard.
+//! `.nds` — Nwasabi Dump State: the state of a paused emulation, to resume it later.
 //!
-//! Le document est un objet JSON dont les parties sont facultatives (voir `docs/fr/reference/formats/nds.md`) :
+//! The document is a JSON object whose parts are optional (see `docs/en/reference/formats/nds.md`):
 //!
-//! - `device` (toujours) : modèle, disposition du firmware et réglages du profil modifiés ;
-//! - `app` : le `.nwa` et ses données externes ;
-//! - `memory` : les pages de mémoire qui diffèrent de celles d'un appareil neuf (avec le même `.nwa`), et
-//!   les indicateurs d'accès ;
-//! - `fs` : les fichiers de la calculatrice, au format `.nfs` ;
-//! - `cpu` et `kernel` : l'état d'exécution (registres, temps, écran, clavier…).
+//! - `device` (always): model, firmware layout and modified profile settings;
+//! - `app`: the `.nwa` and its external data;
+//! - `memory`: the memory pages that differ from those of a new device (with the same `.nwa`), and
+//!   the access flags;
+//! - `fs`: the calculator files, in `.nfs` format;
+//! - `cpu` and `kernel`: the execution state (registers, time, screen, keyboard...).
 //!
-//! Enregistrer seulement ce qui diffère d'un appareil neuf garde le fichier petit : une application qui n'a
-//! touché que quelques pages de RAM donne quelques ko, pas les 256 Kio de la SRAM.
+//! Saving only what differs from a new device keeps the file small: an app that has
+//! touched only a few RAM pages gives a few KB, not the 256 KiB of SRAM.
 
 use super::{base64, boolean, field, nfs, number, number32, text};
 use crate::cpu::Cpu;
@@ -21,16 +21,16 @@ use crate::kernel::KernelConfig;
 use crate::memory::PAGE_SIZE;
 use crate::profile::{FirmwareProfile, Model, Slot};
 
-/// Version du format.
+/// Version of the format.
 pub const VERSION: u64 = 1;
 
-/// Ce que l'on enregistre. Tout est vrai par défaut.
+/// What is saved. Everything is true by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Parts {
     pub app: bool,
     pub memory: bool,
     pub fs: bool,
-    /// Registres du processeur, temps, écran, clavier : l'état d'exécution.
+    /// Processor registers, time, screen, keyboard: the execution state.
     pub state: bool,
 }
 
@@ -45,12 +45,12 @@ impl Default for Parts {
     }
 }
 
-/// Un appareil rétabli, avec ce que le document contenait.
+/// A restored device, with what the document contained.
 pub struct Restored {
     pub emulator: Emulator,
-    /// Disposition du firmware (`"24"` ou `"26.4.0"`).
+    /// Firmware layout (`"24"` or `"26.4.0"`).
     pub firmware: String,
-    /// Les parties que le document contenait, parmi `app`, `memory`, `fs`, `state`.
+    /// The parts that the document contained, among `app`, `memory`, `fs`, `state`.
     pub parts: Vec<&'static str>,
 }
 
@@ -58,10 +58,10 @@ fn model_of(name: &str) -> Result<Model, String> {
     Model::ALL
         .into_iter()
         .find(|m| m.name().eq_ignore_ascii_case(name))
-        .ok_or_else(|| format!("modèle inconnu : {name}"))
+        .ok_or_else(|| format!("unknown model: {name}"))
 }
 
-/// Les réglages du profil que l'hôte peut changer (voir `Settings`).
+/// The profile settings that the host can change (see `Settings`).
 fn profile_overrides(profile: &FirmwareProfile, exam_mode: bool) -> Value {
     Value::object()
         .with("software_version", profile.software_version.as_str())
@@ -99,10 +99,10 @@ fn apply_overrides(emulator: &mut Emulator, device: &Value) -> Result<(), String
     let slot = match text(device, "active_slot")? {
         "a" => Slot::A,
         "b" => Slot::B,
-        other => return Err(format!("« active_slot » : a ou b, pas {other:?}")),
+        other => return Err(format!("`active_slot`: a or b, not {other:?}")),
     };
     let mut settings = emulator.settings();
-    // Un seul changement : les contrôles du profil ne portent que sur le résultat.
+    // A single change: the profile checks only apply to the result.
     settings
         .change_all(|p| {
             p.software_version = software;
@@ -115,10 +115,10 @@ fn apply_overrides(emulator: &mut Emulator, device: &Value) -> Result<(), String
             p.serial_number = serial;
             p.device_name = name;
         })
-        .map_err(|e| format!("device : {e}"))
+        .map_err(|e| format!("device: {e}"))
 }
 
-/// Un appareil neuf comme celui que décrit `device` (avec son `.nwa` s'il y en a un).
+/// A new device like the one that `device` describes (with its `.nwa` if there is one).
 fn fresh(
     model: Model,
     firmware: &str,
@@ -126,7 +126,7 @@ fn fresh(
     app: Option<&AppSource>,
 ) -> Result<Emulator, String> {
     let profile = FirmwareProfile::for_layout(firmware, model)
-        .ok_or_else(|| format!("firmware inconnu : {firmware} (24 ou 26.4.0)"))?;
+        .ok_or_else(|| format!("unknown firmware: {firmware} (24 or 26.4.0)"))?;
     let mut emulator =
         Emulator::with_profile(profile, KernelConfig::default()).map_err(|e| e.to_string())?;
     apply_overrides(&mut emulator, device)?;
@@ -170,13 +170,13 @@ fn words<const N: usize>(value: &Value, name: &str) -> Result<[u32; N], String> 
     let list = field(value, name)?
         .as_array()
         .filter(|a| a.len() == N)
-        .ok_or_else(|| format!("« {name} » : {N} entiers attendus"))?;
+        .ok_or_else(|| format!("`{name}`: {N} integers expected"))?;
     let mut out = [0u32; N];
     for (slot, v) in out.iter_mut().zip(list) {
         *slot = v
             .as_u64()
             .and_then(|n| u32::try_from(n).ok())
-            .ok_or_else(|| format!("« {name} » : entier de 32 bits attendu"))?;
+            .ok_or_else(|| format!("`{name}`: 32-bit integer expected"))?;
     }
     Ok(out)
 }
@@ -198,20 +198,19 @@ fn cpu_from_json(value: &Value) -> Result<Cpu, String> {
     cpu.vtor = number32(value, "vtor")?;
     cpu.primask = boolean(value, "primask")?;
     cpu.faultmask = boolean(value, "faultmask")?;
-    cpu.basepri =
-        u8::try_from(number32(value, "basepri")?).map_err(|_| "« basepri » : trop grand")?;
+    cpu.basepri = u8::try_from(number32(value, "basepri")?).map_err(|_| "`basepri`: too large")?;
     cpu.exclusive = match field(value, "exclusive")? {
         Value::Null => None,
         v => Some(
             v.as_u64()
                 .and_then(|n| u32::try_from(n).ok())
-                .ok_or("« exclusive » : adresse ou null")?,
+                .ok_or("`exclusive`: address or null")?,
         ),
     };
     Ok(cpu)
 }
 
-/// Enregistre l'état de `emulator` (qui doit être en pause : c'est à l'hôte de le garantir).
+/// Saves the state of `emulator` (which must be paused: it is up to the host to guarantee that).
 pub fn dump(emulator: &mut Emulator, firmware: &str, parts: Parts) -> Result<Value, String> {
     let model = emulator.device.profile.model;
     let exam = emulator.device.exam_mode;
@@ -255,7 +254,7 @@ pub fn dump(emulator: &mut Emulator, firmware: &str, parts: Parts) -> Result<Val
                 .memory
                 .read_bytes(address, PAGE_SIZE)
                 .map_err(|e| e.to_string())?;
-            // Les fichiers ont leur propre partie : ils ne comptent pas dans la mémoire.
+            // Files have their own part: they do not count in memory.
             let (lo, hi) = (fs_start.max(address), fs_end.min(address + PAGE_SIZE));
             if lo < hi {
                 let (a, b) = ((lo - address) as usize, (hi - address) as usize);
@@ -309,14 +308,14 @@ pub fn dump(emulator: &mut Emulator, firmware: &str, parts: Parts) -> Result<Val
     Ok(out)
 }
 
-/// Ce que l'appareil actuel garde quand le document n'en parle pas : son `.nwa` et ses fichiers.
+/// What the current device keeps when the document does not mention it: its `.nwa` and its files.
 pub struct Current {
     pub app: Option<AppSource>,
-    /// Ses fichiers, au format `.nfs`.
+    /// Its files, in `.nfs` format.
     pub fs: Option<Value>,
 }
 
-/// Relève ce qu'un appareil garde d'une restauration qui ne le remplace pas (voir [`restore`]).
+/// Collects what a device keeps from a restore that does not replace it (see [`restore`]).
 pub fn current(emulator: &mut Emulator) -> Current {
     Current {
         app: emulator.app_source().cloned(),
@@ -324,21 +323,21 @@ pub fn current(emulator: &mut Emulator) -> Current {
     }
 }
 
-/// Rétablit un appareil depuis un document. Ce que le document ne contient pas (`.nwa`, fichiers) est repris
-/// de l'appareil actuel (`current`) ; le reste repart d'un appareil neuf.
+/// Restores a device from a document. What the document does not contain (`.nwa`, files) is taken
+/// from the current device (`current`); the rest starts again from a new device.
 pub fn restore(document: &Value, current: Option<&Current>) -> Result<Restored, String> {
     let fallback_app = current.and_then(|c| c.app.as_ref());
     let version = number(document, "nds")
-        .map_err(|_| "ce n'est pas un fichier .nds (champ « nds » manquant)".to_owned())?;
+        .map_err(|_| "this is not a .nds file (missing `nds` field)".to_owned())?;
     if version != VERSION {
         return Err(format!(
-            "version {version} non prise en charge (seule {VERSION} l'est)"
+            "version {version} is not supported (only {VERSION} is)"
         ));
     }
     let device = field(document, "device")?;
-    let model = model_of(text(device, "model").map_err(|e| format!("device : {e}"))?)?;
+    let model = model_of(text(device, "model").map_err(|e| format!("device: {e}"))?)?;
     let firmware = text(device, "firmware")
-        .map_err(|e| format!("device : {e}"))?
+        .map_err(|e| format!("device: {e}"))?
         .to_owned();
     let mut parts = Vec::new();
 
@@ -346,13 +345,13 @@ pub fn restore(document: &Value, current: Option<&Current>) -> Result<Restored, 
         Some(section) => {
             parts.push("app");
             Some(AppSource {
-                nwa: base64(section, "nwa").map_err(|e| format!("app : {e}"))?,
+                nwa: base64(section, "nwa").map_err(|e| format!("app: {e}"))?,
                 data: match section.get("data") {
-                    Some(_) => Some(base64(section, "data").map_err(|e| format!("app : {e}"))?),
+                    Some(_) => Some(base64(section, "data").map_err(|e| format!("app: {e}"))?),
                     None => None,
                 },
                 flash: match section.get("flash") {
-                    Some(doc) => nfd::parse(doc).map_err(|e| format!("app : flash : {e}"))?,
+                    Some(doc) => nfd::parse(doc).map_err(|e| format!("app: flash: {e}"))?,
                     None => Vec::new(),
                 },
             })
@@ -364,14 +363,14 @@ pub fn restore(document: &Value, current: Option<&Current>) -> Result<Restored, 
         parts.push("memory");
         let pages = field(memory, "pages")?
             .as_array()
-            .ok_or("memory : « pages » : une liste est attendue")?;
+            .ok_or("memory: `pages`: a list is expected")?;
         for (i, page) in pages.iter().enumerate() {
-            let at = |m: String| format!("memory.pages[{i}] : {m}");
+            let at = |m: String| format!("memory.pages[{i}]: {m}");
             let address = number32(page, "address").map_err(at)?;
             let bytes = base64(page, "content").map_err(at)?;
             if address % PAGE_SIZE != 0 || bytes.len() % PAGE_SIZE as usize != 0 {
                 return Err(at(format!(
-                    "adresse et taille doivent être des multiples de {PAGE_SIZE}"
+                    "address and size must be multiples of {PAGE_SIZE}"
                 )));
             }
             emulator
@@ -382,32 +381,32 @@ pub fn restore(document: &Value, current: Option<&Current>) -> Result<Restored, 
         }
         for (i, entry) in field(memory, "access")?
             .as_array()
-            .ok_or("memory : « access » : une liste est attendue")?
+            .ok_or("memory: `access`: a list is expected")?
             .iter()
             .enumerate()
         {
-            let at = |m: String| format!("memory.access[{i}] : {m}");
+            let at = |m: String| format!("memory.access[{i}]: {m}");
             let name = text(entry, "region").map_err(at)?;
             let mut map = emulator
                 .device
                 .memory
                 .access_map(name)
-                .ok_or_else(|| at(format!("zone inconnue : {name}")))?
+                .ok_or_else(|| at(format!("unknown region: {name}")))?
                 .to_vec();
             map.fill(0);
             for (j, run) in field(entry, "runs")
                 .map_err(at)?
                 .as_array()
-                .ok_or_else(|| at("« runs » : une liste est attendue".into()))?
+                .ok_or_else(|| at("`runs`: a list is expected".into()))?
                 .iter()
                 .enumerate()
             {
-                let at = |m: String| format!("memory.access[{i}].runs[{j}] : {m}");
+                let at = |m: String| format!("memory.access[{i}].runs[{j}]: {m}");
                 let line = number32(run, "line").map_err(at)? as usize;
                 let bytes = base64(run, "flags").map_err(at)?;
                 let end = line + bytes.len();
                 if end > map.len() {
-                    return Err(at("hors de la zone".into()));
+                    return Err(at("outside the region".into()));
                 }
                 map[line..end].copy_from_slice(&bytes);
             }
@@ -415,14 +414,14 @@ pub fn restore(document: &Value, current: Option<&Current>) -> Result<Restored, 
         }
     }
 
-    // Les fichiers que le document ne contient pas restent ceux de l'appareil actuel.
+    // Files that the document does not contain stay those of the current device.
     match (document.get("fs"), current.and_then(|c| c.fs.as_ref())) {
         (Some(files), _) => {
             parts.push("fs");
-            nfs::import(&mut emulator.fs(), files, true).map_err(|e| format!("fs : {e}"))?;
+            nfs::import(&mut emulator.fs(), files, true).map_err(|e| format!("fs: {e}"))?;
         }
         (None, Some(files)) => {
-            nfs::import(&mut emulator.fs(), files, true).map_err(|e| format!("fs : {e}"))?;
+            nfs::import(&mut emulator.fs(), files, true).map_err(|e| format!("fs: {e}"))?;
         }
         (None, None) => {}
     }
@@ -430,14 +429,14 @@ pub fn restore(document: &Value, current: Option<&Current>) -> Result<Restored, 
     match (document.get("cpu"), document.get("kernel")) {
         (Some(cpu), Some(kernel)) => {
             parts.push("state");
-            emulator.cpu = cpu_from_json(cpu).map_err(|e| format!("cpu : {e}"))?;
+            emulator.cpu = cpu_from_json(cpu).map_err(|e| format!("cpu: {e}"))?;
             emulator
                 .kernel
                 .restore_state(kernel)
-                .map_err(|e| format!("kernel : {e}"))?;
+                .map_err(|e| format!("kernel: {e}"))?;
         }
         (None, None) => {}
-        _ => return Err("« cpu » et « kernel » vont ensemble".into()),
+        _ => return Err("`cpu` and `kernel` go together".into()),
     }
 
     if let Ok(exam) = boolean(device, "exam_mode") {
@@ -450,9 +449,9 @@ pub fn restore(document: &Value, current: Option<&Current>) -> Result<Restored, 
     })
 }
 
-/// Les stretches d'indicateurs d'accès non nuls (en fusionnant ceux que moins de 16 lignes séparent), en
-/// `{ line, flags }` : une zone de plusieurs Mio où le programme n'a touché que quelques lignes tient en
-/// quelques octets.
+/// The runs of non-zero access flags (merging those separated by fewer than 16 lines), as
+/// `{ line, flags }`: a region of several MiB where the program touched only a few lines fits in
+/// a few bytes.
 fn access_runs(map: &[u8]) -> Vec<Value> {
     const GAP: usize = 16;
     let mut runs: Vec<(usize, usize)> = Vec::new();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Le code de l'application : désassemblé autour de l'instruction en cours, avec les commandes d'exécution (reprendre, pas,
-// par-dessus, sortir), les points d'arrêt, la pile d'appels, les registres (modifiables en pause) et les registres de faute.
+// The application's code: disassembled around the current instruction, with the run commands (resume, step,
+// step over, step out), breakpoints, the call stack, the registers (editable when paused) and the fault registers.
 import { useEventListener } from "@vueuse/core";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -41,11 +41,11 @@ const previous = ref<Cpu | null>(null);
 const lines = ref<Line[]>([]);
 const breaks = ref<number[]>([]);
 const frames = ref<Frame[]>([]);
-/** Où l'on est : le nom de la fonction et le décalage. */
+/** Where we are: the function name and the offset. */
 const here = ref("");
-/** Adresse affichée ; `null` : on suit l'instruction en cours. */
+/** Displayed address; `null`: we follow the current instruction. */
 const viewAt = ref<number | null>(null);
-/** L'instruction qu'on vient de rejoindre (saut, lien, aller à…) : elle est sélectionnée, ramenée dans la vue et signalée un instant. */
+/** The instruction just reached (jump, link, go to...): it is selected, brought into view and flagged for a moment. */
 const focus = ref<number | null>(null);
 function go(address: number) {
   const aligned = (address & ~1) >>> 0;
@@ -53,15 +53,15 @@ function go(address: number) {
   focus.value = aligned;
 }
 /**
- * Le défilement libre : l'utilisateur a fait défiler le tableau au-delà de la fenêtre lue autour de l'instruction en cours. Tant qu'il
- * navigue ainsi, on ne remplace plus les lignes à chaque relevé ; la fenêtre se remet autour de l'instruction en cours dès que celle-ci
- * change (un pas, une reprise), ou qu'on demande une adresse.
+ * Free scrolling: the user scrolled the table beyond the window read around the current instruction. As long as they
+ * navigate this way, the rows are no longer replaced at each poll; the window is put back around the current instruction as soon as it
+ * changes (a step, a resume), or an address is requested.
  */
 let browsing = false;
 let loadingMore = false;
 let startReached = false;
 let endReached = false;
-/** Nombre maximal de lignes gardées : au-delà, on retire celles du bord opposé à celui qu'on étend. */
+/** Maximum number of rows kept: beyond it, those at the edge opposite to the one being extended are removed. */
 const MAX_LINES = 900;
 const CHUNK_LINES = 64;
 function resetWindow() {
@@ -69,7 +69,7 @@ function resetWindow() {
   startReached = false;
   endReached = false;
 }
-/** Lit la suite ou ce qui précède le tableau, pour pouvoir se déplacer partout comme dans l'éditeur hexadécimal. */
+/** Reads what follows or what precedes the table, to be able to move anywhere like in the hex editor. */
 async function more(direction: "up" | "down") {
   const list = lines.value;
   if (loadingMore || !list.length || !state.loaded) return;
@@ -105,13 +105,13 @@ async function more(direction: "up" | "down") {
 }
 const gotoText = ref("");
 const message = ref("");
-/** Point d'arrêt provisoire de « jusqu'ici », « par-dessus » et « sortir » : retiré dès que l'exécution s'arrête. */
+/** Temporary breakpoint of "run to here", "step over" and "step out": removed as soon as execution stops. */
 let temporary: number | null = null;
 let stopPolling = () => {};
 
 const paused = computed(() => state.loaded && !state.running);
 
-// ---- dernières instructions exécutées (en pas à pas) --------------------------------------------------
+// ---- last instructions executed (when stepping) --------------------------------------------------
 interface Executed {
   n: number;
   address: number;
@@ -121,7 +121,7 @@ interface Executed {
 const TRAIL = 40;
 const trail = ref<Executed[]>([]);
 let executed = 0;
-/** Note l'instruction qu'on s'apprête à exécuter (relue au besoin : la liste affichée peut avoir un instant de retard). */
+/** Notes the instruction we are about to execute (read again if needed: the displayed list may lag for a moment). */
 async function remember(shown: Line | undefined) {
   let line = shown;
   if (!line && cpu.value) line = ((await quiet({ cmd: "disasm", address: cpu.value.pc, count: 1 })).lines as Line[] | undefined)?.[0];
@@ -134,7 +134,7 @@ watch(() => state.appName, () => {
   executed = 0;
 });
 
-// ---- clic droit ---------------------------------------------------------------------------------------
+// ---- right click ---------------------------------------------------------------------------------------
 const menu = ref<{ x: number; y: number; items: MenuItem[] } | null>(null);
 async function copyText(text: string) {
   try {
@@ -156,7 +156,7 @@ async function watchRange(address: number, length: number) {
   else showWatchpoints();
 }
 async function nopOut(line: Line) {
-  // Un `nop` de la même taille : 16 bits (bf00) ou 32 bits (nop.w, f3af 8000).
+    // A `nop` of the same size: 16 bits (bf00) or 32 bits (nop.w, f3af 8000).
   const bytes = line.size === 4 ? "aff30080" : "00bf";
   const r = await quiet({ cmd: "memory_write", address: line.address, hex: bytes });
   message.value = r.ok ? "" : String(r.error);
@@ -171,7 +171,7 @@ async function setPc(line: Line) {
   await refresh();
 }
 function openMenu(at: { x: number; y: number }, line: Line, selected: Line[]) {
-  // Clic droit sur une sélection de plusieurs lignes : les actions de la sélection ; sinon, celles de la ligne.
+    // Right click on a selection of several rows: the selection's actions; otherwise, those of the row.
   if (selected.length > 1) {
     const first = selected[0] as Line;
     const last = selected[selected.length - 1] as Line;
@@ -214,7 +214,7 @@ function openMenu(at: { x: number; y: number }, line: Line, selected: Line[]) {
   menu.value = { x: at.x, y: at.y, items };
 }
 
-// ---- remonter le temps ------------------------------------------------------------------------------
+// ---- going back in time ------------------------------------------------------------------------------
 interface HistoryStatus {
   recording: boolean;
   checkpoints?: number;
@@ -236,7 +236,7 @@ async function toggleHistory() {
   await refreshHistory();
 }
 
-/** Après un déplacement dans le temps : écran, vues et code se mettent à jour. */
+/** After a move in time: the screen, views and code are updated. */
 async function moved(reply: { ok: boolean; error?: string; stop?: { kind?: string } }) {
   message.value = reply.ok ? "" : String(reply.error);
   if (reply.ok && reply.stop?.kind === "history_start") message.value = t("debug.history.atStart");
@@ -261,7 +261,7 @@ async function refresh() {
   if (cpu.value && cpu.value.pc !== next.pc) resetWindow();
   assignIfChanged(cpu, next);
   assignIfChanged(breaks, ((await quiet({ cmd: "breaks" })).breakpoints as number[] | undefined) ?? []);
-  // Pendant l'exécution le code défile trop vite pour être lu : on ne le relit qu'à l'arrêt.
+    // While running, the code scrolls too fast to be read: we read it again only when stopped.
   if (state.running && lines.value.length > 0) return;
   const trace = await quiet({ cmd: "backtrace" });
   if (trace.ok) {
@@ -269,9 +269,9 @@ async function refresh() {
     assignIfChanged(frames, list);
     here.value = list[0]?.symbol ?? "";
   }
-  if (browsing) return; // l'utilisateur se déplace : ses lignes restent
+  if (browsing) return; // the user is moving around: their rows stay
   const follow = viewAt.value === null;
-  // Une zone demandée : assez d'instructions pour la couvrir (deux octets au moins chacune), plus un peu de contexte.
+    // A requested area: enough instructions to cover it (at least two bytes each), plus a little context.
   const count = zone.value && !follow ? Math.min(256, Math.ceil(zone.value.length / 2) + 6) : 28;
   const d = await quiet({ cmd: "disasm", address: follow ? next.pc : (viewAt.value as number), count, before: follow ? 8 : 0 });
   if (d.ok) assignIfChanged(lines, d.lines as Line[]);
@@ -284,7 +284,7 @@ onMounted(() => {
 onBeforeUnmount(() => stopPolling());
 watch(() => viewAt.value, resetWindow, { flush: "sync" });
 watch(() => [state.revision, viewAt.value], refresh);
-/** Plage d'octets à repérer dans le code (venue d'un lien « zone ») : ses instructions sont surlignées. */
+/** Byte range to mark in the code (coming from an "area" link): its instructions are highlighted. */
 const zone = ref<{ address: number; length: number } | null>(null);
 watch(
   () => ui.debugGoto,
@@ -336,7 +336,7 @@ async function runTo(address: number) {
   await emulator.start();
 }
 
-/** Passe par-dessus un appel (`bl`, `blx`) : exécute jusqu'à l'instruction suivante ; sinon, un pas. */
+/** Steps over a call (`bl`, `blx`): runs to the next instruction; otherwise, one step. */
 async function stepOver() {
   const instruction = current.value;
   if (instruction && /^blx?$/.test(instruction.mnemonic)) {
@@ -345,7 +345,7 @@ async function stepOver() {
   } else await step();
 }
 
-/** Sort de la fonction : exécute jusqu'à l'adresse de retour (lr). */
+/** Steps out of the function: runs to the return address (lr). */
 async function stepOut() {
   const lr = cpu.value?.lr;
   if (lr) await runTo((lr & ~1) >>> 0);
@@ -359,7 +359,7 @@ async function toggleBreak(address: number) {
 async function goto() {
   let address = parseAddress(gotoText.value);
   if (address === undefined) {
-    // Pas une adresse : un nom de fonction.
+        // Not an address: a function name.
     const found = (await quiet({ cmd: "symbols", query: gotoText.value.trim() })).symbols as Array<{ name: string; address: number }> | undefined;
     address = (found?.find((s) => s.name === gotoText.value.trim()) ?? found?.[0])?.address;
   }
@@ -368,7 +368,7 @@ async function goto() {
   go(address);
 }
 
-// Raccourcis des débogueurs usuels : F5 reprendre ou pause, F10 par-dessus, F11 pas, Maj + F11 sortir.
+// Shortcuts of the usual debuggers: F5 resume or pause, F10 step over, F11 step, Shift + F11 step out.
 function onKey(event: KeyboardEvent) {
   if (!ui.panelOpen || ui.tab !== "debug" || ui.debugView !== "code" || !state.loaded) return;
   if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) return;
@@ -418,7 +418,7 @@ const flags = computed(() => {
         </button>
         <button :disabled="!paused" :title="`${t('debug.stepHint')} (F11)`" @click="step"><Icon name="step" :size="14" /> {{ t("debug.step") }} <kbd>F11</kbd></button>
         <button :disabled="!paused" :title="`${t('debug.overHint')} (F10)`" @click="stepOver">{{ t("debug.over") }} <kbd>F10</kbd></button>
-        <button :disabled="!paused" :title="`${t('debug.outHint')} (${t('debug.shiftF11')})`" @click="stepOut">{{ t("debug.out") }} <kbd>Maj F11</kbd></button>
+        <button :disabled="!paused" :title="`${t('debug.outHint')} (${t('debug.shiftF11')})`" @click="stepOut">{{ t("debug.out") }} <kbd>{{ t("debug.shiftF11") }}</kbd></button>
         <form class="goto" @submit.prevent="goto">
           <input v-model="gotoText" class="mono" :placeholder="t('debug.goto')" :aria-label="t('debug.goto')" :title="t('debug.gotoHint')" data-keep-keys />
         </form>

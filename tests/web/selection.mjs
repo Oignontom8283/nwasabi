@@ -1,4 +1,4 @@
-// Les calculs de sélection de lignes (web/src/selectionMath.ts).
+// Line selection computations (web/src/selectionMath.ts).
 //
 //   node tests/web/selection.mjs
 
@@ -18,20 +18,20 @@ const { intersects, intersectsAny, union, rectBetween, rangeKeys, neighbour } = 
 
 const a = { x: 0, y: 0, w: 10, h: 10 };
 assert.equal(intersects(a, { x: 5, y: 5, w: 10, h: 10 }), true);
-assert.equal(intersects(a, { x: 10, y: 0, w: 5, h: 5 }), false, "bords qui se touchent : pas de recouvrement");
+assert.equal(intersects(a, { x: 10, y: 0, w: 5, h: 5 }), false, "touching edges: no overlap");
 assert.equal(intersects(a, { x: 20, y: 0, w: 5, h: 5 }), false);
-// Une ligne dont le texte s'arrête à x = 100 : un rectangle à droite du texte ne la prend pas.
+// A line whose text stops at x = 100: a rectangle to the right of the text does not select it.
 const content = union([{ x: 0, y: 0, w: 40, h: 20 }, { x: 50, y: 0, w: 50, h: 20 }]);
 assert.deepEqual(content, { x: 0, y: 0, w: 100, h: 20 });
 assert.equal(intersects({ x: 300, y: 0, w: 50, h: 50 }, content), false);
 assert.equal(intersects({ x: 90, y: 5, w: 50, h: 5 }, content), true);
 assert.equal(union([]), null);
-// Plusieurs textes dans une ligne : un rectangle dans le trou entre deux textes ne touche aucun d'eux.
+// Several texts in a line: a rectangle in the gap between two texts touches neither.
 const texts = [{ x: 0, y: 0, w: 40, h: 20 }, { x: 80, y: 0, w: 50, h: 20 }];
 assert.equal(intersectsAny({ x: 50, y: 5, w: 20, h: 5 }, texts), false, "entre deux textes");
-assert.equal(intersectsAny({ x: 30, y: 5, w: 20, h: 5 }, texts), true, "touche le premier texte");
-assert.equal(intersectsAny({ x: 120, y: 5, w: 100, h: 5 }, texts), true, "touche le second texte");
-assert.equal(intersectsAny({ x: 0, y: 40, w: 100, h: 5 }, texts), false, "sous la ligne");
+assert.equal(intersectsAny({ x: 30, y: 5, w: 20, h: 5 }, texts), true, "touches the first text");
+assert.equal(intersectsAny({ x: 120, y: 5, w: 100, h: 5 }, texts), true, "touches the second text");
+assert.equal(intersectsAny({ x: 0, y: 40, w: 100, h: 5 }, texts), false, "below the line");
 assert.equal(intersectsAny({ x: 0, y: 0, w: 5, h: 5 }, []), false);
 assert.deepEqual(rectBetween({ x: 10, y: 10 }, { x: 4, y: 30 }), { x: 4, y: 10, w: 6, h: 20 });
 const keys = [10, 20, 30, 40, 50];
@@ -39,9 +39,9 @@ assert.deepEqual(rangeKeys(keys, 20, 40), [20, 30, 40]);
 assert.deepEqual(rangeKeys(keys, 40, 20), [20, 30, 40]);
 assert.deepEqual(rangeKeys(keys, 20, 99), []);
 assert.equal(neighbour(keys, 30, 1), 40);
-assert.equal(neighbour(keys, 50, 1), 50, "borné à la fin");
-assert.equal(neighbour(keys, 10, -1), 10, "borné au début");
+assert.equal(neighbour(keys, 50, 1), 50, "bounded at the end");
+assert.equal(neighbour(keys, 10, -1), 10, "bounded at the start");
 assert.equal(neighbour(keys, null, 1), 10);
 assert.equal(neighbour(keys, null, -1), 50);
 assert.equal(neighbour([], 1, 1), null);
-console.log("ok   sélection de lignes : recouvrement, boîte du contenu, plages, voisines");
+console.log("ok   line selection: overlap, content box, ranges, neighbours");

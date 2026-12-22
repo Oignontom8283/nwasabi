@@ -1,10 +1,10 @@
-//! Mémoire émulée : zones de flash et de RAM avec droits d'accès, allocation paresseuse et suivi
-//! de ce que le programme lit, écrit et exécute.
+//! Emulated memory: flash and RAM regions with access permissions, lazy allocation and tracking
+//! of what the program reads, writes and executes.
 //!
-//! [`Memory`] implémente le trait `cpu::Bus` : c'est ce que le processeur voit. L'hôte, lui,
-//! dispose des accès « directs » (`read_bytes`, `write_bytes`…) qui ignorent les droits : ils
-//! servent à fabriquer l'image de l'appareil et à inspecter la mémoire, et ne comptent pas comme
-//! une activité du programme (ils ne marquent pas les lignes comme lues ou écrites par lui).
+//! [`Memory`] implements the `cpu::Bus` trait: it is what the processor sees. The host, for its part,
+//! has "direct" accesses (`read_bytes`, `write_bytes`...) that ignore permissions: they
+//! are used to build the device image and to inspect memory, and do not count as
+//! activity of the program (they do not mark lines as read or written by it).
 
 mod bus;
 mod error;
@@ -19,15 +19,15 @@ pub use watch::{WatchHit, WatchId, WatchKind};
 
 use region::Region;
 
-/// Une copie du contenu des zones qui changent pendant l'exécution (RAM, registres simulés : tout sauf la flash), pour y revenir
-/// plus tard (voir [`Memory::snapshot_volatile`]).
+/// A copy of the contents of the regions that change during execution (RAM, simulated registers: everything except flash), to go back to it
+/// later (see [`Memory::snapshot_volatile`]).
 #[derive(Clone)]
 pub struct VolatileImage {
     regions: Vec<(usize, region::SavedPages)>,
 }
 
 impl VolatileImage {
-    /// Octets copiés (pour borner la mémoire que prend un historique).
+    /// Bytes copied (to bound the memory taken by a history).
     pub fn bytes(&self) -> usize {
         self.regions
             .iter()
@@ -36,20 +36,20 @@ impl VolatileImage {
     }
 }
 
-/// L'espace d'adressage de l'appareil émulé.
+/// The address space of the emulated device.
 pub struct Memory {
     regions: Vec<Region>,
-    /// Indices des deux dernières zones utilisées : un programme alterne surtout entre deux zones (sa pile ou son tas
-    /// en RAM, ses constantes en flash), et la plus récente est essayée d'abord.
+    /// Indices of the last two regions used: a program mostly alternates between two regions (its stack or heap
+    /// in RAM, its constants in flash), and the most recent one is tried first.
     last: usize,
     previous: usize,
-    /// Compteur incrémenté à chaque écriture ; sert à dater les modifications.
+    /// Counter incremented at each write; used to date modifications.
     tick: u64,
     watches: watch::Watchpoints,
-    /// Change quand du code déjà exécuté a pu être modifié (voir `Bus::code_epoch`).
+    /// Changes when code that has already been executed may have been modified (see `Bus::code_epoch`).
     code_epoch: u64,
-    /// Accepte les accès exclusifs (`ldrex`, `strex`) dans la RAM. Faux par défaut, comme sur la
-    /// calculatrice (voir [`Memory::allow_exclusive_accesses`]).
+    /// Accepts exclusive accesses (`ldrex`, `strex`) in RAM. False by default, as on the
+    /// calculator (see [`Memory::allow_exclusive_accesses`]).
     exclusive_accesses: bool,
 }
 
@@ -72,17 +72,17 @@ impl Memory {
         }
     }
 
-    /// Choisit si les accès exclusifs (`ldrex*`, `strex*`) sont permis dans la RAM.
+    /// Chooses whether exclusive accesses (`ldrex*`, `strex*`) are allowed in RAM.
     ///
-    /// Sur la calculatrice, la MPU déclare toute la SRAM « partageable » et le bus n'a pas de moniteur
-    /// d'exclusivité global : ces instructions y provoquent une BusFault. C'est le comportement par
-    /// défaut ici (la flash, qui n'est pas partageable, les accepte). Les tests du processeur contre
-    /// QEMU, qui n'a pas cette limite, les permettent.
+    /// On the calculator, the MPU declares all of SRAM "shareable" and the bus has no global
+    /// exclusive monitor: these instructions cause a BusFault there. That is the default
+    /// behavior here (flash, which is not shareable, accepts them). The processor tests against
+    /// QEMU, which has no such limit, allow them.
     pub fn allow_exclusive_accesses(&mut self, allow: bool) {
         self.exclusive_accesses = allow;
     }
 
-    /// Ajoute une zone. Elle ne doit chevaucher aucune zone existante.
+    /// Adds a region. It must not overlap any existing region.
     pub fn add_region(&mut self, spec: RegionSpec) -> Result<(), MemoryError> {
         let bad = spec.size == 0
             || !spec.base.is_multiple_of(PAGE_SIZE)
@@ -109,7 +109,7 @@ impl Memory {
         Ok(())
     }
 
-    /// Les zones déclarées, dans l'ordre de création.
+    /// The declared regions, in creation order.
     pub fn regions(&self) -> Vec<RegionInfo> {
         self.regions
             .iter()
@@ -123,7 +123,7 @@ impl Memory {
             .collect()
     }
 
-    /// Indice de la zone qui contient `[address, address + len)`, si elle existe.
+    /// Index of the region that contains `[address, address + len)`, if it exists.
     fn find(&mut self, address: u32, len: u32) -> Option<usize> {
         if self
             .regions
@@ -146,15 +146,15 @@ impl Memory {
         Some(found)
     }
 
-    /// Vrai si `address` est dans une zone.
+    /// True if `address` is in a region.
     pub fn is_mapped(&mut self, address: u32) -> bool {
         self.find(address, 1).is_some()
     }
 
-    // ---- accès directs de l'hôte (ignorent les droits) --------------------------------------
+    // ---- direct host accesses (ignore permissions) ------------------------------------------
 
-    /// Lit `out.len()` octets sans passer par les droits d'accès ni compter comme une lecture
-    /// du programme.
+    /// Reads `out.len()` bytes without going through access permissions and without counting as a read
+    /// by the program.
     pub fn read_into(&mut self, address: u32, out: &mut [u8]) -> Result<(), MemoryError> {
         let len = out.len() as u32;
         let index = self
@@ -165,22 +165,22 @@ impl Memory {
         Ok(())
     }
 
-    /// Lit `len` octets (accès de l'hôte).
+    /// Reads `len` bytes (host access).
     pub fn read_bytes(&mut self, address: u32, len: u32) -> Result<Vec<u8>, MemoryError> {
         let mut out = vec![0; len as usize];
         self.read_into(address, &mut out)?;
         Ok(out)
     }
 
-    /// Lit un mot de 32 bits little-endian (accès de l'hôte).
+    /// Reads a 32-bit little-endian word (host access).
     pub fn read_u32(&mut self, address: u32) -> Result<u32, MemoryError> {
         let mut b = [0u8; 4];
         self.read_into(address, &mut b)?;
         Ok(u32::from_le_bytes(b))
     }
 
-    /// Écrit des octets, même dans une zone en lecture seule (accès de l'hôte, par exemple pour
-    /// « flasher » une application). La modification est datée : voir [`Memory::changes_since`].
+    /// Writes bytes, even in a read-only region (host access, for example to
+    /// "flash" an app). The modification is dated: see [`Memory::changes_since`].
     pub fn write_bytes(&mut self, address: u32, data: &[u8]) -> Result<(), MemoryError> {
         let index = self
             .find(address, data.len() as u32)
@@ -198,20 +198,20 @@ impl Memory {
         Ok(())
     }
 
-    /// Écrit un mot de 32 bits little-endian (accès de l'hôte).
+    /// Writes a 32-bit little-endian word (host access).
     pub fn write_u32(&mut self, address: u32, value: u32) -> Result<(), MemoryError> {
         self.write_bytes(address, &value.to_le_bytes())
     }
 
-    /// Remplit `[address, address + len)` avec `value` (accès de l'hôte).
+    /// Fills `[address, address + len)` with `value` (host access).
     pub fn fill(&mut self, address: u32, len: u32, value: u8) -> Result<(), MemoryError> {
         self.write_bytes(address, &vec![value; len as usize])
     }
 
-    // ---- suivi ---------------------------------------------------------------------------------
+    // ---- tracking -----------------------------------------------------------------------------
 
-    /// Indicateurs d'accès de la zone `name`, un octet par ligne de 32 octets
-    /// (combinaison de [`access::READ`], [`access::WRITE`], [`access::EXECUTE`]).
+    /// Access flags of region `name`, one byte per 32-byte line
+    /// (combination of [`access::READ`], [`access::WRITE`], [`access::EXECUTE`]).
     pub fn access_map(&self, name: &str) -> Option<&[u8]> {
         self.regions
             .iter()
@@ -219,8 +219,8 @@ impl Memory {
             .map(|r| r.access.as_slice())
     }
 
-    /// Remplace les indicateurs d'accès de la zone `name` (restauration d'un état enregistré). Rend faux si la
-    /// zone n'existe pas ou si la taille ne correspond pas.
+    /// Replaces the access flags of region `name` (restoring a saved state). Returns false if the
+    /// region does not exist or if the size does not match.
     pub fn set_access_map(&mut self, name: &str, map: &[u8]) -> bool {
         self.code_epoch += 1;
         match self.regions.iter_mut().find(|r| r.spec.name == name) {
@@ -232,8 +232,8 @@ impl Memory {
         }
     }
 
-    /// Adresses de début de toutes les pages allouées (les autres valent partout l'octet de remplissage
-    /// de leur zone), dans l'ordre des zones puis des adresses.
+    /// Start addresses of all allocated pages (the others hold the fill byte
+    /// of their region everywhere), in region order then address order.
     pub fn allocated_page_addresses(&self) -> Vec<u32> {
         self.regions
             .iter()
@@ -241,16 +241,16 @@ impl Memory {
             .collect()
     }
 
-    /// Efface tous les indicateurs d'accès (par exemple au lancement d'une application).
+    /// Clears all access flags (for example when an app starts).
     pub fn clear_access(&mut self) {
-        // Les lignes ne portent plus « exécuté » : les modifications du code ne seraient plus vues.
+        // Lines no longer carry "executed": changes to the code would no longer be seen.
         self.code_epoch += 1;
         for r in &mut self.regions {
             r.access.fill(0);
         }
     }
 
-    /// Copie le contenu de toutes les zones qui ne sont pas de la flash.
+    /// Copies the contents of all regions that are not flash.
     pub fn snapshot_volatile(&self) -> VolatileImage {
         VolatileImage {
             regions: self
@@ -263,8 +263,8 @@ impl Memory {
         }
     }
 
-    /// Remet ces zones dans l'état de la copie. Les indicateurs d'accès ne sont pas touchés ; le code déjà décodé est
-    /// invalidé (de la RAM exécutable a pu changer).
+    /// Puts these regions back in the state of the copy. Access flags are not touched; already decoded code is
+    /// invalidated (executable RAM may have changed).
     pub fn restore_volatile(&mut self, image: &VolatileImage) {
         for (index, pages) in &image.regions {
             if let Some(region) = self.regions.get_mut(*index) {
@@ -275,7 +275,7 @@ impl Memory {
         self.code_epoch += 1;
     }
 
-    /// Du contenu de la flash a-t-il changé depuis `cursor` ? (Une copie des zones volatiles ne le défait pas.)
+    /// Has any flash content changed since `cursor`? (A copy of the volatile regions does not undo it.)
     pub fn flash_changed_since(&self, cursor: u64) -> bool {
         self.regions.iter().any(|r| {
             r.spec.kind == RegionKind::Flash
@@ -285,13 +285,13 @@ impl Memory {
         })
     }
 
-    /// Valeur actuelle du compteur de modifications ; à passer plus tard à [`Memory::changes_since`].
+    /// Current value of the modification counter; to be passed later to [`Memory::changes_since`].
     pub fn change_cursor(&self) -> u64 {
         self.tick
     }
 
-    /// Plages modifiées (par le programme ou par l'hôte) depuis `cursor`, fusionnées par zone et
-    /// triées par adresse. La granularité est la ligne de 32 octets.
+    /// Ranges modified (by the program or by the host) since `cursor`, merged per region and
+    /// sorted by address. The granularity is the 32-byte line.
     pub fn changes_since(&self, cursor: u64) -> Vec<ChangedRange> {
         let mut ranges: Vec<ChangedRange> = Vec::new();
         let mut order: Vec<&Region> = self.regions.iter().collect();
@@ -319,54 +319,54 @@ impl Memory {
         ranges
     }
 
-    /// Observe les accès du programme à `[start, start + len)`. Les accès de l'hôte ne comptent
-    /// pas. Avec `stop`, l'émulateur s'interrompt au premier accès (voir `Emulator::run`).
+    /// Watches the program's accesses to `[start, start + len)`. Host accesses do not
+    /// count. With `stop`, the emulator stops at the first access (see `Emulator::run`).
     pub fn watch(&mut self, start: u32, len: u32, kind: WatchKind, stop: bool) -> WatchId {
         self.watches.add(start, len, kind, stop)
     }
 
-    /// Retire un point d'observation ; faux s'il n'existait pas.
+    /// Removes a watchpoint; false if it did not exist.
     pub fn unwatch(&mut self, id: WatchId) -> bool {
         self.watches.remove(id)
     }
 
-    /// Ignore (ou reprend) les points d'observation sans les retirer ; les accès en attente sont oubliés.
+    /// Ignores (or resumes) watchpoints without removing them; pending accesses are forgotten.
     pub fn suspend_watches(&mut self, suspended: bool) {
         self.watches.set_suspended(suspended);
     }
 
-    /// Les points d'observation posés : identifiant, début, longueur, sorte et arrêt.
+    /// The watchpoints set: ID, start, length, kind and stop.
     pub fn watch_list(&self) -> Vec<(WatchId, u32, u32, WatchKind, bool)> {
         self.watches.list()
     }
 
-    /// Les accès observés depuis le dernier appel (les plus anciens sont perdus au-delà de 4096).
+    /// The accesses observed since the last call (the oldest are lost beyond 4096).
     pub fn take_watch_hits(&mut self) -> Vec<WatchHit> {
         self.watches.take_hits()
     }
 
-    /// Premier accès à un point d'observation « avec arrêt », s'il y en a eu un.
+    /// First access to a watchpoint "with stop", if there has been one.
     pub fn take_watch_stop(&mut self) -> Option<WatchHit> {
         self.watches.take_stop()
     }
 
-    /// Indique à la mémoire l'instruction en cours, pour que les accès observés la portent.
+    /// Tells memory the current instruction, so that observed accesses carry it.
     pub fn set_watch_pc(&mut self, pc: u32) {
         self.watches.set_pc(pc);
     }
 
-    /// Vrai s'il existe un point d'observation, avec ou sans arrêt.
+    /// True if a watchpoint exists, with or without stop.
     pub fn is_watching(&self) -> bool {
         !self.watches.is_empty()
     }
 
-    /// Vrai s'il existe un point d'observation qui interrompt l'exécution.
+    /// True if a watchpoint exists that interrupts execution.
     pub fn has_stopping_watch(&self) -> bool {
         self.watches.has_stopping()
     }
 
-    /// Plus petite et plus grande adresses des lignes de `[start, end)` qui portent l'indicateur
-    /// `flag` (voir [`access`]) : mesure de l'étendue réellement utilisée d'une zone.
+    /// Lowest and highest addresses of the lines of `[start, end)` that carry the flag
+    /// `flag` (see [`access`]): measures the extent of a region actually used.
     pub fn access_extent(&self, start: u32, end: u32, flag: u8) -> Option<(u32, u32)> {
         let region = self.regions.iter().find(|r| r.contains(start, 1))?;
         let base = region.spec.base;
@@ -381,7 +381,7 @@ impl Memory {
         ))
     }
 
-    /// Nombre de pages de 4 Kio effectivement allouées dans la zone `name` (consommation réelle).
+    /// Number of 4 KiB pages actually allocated in region `name` (real consumption).
     pub fn allocated_pages(&self, name: &str) -> Option<usize> {
         self.regions
             .iter()

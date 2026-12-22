@@ -107,8 +107,8 @@ fn resolve_named_takes_a_command_line_name() {
     assert_eq!(map.resolve_named("KeyZ"), None);
 }
 
-/// Les fichiers de `tests/nmk/` : `X.nmk` valide avec `X.expected.json` (le mapping complet), ou
-/// `error_*.nmk` avec `error_*.expected.json` (l'endroit de l'erreur). `@nwasabi/js` rejoue les mêmes.
+/// The files of `tests/nmk/`: `X.nmk` valid with `X.expected.json` (the full mapping), or
+/// `error_*.nmk` with `error_*.expected.json` (the place of the error). `@nwasabi/js` replays the same ones.
 #[test]
 fn shared_fixtures() {
     let mut count = 0;
@@ -144,5 +144,5 @@ fn shared_fixtures() {
         );
         count += 1;
     }
-    assert!(count >= 10, "{count} fichiers");
+    assert!(count >= 10, "{count} files");
 }

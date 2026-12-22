@@ -31,7 +31,7 @@ async function load() {
 
 async function set(name: string, value: unknown) {
   const r = await call({ cmd: "settings_set", name, value });
-  message.value = r.ok ? "" : `${t(`settings.fields.${name}`)} : ${r.error}`;
+  message.value = r.ok ? "" : t("common.labelled", { label: t(`settings.fields.${name}`), value: r.error });
   if (r.ok) state.error = "";
   await load();
   await emulator.bump();

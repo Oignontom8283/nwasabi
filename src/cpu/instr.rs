@@ -1,26 +1,26 @@
-//! Représentation des instructions Thumb-2 après décodage.
+//! Representation of Thumb-2 instructions after decoding.
 //!
-//! Le décodeur transforme les un ou deux demi-mots de l'instruction en une valeur [`Instr`] ; un
-//! autre module l'exécute. Séparer les deux permet de tester le décodage seul et, plus tard, de
-//! mémoriser les instructions décodées.
+//! The decoder turns the one or two halfwords of the instruction into an [`Instr`] value; another
+//! module executes it. Separating the two makes it possible to test decoding alone and, later, to
+//! keep the decoded instructions.
 
 use super::alu::ShiftKind;
 
-/// Numéro de registre (0 à 15 ; 13 = SP, 14 = LR, 15 = PC).
+/// Register number (0 to 15; 13 = SP, 14 = LR, 15 = PC).
 pub type Reg = u8;
 
-/// L'instruction met-elle à jour les indicateurs N, Z, C, V ?
+/// Does the instruction update the flags N, Z, C, V?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FlagMode {
-    /// Toujours (forme avec le suffixe `S` des instructions de 32 bits, `cmp`, `tst`…).
+    /// Always (form with the `S` suffix of 32-bit instructions, `cmp`, `tst`...).
     Always,
-    /// Jamais.
+    /// Never.
     Never,
-    /// Seulement hors d'un bloc `IT` (formes de 16 bits comme `adds r0, r1, r2`).
+    /// Only outside an `IT` block (16-bit forms like `adds r0, r1, r2`).
     OutsideIt,
 }
 
-/// Opérations arithmétiques et logiques à deux opérandes.
+/// Arithmetic and logic operations with two operands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DpOp {
     And,
@@ -42,18 +42,18 @@ pub enum DpOp {
 }
 
 impl DpOp {
-    /// L'opération range-t-elle un résultat dans `rd` ? (non pour `tst`, `teq`, `cmp`, `cmn`)
+    /// Does the operation store a result in `rd`? (not for `tst`, `teq`, `cmp`, `cmn`)
     pub fn writes_result(self) -> bool {
         !matches!(self, Self::Tst | Self::Teq | Self::Cmp | Self::Cmn)
     }
 }
 
-/// Deuxième opérande d'une opération de traitement de données.
+/// Second operand of a data-processing operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rhs {
-    /// Constante ; `carry` est la retenue produite par le codage de la constante (`None` : inchangée).
+    /// Constant; `carry` is the carry produced by the encoding of the constant (`None`: unchanged).
     Imm { value: u32, carry: Option<bool> },
-    /// Registre décalé d'une quantité immédiate.
+    /// Register shifted by an immediate amount.
     Reg {
         rm: Reg,
         kind: ShiftKind,
@@ -61,7 +61,7 @@ pub enum Rhs {
     },
 }
 
-/// Quantité d'un décalage : immédiate ou donnée par un registre.
+/// Amount of a shift: immediate or given by a register.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShiftAmount {
     Imm(u32),
@@ -75,33 +75,33 @@ pub enum MemSize {
     Word,
 }
 
-/// Quand l'adresse de base est mise à jour dans un accès mémoire à base + décalage.
+/// When the base address is updated in a base + offset memory access.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IndexMode {
-    /// Adresse = base + décalage, base inchangée.
+    /// Address = base + offset, base unchanged.
     Offset,
-    /// Adresse = base + décalage, puis base = adresse.
+    /// Address = base + offset, then base = address.
     PreIndex,
-    /// Adresse = base, puis base += décalage.
+    /// Address = base, then base += offset.
     PostIndex,
 }
 
-/// Façon de calculer l'adresse d'un accès mémoire.
+/// How the address of a memory access is computed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Addr {
-    /// Base + constante signée.
+    /// Base + signed constant.
     Imm {
         rn: Reg,
         offset: i32,
         mode: IndexMode,
     },
-    /// Base + registre décalé à gauche de `shift` bits.
+    /// Base + register shifted left by `shift` bits.
     Reg { rn: Reg, rm: Reg, shift: u8 },
-    /// PC (aligné sur 4) + constante signée.
+    /// PC (aligned to 4) + signed constant.
     Literal { offset: i32 },
 }
 
-/// Extensions d'octets ou de demi-mots.
+/// Byte or halfword extensions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExtKind {
     Sxtb,
@@ -112,8 +112,8 @@ pub enum ExtKind {
     Uxtb16,
 }
 
-/// Ce qui est fait de chaque voie d'une opération parallèle : arithmétique signée (`s`), signée saturée (`q`), signée
-/// divisée par deux (`sh`), non signée (`u`), non signée saturée (`uq`), non signée divisée par deux (`uh`).
+/// What is done with each lane of a parallel operation: signed arithmetic (`s`), signed saturating (`q`), signed
+/// halving (`sh`), unsigned (`u`), unsigned saturating (`uq`), unsigned halving (`uh`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ParallelPrefix {
     S,
@@ -124,8 +124,8 @@ pub enum ParallelPrefix {
     Uh,
 }
 
-/// Les voies d'une opération parallèle : deux demi-mots (`add16`, `sub16`, `asx`, `sax`) ou quatre octets (`add8`, `sub8`).
-/// `asx` soustrait dans la voie basse et additionne dans la haute, avec les demi-mots du second opérande échangés ; `sax` l'inverse.
+/// The lanes of a parallel operation: two halfwords (`add16`, `sub16`, `asx`, `sax`) or four bytes (`add8`, `sub8`).
+/// `asx` subtracts in the low lane and adds in the high one, with the halfwords of the second operand swapped; `sax` is the reverse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ParallelKind {
     Add16,
@@ -136,14 +136,14 @@ pub enum ParallelKind {
     Sub8,
 }
 
-/// Opérations arithmétiques sur plusieurs petites valeurs à la fois (SIMD sur 32 bits) : `sadd16`, `uqsub8`, `shasx`…
+/// Arithmetic operations on several small values at once (32-bit SIMD): `sadd16`, `uqsub8`, `shasx`...
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParallelOp {
     pub prefix: ParallelPrefix,
     pub kind: ParallelKind,
 }
 
-/// Additions et soustractions saturées sur 32 bits : `qadd`, `qsub`, `qdadd`, `qdsub`.
+/// Saturating additions and subtractions on 32 bits: `qadd`, `qsub`, `qdadd`, `qdsub`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaturatingKind {
     Add,
@@ -152,7 +152,7 @@ pub enum SaturatingKind {
     DoubleSub,
 }
 
-/// Réorganisations d'octets.
+/// Byte reorderings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RevKind {
     Rev,
@@ -160,14 +160,14 @@ pub enum RevKind {
     Revsh,
 }
 
-/// Registres spéciaux accessibles par `mrs`/`msr` (numéro `SYSm`).
+/// Special registers accessible with `mrs`/`msr` (number `SYSm`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SysReg(pub u8);
 
-/// Instructions de transfert de registres flottants (voir le module `fpu`).
+/// Floating-point register transfer instructions (see the `fpu` module).
 pub use super::fpu::FpInstr;
 
-/// Les instructions d'accès exclusif.
+/// The exclusive access instructions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExclusiveOp {
     Ldrex,
@@ -179,12 +179,12 @@ pub enum ExclusiveOp {
 }
 
 impl ExclusiveOp {
-    /// Vrai pour les écritures conditionnelles.
+    /// True for conditional writes.
     pub fn is_store(self) -> bool {
         matches!(self, Self::Strex | Self::Strexb | Self::Strexh)
     }
 
-    /// Nombre d'octets accédés.
+    /// Number of bytes accessed.
     pub fn bytes(self) -> u32 {
         match self {
             Self::Ldrex | Self::Strex => 4,
@@ -194,10 +194,10 @@ impl ExclusiveOp {
     }
 }
 
-/// Une instruction décodée.
+/// A decoded instruction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instr {
-    /// Opération arithmétique ou logique.
+    /// Arithmetic or logic operation.
     Dp {
         op: DpOp,
         rd: Reg,
@@ -205,7 +205,7 @@ pub enum Instr {
         rhs: Rhs,
         flags: FlagMode,
     },
-    /// Décalage ou rotation d'un registre (`mov`, `lsl`, `lsr`, `asr`, `ror`, `rrx`).
+    /// Shift or rotation of a register (`mov`, `lsl`, `lsr`, `asr`, `ror`, `rrx`).
     Shift {
         kind: ShiftKind,
         rd: Reg,
@@ -221,14 +221,14 @@ pub enum Instr {
         rd: Reg,
         imm: u16,
     },
-    /// `addw`/`subw` : base + constante de 12 bits, sans modifier les indicateurs.
+    /// `addw`/`subw`: base + 12-bit constant, without modifying the flags.
     AddSubImm12 {
         rd: Reg,
         rn: Reg,
         imm: u32,
         sub: bool,
     },
-    /// `adr` : adresse relative au PC (aligné sur 4).
+    /// `adr`: PC-relative address (aligned to 4).
     Adr {
         rd: Reg,
         offset: i32,
@@ -252,7 +252,7 @@ pub enum Instr {
         rm: Reg,
         ra: Reg,
     },
-    /// Multiplication 32×32 → 64 bits, éventuellement avec accumulation.
+    /// 32×32 → 64-bit multiplication, possibly with accumulation.
     MulLong {
         signed: bool,
         accumulate: bool,
@@ -273,7 +273,7 @@ pub enum Instr {
         rn: Reg,
         rm: Reg,
     },
-    /// `smulxy` / `smlaxy` : produit de deux demi-mots signés.
+    /// `smulxy` / `smlaxy`: product of two signed halfwords.
     Smul16 {
         rd: Reg,
         rn: Reg,
@@ -282,7 +282,7 @@ pub enum Instr {
         n_high: bool,
         m_high: bool,
     },
-    /// `smmul` / `smmla` / `smmls` : mot de poids fort du produit signé 32×32 (`subtract` : `ra` moins le produit).
+    /// `smmul` / `smmla` / `smmls`: high word of the signed 32×32 product (`subtract`: `ra` minus the product).
     Smmul {
         rd: Reg,
         rn: Reg,
@@ -291,14 +291,14 @@ pub enum Instr {
         round: bool,
         subtract: bool,
     },
-    /// `qadd`, `qsub`, `qdadd`, `qdsub` : `rd = sat(rm ± rn)`, avec `rn` doublé (et saturé) pour les formes `d`.
+    /// `qadd`, `qsub`, `qdadd`, `qdsub`: `rd = sat(rm ± rn)`, with `rn` doubled (and saturated) for the `d` forms.
     Saturating {
         kind: SaturatingKind,
         rd: Reg,
         rm: Reg,
         rn: Reg,
     },
-    /// `smuad`, `smusd`, `smlad`, `smlsd` (et leurs formes `x`) : somme ou différence des deux produits de demi-mots.
+    /// `smuad`, `smusd`, `smlad`, `smlsd` (and their `x` forms): sum or difference of the two halfword products.
     Dual16 {
         rd: Reg,
         rn: Reg,
@@ -307,7 +307,7 @@ pub enum Instr {
         subtract: bool,
         exchange: bool,
     },
-    /// `smulwb`, `smulwt`, `smlawb`, `smlawt` : 32 bits × demi-mot, 16 bits de poids fort du produit sur 48.
+    /// `smulwb`, `smulwt`, `smlawb`, `smlawt`: 32 bits × halfword, high 16 bits of the 48-bit product.
     Smulw {
         rd: Reg,
         rn: Reg,
@@ -315,7 +315,7 @@ pub enum Instr {
         ra: Option<Reg>,
         m_high: bool,
     },
-    /// `smlalbb`, `smlalbt`, `smlaltb`, `smlaltt` : produit de demi-mots ajouté à un total de 64 bits.
+    /// `smlalbb`, `smlalbt`, `smlaltb`, `smlaltt`: halfword product added to a 64-bit total.
     Smlalxy {
         rdlo: Reg,
         rdhi: Reg,
@@ -324,7 +324,7 @@ pub enum Instr {
         n_high: bool,
         m_high: bool,
     },
-    /// `smlald`, `smlsld` (et leurs formes `x`) : comme `Dual16`, avec un total de 64 bits.
+    /// `smlald`, `smlsld` (and their `x` forms): like `Dual16`, with a 64-bit total.
     Dual16Long {
         rdlo: Reg,
         rdhi: Reg,
@@ -333,14 +333,14 @@ pub enum Instr {
         subtract: bool,
         exchange: bool,
     },
-    /// `usad8`, `usada8` : somme des différences absolues des quatre octets.
+    /// `usad8`, `usada8`: sum of the absolute differences of the four bytes.
     Usad8 {
         rd: Reg,
         rn: Reg,
         rm: Reg,
         ra: Option<Reg>,
     },
-    /// `ssat16`, `usat16` : saturation de chacun des deux demi-mots sur `bits` bits.
+    /// `ssat16`, `usat16`: saturation of each of the two halfwords to `bits` bits.
     Sat16 {
         signed: bool,
         rd: Reg,
@@ -348,7 +348,7 @@ pub enum Instr {
         bits: u8,
     },
 
-    /// `bfi` (insertion) ; `rn` à `None` : `bfc` (mise à zéro).
+    /// `bfi` (insert); `rn` set to `None`: `bfc` (clear).
     Bfi {
         rd: Reg,
         rn: Option<Reg>,
@@ -363,7 +363,7 @@ pub enum Instr {
         lsb: u8,
         width: u8,
     },
-    /// `ssat` / `usat` : saturation sur `bits` bits après un décalage.
+    /// `ssat` / `usat`: saturation to `bits` bits after a shift.
     Sat {
         signed: bool,
         rd: Reg,
@@ -385,7 +385,7 @@ pub enum Instr {
         rd: Reg,
         rm: Reg,
     },
-    /// `uxtb`, `sxth`, `uxtab`… ; `rn` présent pour les formes avec addition.
+    /// `uxtb`, `sxth`, `uxtab`...; `rn` present for the forms with addition.
     Extend {
         kind: ExtKind,
         rd: Reg,
@@ -434,7 +434,7 @@ pub enum Instr {
         offset: u32,
         nonzero: bool,
     },
-    /// `tbb` / `tbh` : branchement par table.
+    /// `tbb` / `tbh`: table branch.
     TableBranch {
         half: bool,
         rn: Reg,
@@ -481,7 +481,7 @@ pub enum Instr {
         decrement_before: bool,
     },
 
-    /// `it` : débute un bloc conditionnel.
+    /// `it`: starts a conditional block.
     It {
         firstcond: u8,
         mask: u8,
@@ -502,7 +502,7 @@ pub enum Instr {
         rd: Reg,
         sysreg: SysReg,
     },
-    /// `mask` : bits 11-10 du second demi-mot (pour APSR : bit 1 = N Z C V Q, bit 0 = GE).
+    /// `mask`: bits 11-10 of the second halfword (for APSR: bit 1 = N Z C V Q, bit 0 = GE).
     Msr {
         rn: Reg,
         sysreg: SysReg,
@@ -514,24 +514,24 @@ pub enum Instr {
         i: bool,
         f: bool,
     },
-    /// `dsb` (`kind` 4), `dmb` (5) ou `isb` (6), avec leur option : sans effet sur un processeur à un seul cœur émulé.
+    /// `dsb` (`kind` 4), `dmb` (5) or `isb` (6), with their option: no effect on a single emulated core processor.
     Barrier {
         kind: u8,
         option: u8,
     },
-    /// `clrex` : efface le moniteur d'exclusivité local.
+    /// `clrex`: clears the local exclusive monitor.
     Clrex,
     /// `ldrex`, `ldrexb`, `ldrexh`, `strex`, `strexb`, `strexh`.
     Exclusive {
         op: ExclusiveOp,
-        /// Registre transféré.
+        /// Register transferred.
         rt: Reg,
-        /// Registre qui reçoit l'état d'une écriture (0 : faite, 1 : refusée) ; inutilisé pour un chargement.
+        /// Register that receives the status of a write (0: done, 1: refused); unused for a load.
         rd: Reg,
         rn: Reg,
-        /// Décalage, en octets, ajouté à `rn`.
+        /// Offset, in bytes, added to `rn`.
         offset: u32,
     },
-    /// Instruction à virgule flottante.
+    /// Floating-point instruction.
     Fp(FpInstr),
 }

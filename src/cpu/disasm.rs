@@ -1,7 +1,7 @@
-//! Désassembleur Thumb-2 : met en texte les instructions que le décodeur reconnaît (syntaxe unifiée d'ARM).
+//! Thumb-2 disassembler: turns the instructions that the decoder recognises into text (ARM unified syntax).
 //!
-//! Il lit la mémoire par une fonction qui rend des demi-mots, sans dépendre d'autre chose que du décodeur. Les blocs `it`
-//! sont suivis le long d'une suite d'instructions : celles qu'ils rendent conditionnelles prennent leur suffixe (`addeq`).
+//! It reads memory through a function that returns halfwords, and depends on nothing but the decoder. `it` blocks
+//! are followed along a sequence of instructions: those they make conditional get their suffix (`addeq`).
 
 use super::alu::ShiftKind;
 use super::decode::{decode16, decode32, is_32bit};
@@ -11,17 +11,17 @@ use super::instr::{
     RevKind, Rhs, SaturatingKind, ShiftAmount,
 };
 
-/// Une instruction désassemblée.
+/// A disassembled instruction.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Line {
     pub address: u32,
-    /// Taille en octets (2 ou 4).
+    /// Size in bytes (2 or 4).
     pub size: u8,
-    /// Les demi-mots de l'instruction (le second vaut 0 pour une instruction de 16 bits).
+    /// The halfwords of the instruction (the second is 0 for a 16-bit instruction).
     pub halfwords: [u16; 2],
     pub mnemonic: String,
     pub operands: String,
-    /// Adresse visée : cible d'un branchement, ou mot lu relativement au PC.
+    /// Target address: target of a branch, or word read relative to the PC.
     pub target: Option<u32>,
 }
 
@@ -131,8 +131,8 @@ fn d_reg(n: u8) -> String {
     format!("d{}", n / 2)
 }
 
-/// Le texte (mnémonique, opérandes) et l'adresse visée éventuelle d'une instruction placée à `pc`.
-/// `in_it` : l'instruction est dans un bloc `it` (les formes de 16 bits ne modifient alors pas les indicateurs).
+/// The text (mnemonic, operands) and the possible target address of an instruction placed at `pc`.
+/// `in_it`: the instruction is in an `it` block (16-bit forms then do not modify the flags).
 fn render(instr: &Instr, pc: u32, size: u32, in_it: bool) -> (String, String, Option<u32>) {
     let pc4 = pc.wrapping_add(4);
     let _ = size;
@@ -899,12 +899,12 @@ fn render_fp(f: FpInstr) -> (String, String, Option<u32>) {
                 )
             }
         }
-        // Les formes rares (double précision, arrondis imposés, virgule fixe…) : le nom de la variante suffit.
+        // The rare forms (double precision, forced rounding, fixed point...): the variant name is enough.
         other => ("vfp".into(), format!("{other:?}").to_lowercase(), None),
     }
 }
 
-/// Le décodage d'une instruction à `address` : l'instruction, sa taille en octets et ses demi-mots.
+/// The decoding of an instruction at `address`: the instruction, its size in bytes and its halfwords.
 fn fetch(
     read: &mut dyn FnMut(u32) -> Option<u16>,
     address: u32,
@@ -918,8 +918,8 @@ fn fetch(
     }
 }
 
-/// Désassemble `count` instructions à partir de `start`, ou moins si la mémoire n'est plus lisible. `read` rend le demi-mot
-/// (petit-boutiste) à une adresse, ou `None`.
+/// Disassembles `count` instructions starting at `start`, or fewer if memory is no longer readable. `read` returns the halfword
+/// (little-endian) at an address, or `None`.
 pub fn disassemble(
     read: &mut dyn FnMut(u32) -> Option<u16>,
     start: u32,
@@ -927,7 +927,7 @@ pub fn disassemble(
 ) -> Vec<Line> {
     let mut lines = Vec::with_capacity(count);
     let mut address = start & !1;
-    // Conditions des instructions encore à venir dans un bloc `it`.
+    // Conditions of the instructions still to come in an `it` block.
     let mut pending: Vec<u8> = Vec::new();
     while lines.len() < count {
         let Some((instr, size, halfwords)) = fetch(read, address) else {
@@ -951,7 +951,7 @@ pub fn disassemble(
             mnemonic.push_str(CONDITIONS.get(usize::from(c)).copied().unwrap_or(""));
         }
         if let Some(Instr::It { firstcond, mask }) = instr {
-            // La première instruction suivante prend `firstcond` ; les autres, `firstcond` ou son contraire.
+            // The first following instruction takes `firstcond`; the others, `firstcond` or its inverse.
             let low = mask.trailing_zeros().min(3);
             pending.push(firstcond);
             for i in 0..(3 - low) {
@@ -980,7 +980,7 @@ pub fn disassemble(
 mod tests {
     use super::*;
 
-    /// Désassemble des demi-mots placés à `base`.
+    /// Disassembles halfwords placed at `base`.
     fn dis(base: u32, code: &[u16]) -> Vec<(String, Option<u32>)> {
         let mut read = |a: u32| code.get(((a - base) / 2) as usize).copied();
         disassemble(&mut read, base, code.len())
@@ -1018,7 +1018,7 @@ mod tests {
 
     #[test]
     fn branches_show_their_target() {
-        // `beq` sur lui-même, puis `b` en avant, puis `bl` de 32 bits.
+        // `beq` to itself, then a forward `b`, then a 32-bit `bl`.
         let lines = dis(0x1000, &[0xd0fe]);
         assert_eq!(lines[0], ("beq 0x1000".to_string(), Some(0x1000)));
         let lines = dis(0x1000, &[0xe000]);
@@ -1040,7 +1040,7 @@ mod tests {
         assert_eq!(lines[0].0, "ite eq");
         assert_eq!(lines[1].0, "moveq r0, #1");
         assert_eq!(lines[2].0, "movne r0, #2");
-        // Après le bloc, plus de suffixe.
+        // After the block, no more suffix.
         let lines = dis(0, &[0xbf08, 0x2001, 0x2002]);
         assert_eq!(lines[0].0, "it eq");
         assert_eq!(lines[1].0, "moveq r0, #1");

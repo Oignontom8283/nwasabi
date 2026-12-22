@@ -1,11 +1,11 @@
-// Mapping des entrées (clavier de l'ordinateur, gestes tactiles) vers les touches de la calculatrice.
-// Le format (fichiers `.nmk`) est décrit dans `docs/fr/reference/formats/nmk.md` ; la lecture reproduit celle du cœur Rust
-// (`src/keymap/`) et les deux sont testés avec les mêmes fichiers (`tests/nmk/`).
+// Mapping of inputs (computer keyboard, touch gestures) to the calculator keys.
+// The format (`.nmk` files) is described in `docs/en/reference/formats/nmk.md`; reading mirrors that of the Rust core
+// (`src/keymap/`) and both are tested with the same files (`tests/nmk/`).
 
 import { KEYS } from "./keys.js";
 import type { KeyName } from "./keys.js";
 
-/** Version du format que cette bibliothèque sait lire. */
+/** Version of the format this library can read. */
 export const NMK_VERSION = 1;
 
 export const GESTURES = [
@@ -20,31 +20,31 @@ export const GESTURES = [
 ] as const;
 export type GestureName = (typeof GESTURES)[number];
 
-/** Une règle tactile : ce geste, avec ce nombre de doigts, appuie sur ces touches. */
+/** A touch rule: this gesture, with this number of fingers, presses these keys. */
 export interface TouchRule {
   gesture: GestureName;
   fingers: number;
   keys: KeyName[];
-  /** Appui long seulement : la touche reste enfoncée tant que le doigt reste posé. */
+  /** Long press only: the key stays pressed as long as the finger stays down. */
   whileHeld: boolean;
 }
 
 export interface TouchSettings {
-  /** Distance minimale d'un balayage, en pixels. */
+  /** Minimum distance of a swipe, in pixels. */
   swipeDistance: number;
   longPressMs: number;
   doubleTapMs: number;
-  /** Durée pendant laquelle la touche reste enfoncée pour un geste ponctuel. */
+  /** How long the key stays pressed for a one-shot gesture. */
   pressMs: number;
 }
 
-/** Fichier NMK invalide : `path` situe l'erreur (`keyboard.KeyW`, `touch.rules[1].gesture`). */
+/** Invalid NMK file: `path` locates the error (`keyboard.KeyW`, `touch.rules[1].gesture`). */
 export class NmkError extends Error {
   constructor(
     readonly path: string,
     message: string,
   ) {
-    super(path ? `${path} : ${message}` : message);
+    super(path ? `${path}: ${message}` : message);
     this.name = "NmkError";
   }
 }
@@ -66,48 +66,48 @@ function allowOnly(object: Obj, path: string, allowed: string[]): void {
     if (!allowed.includes(field)) {
       throw new NmkError(
         path ? `${path}.${field}` : field,
-        `champ inconnu (attendus : ${allowed.join(", ")})`,
+        `unknown field (expected: ${allowed.join(", ")})`,
       );
     }
   }
 }
 
-/** Valide une touche de l'ordinateur : `KeyW` (code) ou `key:e` (caractère). */
+/** Validates a computer key: `KeyW` (code) or `key:e` (character). */
 function checkHostKey(id: string, path: string): void {
   const colon = id.indexOf(":");
   if (colon < 0) {
     if (!/^[A-Za-z0-9]+$/.test(id)) {
-      throw new NmkError(path, "un code de touche s'écrit avec des lettres et des chiffres (KeyW, Digit1…)");
+      throw new NmkError(path, "a key code is written with letters and digits (KeyW, Digit1...)");
     }
     return;
   }
   const prefix = id.slice(0, colon);
   const value = id.slice(colon + 1);
   if (prefix !== "key") {
-    throw new NmkError(path, `préfixe inconnu « ${prefix}: » (seul « key: » existe)`);
+    throw new NmkError(path, `unknown prefix \`${prefix}:\` (only \`key:\` exists)`);
   }
   if (value === "" || [...value].length > 32) {
-    throw new NmkError(path, "valeur vide ou trop longue après « key: »");
+    throw new NmkError(path, "empty or too long value after `key:`");
   }
 }
 
 function parseChord(value: unknown, path: string): Chord {
   const one = (v: unknown): KeyName => {
-    if (typeof v !== "string") throw new NmkError(path, "un nom de touche est attendu");
+    if (typeof v !== "string") throw new NmkError(path, "a key name is expected");
     if (!(KEYS as readonly string[]).includes(v)) {
-      throw new NmkError(path, `touche de la calculatrice inconnue « ${v} »`);
+      throw new NmkError(path, `unknown calculator key \`${v}\``);
     }
     return v as KeyName;
   };
   if (value === null) return null;
   if (Array.isArray(value)) {
     if (value.length < 1 || value.length > 4) {
-      throw new NmkError(path, "une combinaison compte de 1 à 4 touches");
+      throw new NmkError(path, "a chord has 1 to 4 keys");
     }
     const chord: KeyName[] = [];
     for (const item of value) {
       const key = one(item);
-      if (chord.includes(key)) throw new NmkError(path, `touche « ${key} » répétée`);
+      if (chord.includes(key)) throw new NmkError(path, `key \`${key}\` repeated`);
       chord.push(key);
     }
     return chord;
@@ -116,33 +116,33 @@ function parseChord(value: unknown, path: string): Chord {
 }
 
 function parseRule(value: unknown, path: string): RawRule {
-  if (!isObject(value)) throw new NmkError(path, "un objet est attendu");
+  if (!isObject(value)) throw new NmkError(path, "an object is expected");
   allowOnly(value, path, ["gesture", "fingers", "key", "while_held"]);
   const name = value.gesture;
-  if (typeof name !== "string") throw new NmkError(`${path}.gesture`, "geste obligatoire");
+  if (typeof name !== "string") throw new NmkError(`${path}.gesture`, "gesture required");
   if (!(GESTURES as readonly string[]).includes(name)) {
-    throw new NmkError(`${path}.gesture`, `geste inconnu « ${name} »`);
+    throw new NmkError(`${path}.gesture`, `unknown gesture \`${name}\``);
   }
   const gesture = name as GestureName;
   let fingers = 1;
   if ("fingers" in value) {
     const n = value.fingers;
     if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 3) {
-      throw new NmkError(`${path}.fingers`, "1, 2 ou 3 est attendu");
+      throw new NmkError(`${path}.fingers`, "1, 2 or 3 is expected");
     }
     fingers = n;
   }
   if (!("key" in value)) {
-    throw new NmkError(`${path}.key`, "touche obligatoire (null pour retirer la règle par défaut)");
+    throw new NmkError(`${path}.key`, "key required (null to remove the default rule)");
   }
   const keys = parseChord(value.key, `${path}.key`);
   let whileHeld = false;
   if ("while_held" in value) {
     if (typeof value.while_held !== "boolean") {
-      throw new NmkError(`${path}.while_held`, "vrai ou faux est attendu");
+      throw new NmkError(`${path}.while_held`, "true or false is expected");
     }
     if (value.while_held && gesture !== "long_press") {
-      throw new NmkError(`${path}.while_held`, "réservé à long_press");
+      throw new NmkError(`${path}.while_held`, "reserved for long_press");
     }
     whileHeld = value.while_held;
   }
@@ -156,7 +156,7 @@ const SETTINGS: [string, keyof TouchSettings, number, number][] = [
   ["press_ms", "pressMs", 10, 5_000],
 ];
 
-/** Un mapping lu, complété par les liaisons par défaut si le fichier le demande. */
+/** A mapping that was read, completed with the default bindings if the file asks for it. */
 export class KeyMap {
   private constructor(
     readonly name: string | null,
@@ -165,41 +165,41 @@ export class KeyMap {
     readonly rules: readonly TouchRule[],
   ) {}
 
-  /** Lit un fichier NMK (texte JSON ou valeur déjà analysée) ; lève `NmkError`. */
+  /** Reads an NMK file (JSON text or an already parsed value); throws `NmkError`. */
   static parse(source: string | unknown): KeyMap {
     let root: unknown = source;
     if (typeof source === "string") {
       try {
         root = JSON.parse(source);
       } catch (e) {
-        throw new NmkError("", `JSON invalide : ${(e as Error).message}`);
+        throw new NmkError("", `invalid JSON: ${(e as Error).message}`);
       }
     }
-    if (!isObject(root)) throw new NmkError("", "le fichier doit être un objet JSON");
+    if (!isObject(root)) throw new NmkError("", "the file must be a JSON object");
     allowOnly(root, "", ["nmk", "name", "extends", "keyboard", "touch"]);
-    if (!("nmk" in root)) throw new NmkError("nmk", 'version du format obligatoire ("nmk": 1)');
+    if (!("nmk" in root)) throw new NmkError("nmk", 'format version required ("nmk": 1)');
     if (root.nmk !== NMK_VERSION) {
       throw new NmkError(
         "nmk",
-        `version ${JSON.stringify(root.nmk)} non prise en charge (seule ${NMK_VERSION} l'est)`,
+        `version ${JSON.stringify(root.nmk)} is not supported (only ${NMK_VERSION} is)`,
       );
     }
     let name: string | null = null;
     if ("name" in root) {
       if (typeof root.name !== "string" || [...root.name].length > 100) {
-        throw new NmkError("name", "une chaîne de 100 caractères au plus est attendue");
+        throw new NmkError("name", "a string of at most 100 characters is expected");
       }
       name = root.name;
     }
     let extendsDefault = true;
     if ("extends" in root) {
       if (root.extends === "none") extendsDefault = false;
-      else if (root.extends !== "default") throw new NmkError("extends", "« default » ou « none » est attendu");
+      else if (root.extends !== "default") throw new NmkError("extends", "`default` or `none` is expected");
     }
 
     const keyboard: [string, Chord][] = [];
     if ("keyboard" in root) {
-      if (!isObject(root.keyboard)) throw new NmkError("keyboard", "un objet est attendu");
+      if (!isObject(root.keyboard)) throw new NmkError("keyboard", "an object is expected");
       for (const [id, value] of Object.entries(root.keyboard)) {
         const path = `keyboard.${id}`;
         checkHostKey(id, path);
@@ -211,24 +211,24 @@ export class KeyMap {
     const rules: RawRule[] = [];
     if ("touch" in root) {
       const touch = root.touch;
-      if (!isObject(touch)) throw new NmkError("touch", "un objet est attendu");
+      if (!isObject(touch)) throw new NmkError("touch", "an object is expected");
       allowOnly(touch, "touch", [...SETTINGS.map(([field]) => field), "rules"]);
       for (const [field, property, min, max] of SETTINGS) {
         if (!(field in touch)) continue;
         const n = touch[field];
         if (!isCount(n) || n < min || n > max) {
-          throw new NmkError(`touch.${field}`, `un entier de ${min} à ${max} est attendu`);
+          throw new NmkError(`touch.${field}`, `an integer from ${min} to ${max} is expected`);
         }
         given[property] = n;
       }
       if ("rules" in touch) {
-        if (!Array.isArray(touch.rules)) throw new NmkError("touch.rules", "une liste est attendue");
+        if (!Array.isArray(touch.rules)) throw new NmkError("touch.rules", "a list is expected");
         touch.rules.forEach((value, i) => {
           const rule = parseRule(value, `touch.rules[${i}]`);
           if (rules.some((r) => r.gesture === rule.gesture && r.fingers === rule.fingers)) {
             throw new NmkError(
               `touch.rules[${i}]`,
-              `règle en double pour ${rule.gesture} avec ${rule.fingers} doigt(s)`,
+              `duplicate rule for ${rule.gesture} with ${rule.fingers} finger(s)`,
             );
           }
           rules.push(rule);
@@ -253,7 +253,7 @@ export class KeyMap {
 
   private static defaultMap: KeyMap | null = null;
 
-  /** Le mapping par défaut. */
+  /** The default key mapping. */
   static default(): KeyMap {
     if (!KeyMap.defaultMap) {
       const source = { ...DEFAULT_NMK, extends: "none" };
@@ -262,12 +262,12 @@ export class KeyMap {
     return KeyMap.defaultMap;
   }
 
-  /** Touches de la calculatrice pour une touche de l'ordinateur ; la position (`code`) prime sur le caractère (`key`). */
+  /** Calculator keys for a computer key; the position (`code`) takes precedence over the character (`key`). */
   resolve(code: string, key: string): readonly KeyName[] | undefined {
     return (code ? this.keyboard.get(code) : undefined) ?? this.keyboard.get(`key:${key}`);
   }
 
-  // ---- modification (les mappings sont immuables : chaque changement en rend un nouveau) ----------------
+  // ---- modification (mappings are immutable: each change returns a new one) ----------------
 
   private derive(patch: {
     name?: string | null;
@@ -283,12 +283,12 @@ export class KeyMap {
     );
   }
 
-  /** Donne un nom au mapping (`null` : sans nom). */
+  /** Names the mapping (`null`: unnamed). */
   withName(name: string | null): KeyMap {
     return this.derive({ name });
   }
 
-  /** Lie une touche de l'ordinateur (`KeyW`, `key:e`) à des touches de la calculatrice ; `null` retire la liaison. */
+  /** Binds a computer key (`KeyW`, `key:e`) to calculator keys; `null` removes the binding. */
   withBinding(host: string, chord: readonly KeyName[] | null): KeyMap {
     checkHostKey(host, host);
     const keyboard = new Map(this.keyboard);
@@ -297,7 +297,7 @@ export class KeyMap {
     return this.derive({ keyboard });
   }
 
-  /** Remplace (ou ajoute) la règle de ce geste avec ce nombre de doigts ; `keys` à `null` la retire. */
+  /** Replaces (or adds) the rule for this gesture with this number of fingers; `keys` set to `null` removes it. */
   withRule(rule: { gesture: GestureName; fingers?: number; keys: readonly KeyName[] | null; whileHeld?: boolean }): KeyMap {
     const fingers = rule.fingers ?? 1;
     const rules = this.rules.filter((r) => !(r.gesture === rule.gesture && r.fingers === fingers));
@@ -312,18 +312,18 @@ export class KeyMap {
     return this.derive({ rules });
   }
 
-  /** Change des réglages tactiles (distances et durées), avec les mêmes limites que dans un fichier. */
+  /** Changes touch settings (distances and durations), with the same limits as in a file. */
   withSettings(patch: Partial<TouchSettings>): KeyMap {
     for (const [field, property, min, max] of SETTINGS) {
       const n = patch[property];
       if (n !== undefined && (!isCount(n) || n < min || n > max)) {
-        throw new NmkError(`touch.${field}`, `un entier de ${min} à ${max} est attendu`);
+        throw new NmkError(`touch.${field}`, `an integer from ${min} to ${max} is expected`);
       }
     }
     return this.derive({ settings: patch });
   }
 
-  /** Ce qui appuie sur cette touche de la calculatrice : touches de l'ordinateur et gestes. */
+  /** What presses this calculator key: computer keys and gestures. */
   sourcesOf(key: KeyName): { keyboard: string[]; rules: TouchRule[] } {
     return {
       keyboard: this.entries()
@@ -334,8 +334,8 @@ export class KeyMap {
   }
 
   /**
-   * Le mapping sous la forme d'un fichier NMK, autonome (`"extends": "none"`) : il se recharge à l'identique
-   * quel que soit le mapping par défaut de la version de nwasabi qui le lit.
+   * The mapping as an NMK file, standalone (`"extends": "none"`): it reloads identically
+   * whatever the default key mapping of the nwasabi version reading it.
    */
   toNmk(): object {
     const keyboard: Record<string, string | string[]> = {};
@@ -360,12 +360,12 @@ export class KeyMap {
     };
   }
 
-  /** Les liaisons du clavier, triées par identifiant. */
+  /** The keyboard bindings, sorted by identifier. */
   entries(): [string, readonly KeyName[]][] {
     return [...this.keyboard.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   }
 
-  /** Le mapping complet, sous la forme que produit `nwasabi-cli keys --nmk --json` (sert aux tests). */
+  /** The full mapping, in the form produced by `nwasabi-cli keys --nmk --json` (used by tests). */
   toJSON(): unknown {
     const keyboard: Record<string, string[]> = {};
     for (const [id, chord] of this.entries()) keyboard[id] = [...chord];
@@ -395,7 +395,7 @@ const DEFAULT_SETTINGS: TouchSettings = {
   pressMs: 80,
 };
 
-// Copie de `src/keymap/default.nmk` (un test vérifie qu'elles sont identiques).
+// Copy of `src/keymap/default.nmk` (a test checks that they are identical).
 export const DEFAULT_NMK = {
   "nmk": 1,
   "name": "Default",

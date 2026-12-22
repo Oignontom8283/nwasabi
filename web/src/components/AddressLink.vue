@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Une adresse (ou une plage d'adresses) sur laquelle on peut cliquer. Le clic montre la mémoire ; le clic droit propose le reste :
-// la voir dans l'éditeur hexadécimal ou dans le code désassemblé, la copier, y poser un point d'arrêt, l'observer, la mettre en
-// signet. Une plage (plus d'un octet) est en orange et s'affiche présélectionnée.
+// An address (or a range of addresses) that can be clicked. The click shows the memory; the right click offers the rest:
+// seeing it in the hex editor or in the disassembled code, copying it, setting a breakpoint on it, watching it, bookmarking
+// it. A range (more than one byte) is orange and is shown preselected.
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmu } from "../emulator.js";
@@ -16,11 +16,11 @@ import type { MenuItem } from "./ContextMenu.vue";
 const props = withDefaults(
   defineProps<{
     address: number;
-    /** Nombre d'octets : au-delà de 1, c'est une plage. */
+        /** Number of bytes: beyond 1, it is a range. */
     length?: number;
-    /** Texte à la place de l'adresse (un nom de fonction, par exemple). */
+        /** Text in place of the address (a function name, for example). */
     label?: string;
-    /** Ce que fait un clic simple : l'éditeur hexadécimal, ou le code désassemblé. */
+        /** What a simple click does: the hex editor, or the disassembled code. */
     view?: "memory" | "code";
   }>(),
   { length: 1, label: "", view: "memory" },
@@ -47,7 +47,7 @@ async function watch() {
   if (failure) notify(failure);
   else showWatchpoints();
 }
-/** Touche « menu contextuel » ou Maj + F10 : ouvre le menu à côté du lien, comme un clic droit. */
+/** "Context menu" key or Shift + F10: opens the menu next to the link, like a right click. */
 function menuKey(event: KeyboardEvent) {
   if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
   event.preventDefault();
@@ -87,7 +87,7 @@ function openMenu(event: { clientX: number; clientY: number }) {
 <style scoped>
 .address-link { border: none; background: none; padding: 0; font: inherit; text-align: left; color: var(--accent-strong); cursor: pointer; }
 .address-link:hover { text-decoration: underline; }
-/* Une plage se distingue des adresses seules : orange, avec sa taille. */
+/* A range stands out from single addresses: orange, with its size. */
 .address-link.range { color: var(--warn); }
 .size { margin-left: 4px; font-size: 0.85em; padding: 0 4px; border: 1px solid currentColor; border-radius: 6px; opacity: 0.85; }
 </style>
