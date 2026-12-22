@@ -43,7 +43,7 @@ flowchart TB
 | `src/` | the Rust core and its native hosts (server, CLI, GDB) |
 | `packages/wasm/`, `packages/js/` | the npm packages `@nwasabi/wasm` and `@nwasabi/js` |
 | `web/` | the web emulator, in Vue 3 and TypeScript |
-| `docs/` | the documentation, published on [nwasabi.org](https://nwasabi.org): one folder per language (`docs/fr/`, then `docs/en/`) |
+| `docs/` | the documentation, published on [nwasabi.org](https://nwasabi.org): one folder per language (`docs/fr/`, `docs/en/`) |
 | `tests/` | the tests of the core and hosts, and their references (`tests/golden/`) |
 | `tools/` | the repository's tools: font, version management… |
 
@@ -121,14 +121,16 @@ texts, disassembly. If your change intentionally modifies an output, update the 
 - **Interface tests without a browser**: vitest with a simulated DOM, fast. No Playwright and no end-to-end tests in a
   real browser.
 
-Code comments and error messages are in French, like the rest of the repository.
+Code, comments and program messages (errors, command-line and server output) are in English. Text shown in the web page
+comes from its language files (`web/src/locales/`): a new text goes into every language.
 
 ## Documentation
 
 Any visible change (an option, a format, a behavior) updates the documentation in `docs/` in the same pull request. It
 follows a few rules:
 
-- **in French** for now, in simple words: explain what concretely happens before giving the technical term;
+- **in French and in English** (`docs/fr/`, `docs/en/`, same files and same headings), in simple words: explain what
+  concretely happens before giving the technical term;
 - **numbers in base 10**, with readable units (KiB, MiB), except when hexadecimal is the topic (an address, a register);
 - **never describe the interface** (buttons, menus, layout): it changes too often. The documentation describes formats,
   mechanisms and architecture;
@@ -207,8 +209,8 @@ To the agent:
    suite pass. Do not update a reference in `tests/golden/` without explaining to the person why the output changed.
 5. Write a test for every fixed bug and every added behavior.
 6. Do no more than what is asked: no extra refactoring, dependency or file without agreement.
-7. Code comments and the documentation are in **French**; the documentation follows the rules above (base 10, simple
-   words, **never describe the interface**).
+7. Code, comments and messages are in **English**; the documentation is in **French and English** and follows the rules
+   above (base 10, simple words, **never describe the interface**).
 8. Do not add tests that launch a browser.
 9. Do not copy code from another project without checking that its license allows it, and never from the calculator's
    official system.

@@ -45,7 +45,7 @@ flowchart TB
 | `src/` | le cœur en Rust et ses hôtes natifs (serveur, CLI, GDB) |
 | `packages/wasm/`, `packages/js/` | les paquets npm `@nwasabi/wasm` et `@nwasabi/js` |
 | `web/` | l'émulateur web, en Vue 3 et TypeScript |
-| `docs/` | la documentation, publiée sur [nwasabi.org](https://nwasabi.org) : une langue par dossier (`docs/fr/`, puis `docs/en/`) |
+| `docs/` | la documentation, publiée sur [nwasabi.org](https://nwasabi.org) : une langue par dossier (`docs/fr/`, `docs/en/`) |
 | `tests/` | les tests du cœur et des hôtes, et leurs références (`tests/golden/`) |
 | `tools/` | les outils du dépôt : police, gestion des versions… |
 
@@ -125,14 +125,17 @@ l'interface), puis **relisez le diff** de la référence : c'est lui qui montre 
 - **Tests de l'interface sans navigateur** : vitest avec un DOM simulé, rapides. Pas de Playwright ni de tests de bout en
   bout dans un vrai navigateur.
 
-Les commentaires dans le code et les messages d'erreur sont en français, comme le reste du dépôt.
+Le code, les commentaires et les messages du programme (erreurs, sorties de la ligne de commande et du serveur) sont en
+anglais. Les textes affichés par la page web viennent de ses fichiers de langue (`web/src/locales/`) : un nouveau texte
+va dans chaque langue.
 
 ## La documentation
 
 Tout changement visible (une option, un format, un comportement) met à jour la documentation de `docs/` dans la même pull
 request. Elle suit quelques règles :
 
-- **en français**, avec des mots simples : on explique ce qui se passe concrètement avant de donner le terme technique ;
+- **en français et en anglais** (`docs/fr/`, `docs/en/`, mêmes fichiers et mêmes titres), avec des mots simples : on
+  explique ce qui se passe concrètement avant de donner le terme technique ;
 - les **nombres en base 10**, avec des unités lisibles (Kio, Mio), sauf quand l'hexadécimal est le sujet (une adresse, un
   registre) ;
 - **jamais de description de l'interface** (boutons, menus, disposition) : elle change trop souvent. La documentation
@@ -213,8 +216,8 @@ Si vous utilisez une IA, donnez-lui cette section comme **obligations**, avec le
    personne pourquoi la sortie a changé.
 5. Écris un test pour chaque bug corrigé et chaque comportement ajouté.
 6. Ne fais pas plus que ce qui est demandé : pas de refactorisation, de dépendance ou de fichier en plus sans accord.
-7. Le code, les commentaires et la documentation sont en **français**, la documentation suit les règles ci-dessus (base 10,
-   mots simples, **jamais de description de l'interface**).
+7. Le code, les commentaires et les messages sont en **anglais** ; la documentation est en **français et en anglais** et
+   suit les règles ci-dessus (base 10, mots simples, **jamais de description de l'interface**).
 8. N'ajoute pas de test qui lance un navigateur.
 9. Ne recopie pas de code d'un autre projet sans vérifier que sa licence le permet, et jamais du système officiel de la
    calculatrice.
